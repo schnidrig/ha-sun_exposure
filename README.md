@@ -117,6 +117,12 @@ path on three days (at 47° N), thick while the window is lit:
 
 ![Sky chart with azimuth across and elevation up. Shaded areas: opening 1 between the 3° forest line and the curved balcony line peaking at 50°; opening 2 between the forest and the falling roof line; opening 3 between the rising neighbour's roof line and the roof line. The June sun path runs above all shaded areas; the March path runs through all of them; the December path is inside from about 130° to 210°.](docs/sky-chart.svg)
 
+The straight edges look curved here, like straight lines in a panorama photo: the
+chart spreads azimuth and elevation evenly, while the view out of the window keeps
+straight edges straight. The balcony edge, for example, is at 50° straight out but
+further away, and so lower, towards the sides. It works the other way round for
+the forest: at a constant 3°, it's straight here and curved in the window view.
+
 - **June:** the sun is higher than the balcony and the roof all day, so the window
   stays in the shade.
 - **March/September:** the sun stays between the limits from 120° to 240°.
