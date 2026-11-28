@@ -162,3 +162,22 @@ def test_opening_without_limits_needs_sun_above_horizon(
         {"orientation": 180, "openings": [{"azimuth": 120}, {"azimuth": 240}]}
     )
     assert window.is_sunlit(180, elevation) is expected
+
+
+def test_notes_change_nothing() -> None:
+    """Notes on openings and points don't affect the geometry."""
+    import copy
+
+    noted = copy.deepcopy(LIVING_ROOM)
+    noted["description"] = "with notes"
+    for opening in noted["openings"]:
+        opening["note"] = "an opening"
+        for limit in ("above", "below"):
+            for point in opening.get(limit) or []:
+                point["note"] = "a point"
+    plain, with_notes = SunExposure(LIVING_ROOM), SunExposure(noted)
+    for azimuth in range(100, 260, 5):
+        for elevation in range(0, 70, 5):
+            assert plain.is_sunlit(azimuth, elevation) == with_notes.is_sunlit(
+                azimuth, elevation
+            )

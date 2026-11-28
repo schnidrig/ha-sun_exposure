@@ -133,8 +133,12 @@ the forest: at a constant 3°, it's straight here and curved in the window view.
 
 ### In the UI
 
-Go to **Settings > Devices & services > Helpers > Create helper > Sun Exposure**.
-The dialog walks through the view from left to right, as described above:
+Go to **Settings > Devices & services > Helpers > Create helper > Sun Exposure**,
+and choose **Step by step** or **Enter as YAML**.
+
+*Enter as YAML* takes the whole window at once, in the [format below](#from-yaml-and-the-format-of-a-window),
+for example copied from an existing configuration. *Step by step* walks through
+the view from left to right, as described above:
 
 1. the name, the `orientation`, and the azimuth where the view starts;
 2. for each opening, what blocks the sun from below and from above, and the
@@ -142,20 +146,34 @@ The dialog walks through the view from left to right, as described above:
 3. after each opening, either the azimuth where the next one starts, or the
    azimuth where the view ends.
 
-Each window becomes its own entry with one sensor. To change a window later, open
+Along the way you can add an optional description of the window and a note on
+each opening and point, e.g. where or when you measured it; all of them can have
+several lines.
+
+Each window becomes its own entry with a sensor and a [calendar](#calendar-when-the-sun-will-come)
+(disabled by default). To change a window later, open
 its entry and choose **Configure**: there you can edit the orientation, and the
 openings in the same format as YAML below.
 
-### In YAML
+### From YAML, and the format of a window
 
-Sensors can also be configured in YAML, as a `binary_sensor` platform. This is
-the window from the pictures:
+Windows configured in YAML, as a `binary_sensor` platform, are **imported** into
+the UI when Home Assistant starts: each becomes an entry, exactly as if it had been
+added in the UI, with its sensor and calendar. Existing sensors keep their entity
+IDs and history. A repair notice then asks you to remove the YAML entries; after
+the import, changes to them have no effect, so edit the windows in the UI.
+
+The same format is used when editing a window's openings in the UI. This is the
+window from the pictures:
 
 ```yaml
 binary_sensor:
   - platform: sun_exposure
     name: Living Room
     orientation: 180
+    description: |                            # optional, may be multi-line
+      Front window, facing the street.
+      Measured in 2024 from the sofa.
     openings:
       - azimuth: 120                          # opening 1: from the wall ...
         above:                                # ① forest far away
@@ -163,10 +181,11 @@ binary_sensor:
         below:                                # ② balcony edge
           - { azimuth: 180, elevation: 50 }
       - azimuth: 190                          # opening 2: the balcony ends
+        note: The balcony ends here           # optional note on an opening
         above:                                # ① forest
           - { elevation: 3 }
         below:                                # ③ own roof edge, two points
-          - { azimuth: 190, elevation: 62 }
+          - { azimuth: 190, elevation: 62, note: measured 21 June }
           - { azimuth: 235, elevation: 40 }
       - azimuth: 205                          # opening 3: the neighbour's house
         above:                                # ④ neighbour's roof edge
@@ -181,6 +200,7 @@ binary_sensor:
 |---|---|
 | `name` | Entity name. The unique ID is `sun_exposure_<name>`, so renaming creates a new entity. |
 | `orientation` | Azimuth perpendicular to the window. |
+| `description` | Optional. Free text about the window, may be multi-line. Shown as an attribute of the sensor. |
 | `openings` | At least two entries, by increasing `azimuth`. The last only marks the end. |
 | `openings[].azimuth` | Where this opening starts. |
 | `openings[].above` | Optional. What blocks the sun from below: one or two points. |
@@ -188,9 +208,46 @@ binary_sensor:
 | point `elevation` | Elevation of a point on the obstacle's edge. |
 | point `azimuth` | Azimuth of that point. Leave it out for something far away (a horizon at a fixed elevation). |
 | point `angle` | Slope of an inclined edge in the window view, instead of a second point. |
+| `note` | Optional, on an opening or a point. Free text, e.g. where or when it was measured; may be multi-line. |
+
+Comments starting with `#` are lost when a window is imported (and in the editor
+field when editing a window), because they aren't part of the data. To keep a
+remark, put it in a `description` or `note`.
 
 The sensor is `unknown` while `sun.sun` has no position. The `sun` integration
 must be set up (it is part of `default_config`).
+
+### Calendar: when the sun will come
+
+Each window also has a calendar, `calendar.<name>_sun`, whose
+events are the periods in which the sun will shine in: today, tomorrow and as far
+ahead as you look in Home Assistant's calendar view. They're computed from the
+same sun positions `sun.sun` reports, to the second.
+
+That lets automations act *before* the sun arrives, with a calendar trigger and an
+offset:
+
+```yaml
+automation:
+  - alias: Close the living room blinds before the sun comes in
+    triggers:
+      - trigger: calendar
+        event: start
+        entity_id: calendar.living_room_sun
+        offset: "-0:10:00"
+    actions:
+      - action: cover.close_cover
+        target:
+          entity_id: cover.living_room
+```
+
+Calendars are **disabled by default**. Enable the ones you want under **Settings >
+Devices & services > Entities**: search for `calendar.<name>_sun`, open it, and turn
+on *Enabled* in its settings. A disabled calendar computes nothing.
+
+The calendar is pure geometry: it says when the sun *would* shine in, not whether
+clouds will be in the way. Combine it with a weather forecast or a brightness
+sensor where that matters.
 
 ### Measuring your window
 

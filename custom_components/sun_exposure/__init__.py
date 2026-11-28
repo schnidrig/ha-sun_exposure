@@ -1,9 +1,9 @@
 """The sun_exposure integration.
 
-Each window (or plant) configured in the UI is one config entry, which sets
-up one binary sensor (see binary_sensor.async_setup_entry). Sensors configured
-in YAML don't go through this module: Home Assistant loads the binary_sensor
-platform for them directly.
+Each window (or plant) is one config entry, which sets up one binary sensor
+(see binary_sensor.async_setup_entry) and one calendar of its sunlit periods
+(calendar.py). Windows configured in YAML are imported into config entries at
+startup (binary_sensor.async_setup_platform), so they get the same.
 
 Editing a window in the options flow reloads its entry automatically
 (config_flow.SunExposureOptionsFlow is an OptionsFlowWithReload).
@@ -18,7 +18,7 @@ from homeassistant.exceptions import ConfigEntryError
 
 from .const import CONF_OPENINGS
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.CALENDAR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

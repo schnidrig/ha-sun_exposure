@@ -3,16 +3,33 @@
     "step": {
       "user": {
         "title": "Add a window",
+        "description": "Describe the window step by step, or enter the whole window at once in YAML, the same format as in the README (useful for copying an existing configuration).",
+        "menu_options": {
+          "guided": "Step by step",
+          "yaml": "Enter as YAML"
+        }
+      },
+      "yaml": {
+        "title": "Add a window as YAML",
+        "description": "The window with `name`, `orientation`, optionally `description`, and its `openings`, in the format described in the README. A `platform:` line from YAML configuration is ignored. The example shows the format; replace it with your window. {details}",
+        "data": {
+          "window": "Window"
+        }
+      },
+      "guided": {
+        "title": "Add a window",
         "description": "Describe what you see from the window, from left to right as you look out. All angles are in degrees. The azimuth is the compass direction: 0° north, 90° east, 180° south, 270° west.\n\nFor a plant in the garden there's no window, and the view can go all the way round, for example from 0° to 360°. The orientation then only matters for horizontal edges and slopes, which are measured relative to it; with far-away obstacles and two-point edges, any value works.",
         "data": {
           "name": "Name",
           "orientation": "Orientation (azimuth straight out)",
-          "azimuth": "Start of the view (azimuth)"
+          "azimuth": "Start of the view (azimuth)",
+          "description": "Description (optional)"
         },
         "data_description": {
           "name": "Also the name of the sensor.",
           "orientation": "The compass direction you face when you look straight out of the window, perpendicular to the wall. 180° for a window facing south.",
-          "azimuth": "The compass direction furthest to the left in which the sun can get in at all, e.g. where the window reveal or a wall stops blocking the view. For a window facing south, this is somewhere between east (90°) and south (180°)."
+          "azimuth": "The compass direction furthest to the left in which the sun can get in at all, e.g. where the window reveal or a wall stops blocking the view. For a window facing south, this is somewhere between east (90°) and south (180°).",
+          "description": "Anything you want to remember about this window, e.g. how and when you measured it. It can have several lines and is shown as an attribute of the sensor."
         }
       },
       "opening": {
@@ -20,21 +37,25 @@
         "description": "This opening starts at {start}° and lasts until the next one starts (you'll be asked for that afterwards). What blocks the sun here? You'll enter the details on the next pages.",
         "data": {
           "above": "From below",
-          "below": "From above"
+          "below": "From above",
+          "note": "Note (optional)"
         },
         "data_description": {
           "above": "E.g. a forest, hills or another house. The sun has to be higher.",
-          "below": "E.g. a balcony or the roof. The sun has to be lower."
+          "below": "E.g. a balcony or the roof. The sun has to be lower.",
+          "note": "E.g. what the obstacles in this opening are."
         }
       },
       "above_horizon": {
         "title": "Opening {number}, from below: something far away",
         "description": "What blocks the sun from below in this opening (starting at {start}°) is something far away. Enter the elevation of its top, e.g. the tops of the trees, as seen from the window. It counts as the same elevation in every direction. The sun has to be higher than this edge to shine in.",
         "data": {
-          "elevation": "Elevation of the top"
+          "elevation": "Elevation of the top",
+          "note": "Note on the point (optional)"
         },
         "data_description": {
-          "elevation": "Height of the point above the horizon: 0° at the horizon, 90° straight up."
+          "elevation": "Height of the point above the horizon: 0° at the horizon, 90° straight up.",
+          "note": "E.g. where or when you measured it."
         }
       },
       "above_horizontal": {
@@ -42,11 +63,13 @@
         "description": "What blocks the sun from below in this opening (starting at {start}°) is horizontal edge. Enter one point anywhere on the edge, as seen from the window: its azimuth and elevation. The edge runs horizontally, parallel to the window wall (like the front edge of a balcony), so one point is enough. The sun has to be higher than this edge to shine in.",
         "data": {
           "azimuth": "Azimuth of the point",
-          "elevation": "Elevation of the point"
+          "elevation": "Elevation of the point",
+          "note": "Note on the point (optional)"
         },
         "data_description": {
           "azimuth": "Compass direction of the point: 0° north, 90° east, 180° south, 270° west.",
-          "elevation": "Height of the point above the horizon: 0° at the horizon, 90° straight up."
+          "elevation": "Height of the point above the horizon: 0° at the horizon, 90° straight up.",
+          "note": "E.g. where or when you measured it."
         }
       },
       "above_inclined_points": {
@@ -56,13 +79,17 @@
           "azimuth": "First point: azimuth",
           "elevation": "First point: elevation",
           "azimuth_2": "Second point: azimuth",
-          "elevation_2": "Second point: elevation"
+          "elevation_2": "Second point: elevation",
+          "note": "Note on the first point (optional)",
+          "note_2": "Note on the second point (optional)"
         },
         "data_description": {
           "azimuth": "Compass direction of the point: 0° north, 90° east, 180° south, 270° west.",
           "elevation": "Height of the point above the horizon: 0° at the horizon, 90° straight up.",
           "azimuth_2": "Compass direction of the second point.",
-          "elevation_2": "Height of the second point above the horizon."
+          "elevation_2": "Height of the second point above the horizon.",
+          "note": "E.g. where or when you measured it.",
+          "note_2": "E.g. where or when you measured it."
         }
       },
       "above_inclined_angle": {
@@ -71,22 +98,26 @@
         "data": {
           "azimuth": "Azimuth of the point",
           "elevation": "Elevation of the point",
-          "angle": "Slope"
+          "angle": "Slope",
+          "note": "Note on the point (optional)"
         },
         "data_description": {
           "azimuth": "Compass direction of the point: 0° north, 90° east, 180° south, 270° west.",
           "elevation": "Height of the point above the horizon: 0° at the horizon, 90° straight up.",
-          "angle": "Slope of the edge as seen through the window, in degrees: positive falls to the right, negative rises to the right. For the gable edge of your own pitched roof, it's the roof pitch."
+          "angle": "Slope of the edge as seen through the window, in degrees: positive falls to the right, negative rises to the right. For the gable edge of your own pitched roof, it's the roof pitch.",
+          "note": "E.g. where or when you measured it."
         }
       },
       "below_horizon": {
         "title": "Opening {number}, from above: something far away",
         "description": "What blocks the sun from above in this opening (starting at {start}°) is something far away. Enter the elevation of its top, e.g. the tops of the trees, as seen from the window. It counts as the same elevation in every direction. The sun has to be lower than this edge to shine in.",
         "data": {
-          "elevation": "Elevation of the top"
+          "elevation": "Elevation of the top",
+          "note": "Note on the point (optional)"
         },
         "data_description": {
-          "elevation": "Height of the point above the horizon: 0° at the horizon, 90° straight up."
+          "elevation": "Height of the point above the horizon: 0° at the horizon, 90° straight up.",
+          "note": "E.g. where or when you measured it."
         }
       },
       "below_horizontal": {
@@ -94,11 +125,13 @@
         "description": "What blocks the sun from above in this opening (starting at {start}°) is horizontal edge. Enter one point anywhere on the edge, as seen from the window: its azimuth and elevation. The edge runs horizontally, parallel to the window wall (like the front edge of a balcony), so one point is enough. The sun has to be lower than this edge to shine in.",
         "data": {
           "azimuth": "Azimuth of the point",
-          "elevation": "Elevation of the point"
+          "elevation": "Elevation of the point",
+          "note": "Note on the point (optional)"
         },
         "data_description": {
           "azimuth": "Compass direction of the point: 0° north, 90° east, 180° south, 270° west.",
-          "elevation": "Height of the point above the horizon: 0° at the horizon, 90° straight up."
+          "elevation": "Height of the point above the horizon: 0° at the horizon, 90° straight up.",
+          "note": "E.g. where or when you measured it."
         }
       },
       "below_inclined_points": {
@@ -108,13 +141,17 @@
           "azimuth": "First point: azimuth",
           "elevation": "First point: elevation",
           "azimuth_2": "Second point: azimuth",
-          "elevation_2": "Second point: elevation"
+          "elevation_2": "Second point: elevation",
+          "note": "Note on the first point (optional)",
+          "note_2": "Note on the second point (optional)"
         },
         "data_description": {
           "azimuth": "Compass direction of the point: 0° north, 90° east, 180° south, 270° west.",
           "elevation": "Height of the point above the horizon: 0° at the horizon, 90° straight up.",
           "azimuth_2": "Compass direction of the second point.",
-          "elevation_2": "Height of the second point above the horizon."
+          "elevation_2": "Height of the second point above the horizon.",
+          "note": "E.g. where or when you measured it.",
+          "note_2": "E.g. where or when you measured it."
         }
       },
       "below_inclined_angle": {
@@ -123,12 +160,14 @@
         "data": {
           "azimuth": "Azimuth of the point",
           "elevation": "Elevation of the point",
-          "angle": "Slope"
+          "angle": "Slope",
+          "note": "Note on the point (optional)"
         },
         "data_description": {
           "azimuth": "Compass direction of the point: 0° north, 90° east, 180° south, 270° west.",
           "elevation": "Height of the point above the horizon: 0° at the horizon, 90° straight up.",
-          "angle": "Slope of the edge as seen through the window, in degrees: positive falls to the right, negative rises to the right. For the gable edge of your own pitched roof, it's the roof pitch."
+          "angle": "Slope of the edge as seen through the window, in degrees: positive falls to the right, negative rises to the right. For the gable edge of your own pitched roof, it's the roof pitch.",
+          "note": "E.g. where or when you measured it."
         }
       },
       "next": {
@@ -157,7 +196,8 @@
     "error": {
       "invalid_edge": "These two points don't describe an edge: they need different azimuths.",
       "azimuth_order": "This must be a larger azimuth than the start of the previous opening.",
-      "point_along_wall": "A single point can't describe this edge when it lies exactly along the wall (90° from the orientation) or straight overhead. Choose another point on the edge, or describe it with two points."
+      "point_along_wall": "A single point can't describe this edge when it lies exactly along the wall (90° from the orientation) or straight overhead. Choose another point on the edge, or describe it with two points.",
+      "invalid_window": "The window isn't valid; see the message above."
     },
     "abort": {
       "already_configured": "A window with this name already exists."
@@ -167,8 +207,9 @@
     "step": {
       "init": {
         "title": "Edit the window",
-        "description": "The openings are in the same format as in YAML (see the README). {details}",
+        "description": "The openings are in the same format as in YAML (see the README), including any `note:` on openings and points. {details}",
         "data": {
+          "description": "Description",
           "orientation": "Orientation",
           "openings": "Openings"
         }
@@ -194,6 +235,12 @@
       "sun_exposure_sensor": {
         "name": "Sun exposure"
       }
+    }
+  },
+  "issues": {
+    "yaml_imported": {
+      "title": "Sun Exposure: windows imported from YAML",
+      "description": "Your Sun Exposure windows configured in YAML have been imported, and now each has an entry under Settings > Devices & services > Helpers. Their sensors keep their entity IDs and history.\n\nRemove the `platform: sun_exposure` entries under `binary_sensor:` from your configuration and restart Home Assistant to dismiss this message. Changes to those YAML entries have no effect any more: edit the windows in the UI instead."
     }
   }
 }

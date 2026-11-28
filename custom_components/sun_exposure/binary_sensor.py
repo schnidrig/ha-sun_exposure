@@ -1,11 +1,13 @@
 """Binary sensor that is on while the sun shines through a window.
 
-A sensor comes from a config entry (set up in the UI, see config_flow.py) or
-from YAML. This module only deals with Home Assistant: setting the sensors up,
+Every sensor belongs to a config entry (a window set up in the UI, see
+config_flow.py). Windows still configured in YAML are imported into config
+entries at startup (async_setup_platform below) and get their sensor from
+there. This module only deals with Home Assistant: setting the sensors up,
 following the sun entity and updating the state. The geometry is in
 exposure.py, the validation of the configuration in schema.py.
 
-YAML example:
+YAML example (imported):
 
     binary_sensor:
       - platform: sun_exposure
@@ -32,9 +34,15 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_NAME, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
+from homeassistant.const import (
+    CONF_NAME,
+    CONF_PLATFORM,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_platform import (
     AddConfigEntryEntitiesCallback,
     AddEntitiesCallback,
@@ -42,7 +50,7 @@ from homeassistant.helpers.entity_platform import (
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
-from .const import SUN_ENTITY_ID
+from .const import CONF_DESCRIPTION, DOMAIN, SUN_ENTITY_ID
 from .exposure import SunExposure
 from .schema import WINDOW_FIELDS, validate_geometry
 
@@ -65,8 +73,27 @@ async def async_setup_platform(
     async_add_entities: AddEntitiesCallback,
     discovery_info: DiscoveryInfoType | None = None,
 ) -> None:
-    """Set up one sensor per `sun_exposure` entry under `binary_sensor:`."""
-    async_add_entities([SunExposureSensor(config)])
+    """Import a window configured in YAML into a config entry.
+
+    Creates no entity itself: the config entry does, with the same unique ID,
+    so Home Assistant links the existing sensor (entity ID and history) to the
+    entry. A window already imported (same name) is left as it is; changes in
+    YAML have no effect any more, which the repair issue explains.
+    """
+    window = {key: value for key, value in config.items() if key != CONF_PLATFORM}
+    hass.async_create_task(
+        hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_IMPORT}, data=window
+        )
+    )
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        "yaml_imported",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="yaml_imported",
+    )
 
 
 async def async_setup_entry(
@@ -93,9 +120,14 @@ class SunExposureSensor(BinarySensorEntity):
     - on: the sun is in one of the window's openings, between its limits
     - off: it isn't (or it's below the horizon)
     - unknown: sun.sun has no usable position
+
+    The window's description, if any, is shown as an attribute. It isn't
+    recorded in the history: it doesn't change with the state, and a long
+    text would only fill the database.
     """
 
     _attr_should_poll = False
+    _unrecorded_attributes = frozenset({CONF_DESCRIPTION})
 
     def __init__(self, config: Mapping[str, Any]) -> None:
         """Initialize from a validated platform config."""
@@ -109,6 +141,8 @@ class SunExposureSensor(BinarySensorEntity):
         # changing it would create new entities and lose their history.
         self._attr_unique_id = "sun_exposure_" + config[CONF_NAME]
         self.exposure = SunExposure(config)
+        if description := config.get(CONF_DESCRIPTION):
+            self._attr_extra_state_attributes = {CONF_DESCRIPTION: description}
 
     async def async_added_to_hass(self) -> None:
         """Start following the sun, and compute the first state right away."""

@@ -13,3 +13,5 @@ CONF_BELOW = "below"  # limit the sun must be below (blocks from above)
 CONF_AZIMUTH = "azimuth"
 CONF_ELEVATION = "elevation"
 CONF_ANGLE = "angle"  # slope of an inclined edge, instead of a second point
+CONF_DESCRIPTION = "description"  # free text about the window, may be multi-line
+CONF_NOTE = "note"  # free text on an opening or a point, may be multi-line

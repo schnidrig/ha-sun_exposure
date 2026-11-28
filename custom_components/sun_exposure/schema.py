@@ -13,6 +13,10 @@ the same shape whether it comes from YAML or from a config entry:
         ],
     }
 
+A window may have a `description`, and each opening and point a `note`: free
+text (possibly multi-line) for the user's own remarks, such as where or when a
+point was measured. The geometry ignores them; they're only carried along.
+
 Validation happens in two stages. The voluptuous schemas check the shape: the
 right keys, numbers where numbers belong, one or two points per limit.
 validate_geometry then builds the geometry once, which rejects points that
@@ -33,11 +37,17 @@ from .const import (
     CONF_ANGLE,
     CONF_AZIMUTH,
     CONF_BELOW,
+    CONF_DESCRIPTION,
     CONF_ELEVATION,
+    CONF_NOTE,
     CONF_OPENINGS,
     CONF_ORIENTATION,
 )
 from .exposure import SunExposure
+
+# Free text (description, note), without leading/trailing whitespace such as
+# the final line break of a YAML block (`|`)
+TEXT = vol.All(cv.string, str.strip)
 
 # One point on an obstacle's edge. Without an azimuth, it's a horizon.
 POINT_SCHEMA = vol.Schema(
@@ -45,6 +55,7 @@ POINT_SCHEMA = vol.Schema(
         vol.Optional(CONF_AZIMUTH): vol.Coerce(float),
         vol.Required(CONF_ELEVATION): vol.Coerce(float),
         vol.Optional(CONF_ANGLE): vol.Coerce(float),
+        vol.Optional(CONF_NOTE): TEXT,
     }
 )
 
@@ -79,6 +90,7 @@ OPENING_SCHEMA = vol.Schema(
         vol.Required(CONF_AZIMUTH): vol.Coerce(float),
         vol.Optional(CONF_ABOVE): LIMIT_SCHEMA,
         vol.Optional(CONF_BELOW): LIMIT_SCHEMA,
+        vol.Optional(CONF_NOTE): TEXT,
     }
 )
 
@@ -87,6 +99,7 @@ OPENING_SCHEMA = vol.Schema(
 WINDOW_FIELDS: dict[vol.Marker, Any] = {
     vol.Required(CONF_NAME): cv.string,
     vol.Required(CONF_ORIENTATION): vol.Coerce(float),
+    vol.Optional(CONF_DESCRIPTION): TEXT,
     # At least one opening and the end marker after it.
     vol.Required(CONF_OPENINGS): vol.All(
         cv.ensure_list, [OPENING_SCHEMA], vol.Length(min=2)

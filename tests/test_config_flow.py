@@ -55,9 +55,15 @@ EXPECTED = WINDOW_SCHEMA(
 )
 
 
-async def _start(hass: HomeAssistant) -> FlowResult:
-    return await hass.config_entries.flow.async_init(
+async def _start(hass: HomeAssistant, how: str = "guided") -> FlowResult:
+    """Start adding a window, step by step (default) or as YAML."""
+    result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "user"
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": how}
     )
 
 
@@ -75,7 +81,7 @@ async def test_add_window_step_by_step(hass: HomeAssistant) -> None:
     hass.states.async_set("sun.sun", "above_horizon", {"azimuth": 150, "elevation": 20})
 
     result = await _start(hass)
-    assert result["step_id"] == "user"
+    assert result["step_id"] == "guided"
     result = await _send(
         hass, result, {"name": "Living Room", "orientation": 180, "azimuth": 120}
     )
@@ -261,10 +267,19 @@ def test_every_step_has_texts() -> None:
         for shape in config_flow.SHAPES
         if shape != config_flow.SHAPE_NONE
     ]
-    for step in ["user", "opening", "add_opening", "finish", *limit_steps]:
+    for step in [
+        "user",
+        "yaml",
+        "guided",
+        "opening",
+        "add_opening",
+        "finish",
+        *limit_steps,
+    ]:
         assert hasattr(config_flow.SunExposureConfigFlow, f"async_step_{step}")
         assert steps[step]["title"] and steps[step]["description"], step
     assert set(steps["next"]["menu_options"]) == {"add_opening", "finish"}
+    assert set(steps["user"]["menu_options"]) == {"guided", "yaml"}
     assert set(texts["selector"]["limit_shape"]["options"]) == set(config_flow.SHAPES)
 
 
@@ -289,6 +304,163 @@ def test_menu_texts_have_no_placeholders() -> None:
     texts = json.loads(
         (Path(config_flow.__file__).parent / "translations" / "en.json").read_text()
     )
-    menu = texts["config"]["step"]["next"]
-    assert "{" not in menu["title"] + menu["description"]
-    assert all("{" not in text for text in menu["menu_options"].values())
+    for step in ("user", "next"):
+        menu = texts["config"]["step"][step]
+        assert "{" not in menu["title"] + menu["description"]
+        assert all("{" not in text for text in menu["menu_options"].values())
+
+
+async def test_description_and_notes(hass: HomeAssistant) -> None:
+    """A multi-line description and notes on openings and points are stored."""
+    hass.states.async_set("sun.sun", "above_horizon", {"azimuth": 150, "elevation": 20})
+    description = "Front window.\nMeasured in 2024 from the sofa."
+    result = await _start(hass)
+    result = await _send(
+        hass,
+        result,
+        {
+            "name": "Living Room",
+            "orientation": 180,
+            "azimuth": 120,
+            "description": description,
+        },
+    )
+    result = await _send(
+        hass,
+        result,
+        {"above": "inclined_points", "below": "none", "note": "Neighbours' roofs"},
+    )
+    result = await _send(
+        hass,
+        result,
+        {
+            "azimuth": 130,
+            "elevation": 5,
+            "note": "estimated",
+            "azimuth_2": 200,
+            "elevation_2": 11,
+            "note_2": "measured for the TV\n(3 Sept.)",
+        },
+    )
+    result = await _menu(hass, result, "finish")
+    result = await _send(hass, result, {"azimuth": 240})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+    data = result["data"]
+    assert data["description"] == description
+    opening = data["openings"][0]
+    assert opening["note"] == "Neighbours' roofs"
+    assert [point.get("note") for point in opening["above"]] == [
+        "estimated",
+        "measured for the TV\n(3 Sept.)",
+    ]
+    await hass.async_block_till_done()
+    state = hass.states.get(ENTITY_ID)
+    assert state.attributes["description"] == description
+
+
+async def test_empty_notes_are_left_out(hass: HomeAssistant) -> None:
+    """Blank notes and description aren't stored."""
+    result = await _start(hass)
+    result = await _send(
+        hass,
+        result,
+        {"name": "Test", "orientation": 180, "azimuth": 120, "description": "  "},
+    )
+    result = await _send(
+        hass, result, {"above": "horizon", "below": "none", "note": ""}
+    )
+    result = await _send(hass, result, {"elevation": 3, "note": " \n "})
+    result = await _menu(hass, result, "finish")
+    result = await _send(hass, result, {"azimuth": 240})
+    data = result["data"]
+    assert "description" not in data
+    assert data["openings"][0] == {"azimuth": 120.0, "above": [{"elevation": 3.0}]}
+
+
+async def test_edit_and_clear_description(hass: HomeAssistant) -> None:
+    """The description can be changed and cleared when editing."""
+    entry = await _add_living_room(hass)
+    for text, expected in (
+        ("New text\nsecond line", "New text\nsecond line"),
+        ("", None),
+    ):
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {
+                "description": text,
+                "orientation": 180,
+                "openings": entry.data["openings"],
+            },
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        assert hass.states.get(ENTITY_ID).attributes.get("description") == expected
+
+
+async def test_add_window_as_yaml(hass: HomeAssistant) -> None:
+    """The whole window can be entered at once, as in YAML configuration."""
+    hass.states.async_set("sun.sun", "above_horizon", {"azimuth": 150, "elevation": 20})
+    result = await _start(hass, "yaml")
+    assert result["step_id"] == "yaml"
+    # The form is prefilled with an example of the format.
+    [field] = result["data_schema"].schema
+    assert field.default()["name"] == "Living Room"
+
+    # A block copied from YAML configuration, platform line included
+    result = await _send(
+        hass, result, {"window": {**LIVING_ROOM, "description": "copied"}}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Living Room"
+    assert "platform" not in result["data"]
+    assert result["data"]["description"] == "copied"
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY_ID).state == "on"
+
+
+@pytest.mark.parametrize(
+    ("window", "message"),
+    [
+        ({"name": "Test", "orientation": 180}, "openings"),
+        (
+            {
+                "name": "Test",
+                "orientation": 180,
+                "openings": [
+                    {
+                        "azimuth": 120,
+                        "above": [
+                            {"azimuth": 150, "elevation": 5},
+                            {"azimuth": 150, "elevation": 9},
+                        ],
+                    },
+                    {"azimuth": 240},
+                ],
+            },
+            "same azimuth",
+        ),
+        (["not", "a", "window"], "expected"),
+    ],
+)
+async def test_invalid_yaml_window(hass: HomeAssistant, window, message: str) -> None:
+    """An invalid window keeps the form open, with the reason, and the input."""
+    result = await _start(hass, "yaml")
+    result = await _send(hass, result, {"window": window})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_window"}
+    assert message in result["description_placeholders"]["details"]
+    [field] = result["data_schema"].schema
+    assert field.default() == window
+
+
+async def test_yaml_name_used_twice_aborts(hass: HomeAssistant) -> None:
+    """A window entered as YAML can't reuse an existing name either."""
+    MockConfigEntry(domain=DOMAIN, unique_id="sun_exposure_Living Room").add_to_hass(
+        hass
+    )
+    result = await _start(hass, "yaml")
+    result = await _send(hass, result, {"window": LIVING_ROOM})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
