@@ -361,12 +361,34 @@ edge's elevation at any azimuth:
 
 $$\tan\varepsilon = -\frac{n_x \sin\alpha + n_y \cos\alpha}{n_z}$$
 
-Wherever both are defined, this is the same edge as in step 3, but it works in
-every direction. It also shows why two points don't depend on the orientation:
-turning the coordinates about the vertical axis doesn't change the plane. Only
-$n_z = 0$ is impossible: a vertical plane, an edge that would look vertical from
-the window, such as two points at the same azimuth. The configuration check
-rejects it.
+**Why great circles?** From the window you never see distances, only
+directions, and all directions together form a sphere around the window: the
+sky. A straight edge, however far away and whichever way it runs, lies on a
+great circle of that sphere. That has three consequences for the calculation:
+
+- **Two points are enough.** A great circle is fully described by its plane, and
+  a plane through the window by its normal $\vec n$. Two measured directions
+  determine it, $\vec n = \vec d_1 \times \vec d_2$, with no distance anywhere.
+  This is the vector form of "$p$ cancels out" in the derivation.
+- **One formula for every azimuth.** The sensor needs the edge's elevation at the
+  sun's azimuth, and on a great circle that's the single equation
+  $\vec d \cdot \vec n = 0$ solved above. A great circle crosses every compass
+  direction exactly once above the horizon, so there's always exactly one
+  answer. (Its other half, on the far side of the sky, is below the horizon; the
+  opening limits the edge to its own azimuths anyway.)
+- **No reference plane needed.** The derivation projects the sky onto the window
+  plane, where great circles become straight lines: that's why edges look
+  straight in the window view. But that projection sends directions along the
+  wall to infinity, which is where $\tan\alpha$ and $1/\cos\alpha$ break down. A
+  great circle is a property of the sky itself, so this form works in every
+  direction, gives the same edge as step 3 wherever both are defined, and doesn't
+  depend on the orientation: turning the coordinates about the vertical axis
+  doesn't change the plane.
+
+Only $n_z = 0$ is impossible: a vertical plane, an edge that would look vertical
+from the window, such as two points at the same azimuth. The configuration check
+rejects it. And a horizon, at a constant elevation, is a small circle rather than
+a great circle, which is why it isn't a straight edge and needs its own formula.
 
 In `exposure.py`, `direction` and `cross` build the vectors, `HLine` and `Line`
 set the normal, and `StraightEdge.getElevationAtAzimuth` applies the last
