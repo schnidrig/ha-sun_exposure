@@ -1,10 +1,11 @@
 """Binary sensor that is on while the sun shines through a window.
 
-Configured in YAML for now (see the README); a config flow will follow. This
-module only deals with Home Assistant: validating the configuration, following
-the sun entity and updating the state. The geometry is in exposure.py.
+A sensor comes from a config entry (set up in the UI, see config_flow.py) or
+from YAML. This module only deals with Home Assistant: setting the sensors up,
+following the sun entity and updating the state. The geometry is in
+exposure.py, the validation of the configuration in schema.py.
 
-Example:
+YAML example:
 
     binary_sensor:
       - platform: sun_exposure
@@ -31,102 +32,26 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
-import homeassistant.helpers.config_validation as cv
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import (
+    AddConfigEntryEntitiesCallback,
+    AddEntitiesCallback,
+)
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
-from .const import (
-    CONF_ABOVE,
-    CONF_ANGLE,
-    CONF_AZIMUTH,
-    CONF_BELOW,
-    CONF_ELEVATION,
-    CONF_OPENINGS,
-    CONF_ORIENTATION,
-    SUN_ENTITY_ID,
-)
+from .const import SUN_ENTITY_ID
 from .exposure import SunExposure
+from .schema import WINDOW_FIELDS, validate_geometry
 
 _LOGGER = logging.getLogger(__name__)
 
-# --------------------------------------------------------------------------
-# Configuration schema
-#
-# Validation happens in two stages. The voluptuous schemas check the shape:
-# the right keys, numbers where numbers belong, one or two points per limit.
-# _validate_geometry then builds the geometry once, which rejects points that
-# can't describe an edge (such as two points at the same azimuth). Both run
-# during Home Assistant's config check, so mistakes show up there instead of
-# as an error at startup.
-
-# One point on an obstacle's edge. Without an azimuth, it's a horizon.
-POINT_SCHEMA = vol.Schema(
-    {
-        vol.Optional(CONF_AZIMUTH): vol.Coerce(float),
-        vol.Required(CONF_ELEVATION): vol.Coerce(float),
-        vol.Optional(CONF_ANGLE): vol.Coerce(float),
-    }
-)
-
-
-def _validate_limit(points: list[dict[str, float]]) -> list[dict[str, float]]:
-    """Check that an inclined edge has the azimuths it needs.
-
-    An inclined edge is two points, or one point with an `angle`. Its first
-    point needs an azimuth; the second one too, unless the first has an angle.
-    """
-    first = points[0]
-    if len(points) == 2 or CONF_ANGLE in first:
-        if CONF_AZIMUTH not in first:
-            raise vol.Invalid("the first point of an inclined line needs an azimuth")
-        if CONF_ANGLE not in first and CONF_AZIMUTH not in points[1]:
-            raise vol.Invalid(
-                "the second point of an inclined line needs an azimuth"
-                " (or give an angle on the first point)"
-            )
-    return points
-
-
-# A limit (`above` or `below`): one or two points, or nothing.
-LIMIT_SCHEMA = vol.Any(
-    None,
-    vol.All(cv.ensure_list, [POINT_SCHEMA], vol.Length(min=1, max=2), _validate_limit),
-)
-
-# An opening starts at `azimuth` and lasts until the next one starts.
-OPENING_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_AZIMUTH): vol.Coerce(float),
-        vol.Optional(CONF_ABOVE): LIMIT_SCHEMA,
-        vol.Optional(CONF_BELOW): LIMIT_SCHEMA,
-    }
-)
-
-
-def _validate_geometry(config: dict[str, Any]) -> dict[str, Any]:
-    """Build the geometry once, to reject edges that can't exist."""
-    try:
-        SunExposure(config)
-    except ValueError as err:
-        raise vol.Invalid(f"{config[CONF_NAME]}: {err}") from err
-    return config
-
-
+# YAML: the binary_sensor platform schema with the window's fields, validated
+# the same way as a config entry (see schema.py).
 PLATFORM_SCHEMA = vol.All(
-    BINARY_SENSOR_PLATFORM_SCHEMA.extend(
-        {
-            vol.Required(CONF_NAME): cv.string,
-            vol.Required(CONF_ORIENTATION): vol.Coerce(float),
-            # At least one opening and the end marker after it.
-            vol.Required(CONF_OPENINGS): vol.All(
-                cv.ensure_list, [OPENING_SCHEMA], vol.Length(min=2)
-            ),
-        }
-    ),
-    _validate_geometry,
+    BINARY_SENSOR_PLATFORM_SCHEMA.extend(WINDOW_FIELDS), validate_geometry
 )
 
 
@@ -142,6 +67,19 @@ async def async_setup_platform(
 ) -> None:
     """Set up one sensor per `sun_exposure` entry under `binary_sensor:`."""
     async_add_entities([SunExposureSensor(config)])
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up the sensor of a window configured in the UI.
+
+    The options flow stores edits in entry.options; they take precedence over
+    what the config flow stored in entry.data.
+    """
+    async_add_entities([SunExposureSensor({**entry.data, **entry.options})])
 
 
 class SunExposureSensor(BinarySensorEntity):

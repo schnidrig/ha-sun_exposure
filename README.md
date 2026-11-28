@@ -125,8 +125,25 @@ path on three days (at 47° N), thick while the window is lit:
 
 ## Configuration
 
-Configured in YAML as a `binary_sensor` platform for now; a config flow is planned.
-This is the window from the pictures:
+### In the UI
+
+Go to **Settings > Devices & services > Helpers > Create helper > Sun Exposure**.
+The dialog walks through the view from left to right, as described above:
+
+1. the name, the `orientation`, and the azimuth where the view starts;
+2. for each opening, what blocks the sun from below and from above, and the
+   points of each obstacle (only the fields its shape needs);
+3. after each opening, either the azimuth where the next one starts, or the
+   azimuth where the view ends.
+
+Each window becomes its own entry with one sensor. To change a window later, open
+its entry and choose **Configure**: there you can edit the orientation, and the
+openings in the same format as YAML below.
+
+### In YAML
+
+Sensors can also be configured in YAML, as a `binary_sensor` platform. This is
+the window from the pictures:
 
 ```yaml
 binary_sensor:
@@ -207,8 +224,8 @@ sky past each edge.
 
 ### Plants and gardens
 
-Nothing in the geometry needs a window. For a plant, let the openings go all the
-way round, from 0° to 360°:
+Nothing in the geometry needs a window. For a plant, the openings can go all the
+way round, for example from 0° to 360°:
 
 ```yaml
 binary_sensor:
@@ -236,7 +253,9 @@ binary_sensor:
       - azimuth: 360                          # end: full circle
 ```
 
-- Start at 0 and end at 360: an opening can't wrap past north.
+- For a view all the way round, start at 0 and end at 360: an opening can't wrap
+  past north. A plant with obstacles only on some sides can also start and end
+  anywhere, like a window.
 - Use a horizon for things far away, and **two points for every straight edge**,
   horizontal ones included. The hedge above is horizontal; its two points at the
   same elevation make it highest due east, where it's closest to the plant.
