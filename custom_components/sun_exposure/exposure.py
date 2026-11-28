@@ -204,6 +204,9 @@ class SunExposure:
     def isSunlit(self, azimuth: float, elevation: float) -> bool:
         """Determine if window is currently exposed to sun."""
         _LOGGER.debug("%s-%s", azimuth, elevation)
+        if float(elevation) <= 0:
+            # Below the horizon the sun can't shine in, whatever the limits
+            return False
         sections = sorted(self.openings)
         section = None
         for i in sections:

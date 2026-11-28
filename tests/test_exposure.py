@@ -145,3 +145,16 @@ def test_impossible_edges_are_rejected(make) -> None:
     """Points that don't describe a visible edge raise ValueError."""
     with pytest.raises(ValueError):
         make()
+
+
+@pytest.mark.parametrize(
+    ("elevation", "expected"), [(-30, False), (0, False), (1, True)]
+)
+def test_opening_without_limits_needs_sun_above_horizon(
+    elevation: float, expected: bool
+) -> None:
+    """Without `above`, the horizon is the lower limit."""
+    window = SunExposure(
+        {"orientation": 180, "openings": [{"azimuth": 120}, {"azimuth": 240}]}
+    )
+    assert window.isSunlit(180, elevation) is expected

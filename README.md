@@ -53,8 +53,8 @@ Within an opening, the sun has to be:
 - **`above`** what blocks it from below (forest, hills, other houses), and
 - **`below`** what blocks it from above (a balcony, the roof, the top of the window frame).
 
-Both are optional: without `above`, the sun only has to be above the horizon;
-without `below`, there's no upper limit.
+Both are optional. Without `above`, only the horizon limits the sun from below;
+without `below`, nothing limits it from above.
 
 ### 3. The view out of the window: edges as lines
 
