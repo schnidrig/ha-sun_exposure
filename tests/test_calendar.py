@@ -9,8 +9,8 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.sun_exposure.calendar import _sun_position
 from custom_components.sun_exposure.const import DOMAIN
+from custom_components.sun_exposure.coordinator import sun_position as _sun_position
 from custom_components.sun_exposure.exposure import SunExposure
 from custom_components.sun_exposure.schema import WINDOW_SCHEMA
 from homeassistant.core import HomeAssistant
@@ -117,7 +117,7 @@ def test_skipping_the_night_changes_nothing(latitude: float) -> None:
     """
     import astral
 
-    from custom_components.sun_exposure.calendar import _daylight
+    from custom_components.sun_exposure.coordinator import daylight as _daylight
     from custom_components.sun_exposure.forecast import merge, sunlit_periods
     from tests.const import ROSE
 

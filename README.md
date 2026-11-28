@@ -150,8 +150,8 @@ Along the way you can add an optional description of the window and a note on
 each opening and point, e.g. where or when you measured it; all of them can have
 several lines.
 
-Each window becomes its own entry with a sensor and a [calendar](#calendar-when-the-sun-will-come)
-(disabled by default). To change a window later, open
+Each window becomes its own entry with a sensor, and a [calendar](#calendar-when-the-sun-will-come)
+and [forecast sensors](#forecast-sensors-when-until-when-and-how-long) (disabled by default). To change a window later, open
 its entry and choose **Configure**: there you can edit the orientation, and the
 openings in the same format as YAML below.
 
@@ -248,6 +248,35 @@ on *Enabled* in its settings. A disabled calendar computes nothing.
 The calendar is pure geometry: it says when the sun *would* shine in, not whether
 clouds will be in the way. Combine it with a weather forecast or a brightness
 sensor where that matters.
+
+### Forecast sensors: when, until when, and how long
+
+Each window also has four sensors from the same forecast, **disabled by default**
+like the calendar (enable them the same way):
+
+| Sensor | Value | Example use |
+|---|---|---|
+| `sensor.<name>_next_sunlit` | when the sun next starts shining in | dashboard: "sun from 14:20" |
+| `sensor.<name>_sunlit_until` | while it shines in, when it stops; otherwise unknown | dashboard: "sun until 16:05" |
+| `sensor.<name>_sunlit_today` | total sunlit time today, in hours | plants: daily direct sun |
+| `sensor.<name>_sunlit_tomorrow` | total sunlit time tomorrow, in hours | planning |
+
+They update exactly when a sunlit period starts or ends, and at midnight. The two
+timestamps work directly as time triggers:
+
+```yaml
+triggers:
+  - trigger: time
+    at: sensor.living_room_next_sunlit
+```
+
+The window's sensor (`binary_sensor.<name>`) also lists today's and tomorrow's
+periods in its attributes `periods_today` and `periods_tomorrow`, as a list of
+`start` and `end` times, for templates:
+
+```yaml
+{{ state_attr('binary_sensor.living_room', 'periods_tomorrow') | count }} sunny periods tomorrow
+```
 
 ### Measuring your window
 

@@ -17,3 +17,11 @@ def calendar_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         SunExposureCalendar, "_attr_entity_registry_enabled_default", True
     )
+
+
+@pytest.fixture
+def forecast_sensors_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Create the forecast sensors enabled, as if the user had turned them on."""
+    from custom_components.sun_exposure.sensor import ForecastSensor
+
+    monkeypatch.setattr(ForecastSensor, "_attr_entity_registry_enabled_default", True)

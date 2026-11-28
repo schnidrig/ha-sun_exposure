@@ -49,12 +49,30 @@ from homeassistant.helpers.entity_platform import (
 )
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
+import homeassistant.util.dt as dt_util
 
 from .const import CONF_DESCRIPTION, DOMAIN, SUN_ENTITY_ID
+from .coordinator import SunExposureForecast
 from .exposure import SunExposure
+from .forecast import Period
 from .schema import WINDOW_FIELDS, validate_geometry
 
 _LOGGER = logging.getLogger(__name__)
+
+ATTR_PERIODS_TODAY = "periods_today"
+ATTR_PERIODS_TOMORROW = "periods_tomorrow"
+
+
+def _periods(periods: list[Period]) -> list[dict[str, str]]:
+    """Periods as a list of {start, end}, in local time (ISO format)."""
+    return [
+        {
+            "start": dt_util.as_local(start).isoformat(),
+            "end": dt_util.as_local(end).isoformat(),
+        }
+        for start, end in periods
+    ]
+
 
 # YAML: the binary_sensor platform schema with the window's fields, validated
 # the same way as a config entry (see schema.py).
@@ -101,12 +119,14 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the sensor of a window configured in the UI.
+    """Set up the sensor of a window.
 
     The options flow stores edits in entry.options; they take precedence over
     what the config flow stored in entry.data.
     """
-    async_add_entities([SunExposureSensor({**entry.data, **entry.options})])
+    async_add_entities(
+        [SunExposureSensor({**entry.data, **entry.options}, entry.runtime_data)]
+    )
 
 
 class SunExposureSensor(BinarySensorEntity):
@@ -121,16 +141,22 @@ class SunExposureSensor(BinarySensorEntity):
     - off: it isn't (or it's below the horizon)
     - unknown: sun.sun has no usable position
 
-    The window's description, if any, is shown as an attribute. It isn't
-    recorded in the history: it doesn't change with the state, and a long
-    text would only fill the database.
+    Attributes, none of them recorded in the history (they don't change with
+    the state, and would only fill the database):
+    - description: the window's description, if any
+    - periods_today, periods_tomorrow: the sunlit periods from the forecast,
+      as a list of {start, end} (local times), e.g. for templates
     """
 
     _attr_should_poll = False
-    _unrecorded_attributes = frozenset({CONF_DESCRIPTION})
+    _unrecorded_attributes = frozenset(
+        {CONF_DESCRIPTION, ATTR_PERIODS_TODAY, ATTR_PERIODS_TOMORROW}
+    )
 
-    def __init__(self, config: Mapping[str, Any]) -> None:
-        """Initialize from a validated platform config."""
+    def __init__(
+        self, config: Mapping[str, Any], forecast: SunExposureForecast
+    ) -> None:
+        """Initialize from a validated window config and its forecast."""
         self.entity_description = BinarySensorEntityDescription(
             key="sun_exposure_sensor",
             translation_key="sun_exposure_sensor",
@@ -141,8 +167,20 @@ class SunExposureSensor(BinarySensorEntity):
         # changing it would create new entities and lose their history.
         self._attr_unique_id = "sun_exposure_" + config[CONF_NAME]
         self.exposure = SunExposure(config)
-        if description := config.get(CONF_DESCRIPTION):
-            self._attr_extra_state_attributes = {CONF_DESCRIPTION: description}
+        self.forecast = forecast
+        self._description = config.get(CONF_DESCRIPTION)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The description and today's and tomorrow's sunlit periods."""
+        snapshot = self.forecast.snapshot
+        attributes: dict[str, Any] = {
+            ATTR_PERIODS_TODAY: _periods(snapshot.today),
+            ATTR_PERIODS_TOMORROW: _periods(snapshot.tomorrow),
+        }
+        if self._description:
+            attributes[CONF_DESCRIPTION] = self._description
+        return attributes
 
     async def async_added_to_hass(self) -> None:
         """Start following the sun, and compute the first state right away."""
@@ -155,6 +193,10 @@ class SunExposureSensor(BinarySensorEntity):
         # async_on_remove stops the listener when the entity is removed.
         self.async_on_remove(
             async_track_state_change_event(self.hass, [SUN_ENTITY_ID], _sun_changed)
+        )
+        # New periods (at midnight) change the attributes.
+        self.async_on_remove(
+            self.forecast.async_add_listener(self.async_write_ha_state)
         )
         self._update_from_sun()
 
