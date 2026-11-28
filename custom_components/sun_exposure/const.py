@@ -2,9 +2,6 @@
 
 DOMAIN = "sun_exposure"
 
-# The entity whose `azimuth` and `elevation` attributes give the sun's position
-SUN_ENTITY_ID = "sun.sun"
-
 # Configuration keys (see binary_sensor.py for the schema)
 CONF_ORIENTATION = "orientation"  # azimuth straight out of the window
 CONF_OPENINGS = "openings"  # list of openings, by start azimuth

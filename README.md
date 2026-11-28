@@ -5,10 +5,10 @@ is **on while the sun shines through it**. Use it to close blinds, or to know
 when a room heats up. It works for a plant in the garden too, see
 [Plants and gardens](#plants-and-gardens).
 
-It reads the sun's position (azimuth and elevation) from `sun.sun` and checks it
-against a description of what the window can see: in which directions it looks
-out, and which obstacles (forest, roofs, balconies, other houses) block the sun
-in each direction.
+It computes the sun's position (azimuth and elevation) for your home location, the
+same values Home Assistant's `sun.sun` shows, and checks it against a description
+of what the window can see: in which directions it looks out, and which obstacles
+(forest, roofs, balconies, other houses) block the sun in each direction.
 
 ## Azimuth and elevation
 
@@ -214,8 +214,9 @@ Comments starting with `#` are lost when a window is imported (and in the editor
 field when editing a window), because they aren't part of the data. To keep a
 remark, put it in a `description` or `note`.
 
-The sensor is `unknown` while `sun.sun` has no position. The `sun` integration
-must be set up (it is part of `default_config`).
+The sensor computes the sun's position itself, from Home Assistant's home location
+(Settings > System > General), and switches exactly when the sun starts or stops
+shining in. It doesn't need the `sun` integration.
 
 ### Calendar: when the sun will come
 
@@ -242,8 +243,8 @@ automation:
 ```
 
 Calendars are **disabled by default**. Enable the ones you want under **Settings >
-Devices & services > Entities**: search for `calendar.<name>_sun`, open it, and turn
-on *Enabled* in its settings. A disabled calendar computes nothing.
+Devices & services > Helpers**: find `calendar.<name>_sun`, open it, and turn on
+*Enabled* in its settings. A disabled calendar computes nothing.
 
 The calendar is pure geometry: it says when the sun *would* shine in, not whether
 clouds will be in the way. Combine it with a weather forecast or a brightness

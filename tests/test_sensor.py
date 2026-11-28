@@ -17,10 +17,6 @@ import homeassistant.util.dt as dt_util
 
 from .const import LIVING_ROOM
 
-# Setting up the entry loads the "sun" dependency, whose sensor platforms
-# leave a polling timer behind.
-pytestmark = pytest.mark.parametrize("expected_lingering_timers", [True])
-
 WINDOW = WINDOW_SCHEMA({k: v for k, v in LIVING_ROOM.items() if k != "platform"})
 NEXT, UNTIL = "sensor.living_room_next_sunlit", "sensor.living_room_sunlit_until"
 TODAY, TOMORROW = (
@@ -120,7 +116,6 @@ async def test_period_attributes(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
     """The binary sensor lists today's and tomorrow's periods."""
-    hass.states.async_set("sun.sun", "above_horizon", {"azimuth": 150, "elevation": 20})
     entry = await _setup(hass, freezer)
     snapshot = entry.runtime_data.snapshot
     attributes = hass.states.get("binary_sensor.living_room").attributes

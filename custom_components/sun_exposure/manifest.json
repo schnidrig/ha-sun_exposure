@@ -1,9 +1,10 @@
 {
   "domain": "sun_exposure",
   "name": "Sun Exposure",
-  "codeowners": ["@schnidrig"],
+  "codeowners": [
+    "@schnidrig"
+  ],
   "config_flow": true,
-  "dependencies": ["sun"],
   "documentation": "https://github.com/schnidrig/ha-sun_exposure",
   "integration_type": "helper",
   "iot_class": "calculated",

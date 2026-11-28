@@ -3,9 +3,8 @@
 Every sensor belongs to a config entry (a window set up in the UI, see
 config_flow.py). Windows still configured in YAML are imported into config
 entries at startup (async_setup_platform below) and get their sensor from
-there. This module only deals with Home Assistant: setting the sensors up,
-following the sun entity and updating the state. The geometry is in
-exposure.py, the validation of the configuration in schema.py.
+there. Its state comes from the window's forecast (coordinator.py). The
+geometry is in exposure.py, the validation of the configuration in schema.py.
 
 YAML example (imported):
 
@@ -38,22 +37,18 @@ from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
 from homeassistant.const import (
     CONF_NAME,
     CONF_PLATFORM,
-    STATE_UNAVAILABLE,
-    STATE_UNKNOWN,
 )
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_platform import (
     AddConfigEntryEntitiesCallback,
     AddEntitiesCallback,
 )
-from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 import homeassistant.util.dt as dt_util
 
-from .const import CONF_DESCRIPTION, DOMAIN, SUN_ENTITY_ID
+from .const import CONF_DESCRIPTION, DOMAIN
 from .coordinator import SunExposureForecast
-from .exposure import SunExposure
 from .forecast import Period
 from .schema import WINDOW_FIELDS, validate_geometry
 
@@ -132,14 +127,10 @@ async def async_setup_entry(
 class SunExposureSensor(BinarySensorEntity):
     """On while the sun shines through the window.
 
-    The state follows the sun entity: whenever sun.sun changes (it updates its
-    azimuth and elevation attributes regularly), the sensor recomputes. It
-    never polls.
-
-    States:
-    - on: the sun is in one of the window's openings, between its limits
-    - off: it isn't (or it's below the horizon)
-    - unknown: sun.sun has no usable position
+    The state comes from the window's forecast (coordinator.py): on while a
+    sunlit period is running. The forecast switches it exactly at the start
+    and end of each period, the same moments the calendar and the timestamp
+    sensors show. It never polls, and doesn't need sun.sun.
 
     Attributes, none of them recorded in the history (they don't change with
     the state, and would only fill the database):
@@ -166,9 +157,13 @@ class SunExposureSensor(BinarySensorEntity):
         # Keep this format: existing entities are registered under it, and
         # changing it would create new entities and lose their history.
         self._attr_unique_id = "sun_exposure_" + config[CONF_NAME]
-        self.exposure = SunExposure(config)
         self.forecast = forecast
         self._description = config.get(CONF_DESCRIPTION)
+
+    @property
+    def is_on(self) -> bool:
+        """Whether a sunlit period is running now."""
+        return self.forecast.snapshot.current is not None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -183,53 +178,7 @@ class SunExposureSensor(BinarySensorEntity):
         return attributes
 
     async def async_added_to_hass(self) -> None:
-        """Start following the sun, and compute the first state right away."""
-
-        @callback
-        def _sun_changed(event: Event[EventStateChangedData]) -> None:
-            self._update_from_sun()
-            self.async_write_ha_state()
-
-        # async_on_remove stops the listener when the entity is removed.
-        self.async_on_remove(
-            async_track_state_change_event(self.hass, [SUN_ENTITY_ID], _sun_changed)
-        )
-        # New periods (at midnight) change the attributes.
+        """Follow the forecast (it stops calling when the entity is removed)."""
         self.async_on_remove(
             self.forecast.async_add_listener(self.async_write_ha_state)
         )
-        self._update_from_sun()
-
-    @callback
-    def _update_from_sun(self) -> None:
-        """Read the sun's position from sun.sun and recompute the state."""
-        if (sun := self.hass.states.get(SUN_ENTITY_ID)) is None:
-            # sun.sun doesn't exist (yet); keep the current state.
-            return
-
-        position = self._sun_position(sun.state, sun.attributes)
-        if position is None:
-            self._attr_is_on = None
-            return
-        azimuth, elevation = position
-        self._attr_is_on = self.exposure.is_sunlit(azimuth, elevation)
-        _LOGGER.debug(
-            "%s: sun at azimuth %s, elevation %s -> %s",
-            self.name,
-            azimuth,
-            elevation,
-            "on" if self._attr_is_on else "off",
-        )
-
-    @staticmethod
-    def _sun_position(
-        state: str, attributes: Mapping[str, Any]
-    ) -> tuple[float, float] | None:
-        """Return (azimuth, elevation) from sun.sun, or None if not usable."""
-        if state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
-            return None
-        try:
-            return float(attributes["azimuth"]), float(attributes["elevation"])
-        except (KeyError, ValueError, TypeError):
-            _LOGGER.warning("%s has no valid azimuth/elevation", SUN_ENTITY_ID)
-            return None

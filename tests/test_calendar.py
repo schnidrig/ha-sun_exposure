@@ -19,12 +19,7 @@ import homeassistant.util.dt as dt_util
 
 from .const import LIVING_ROOM
 
-# Setting up the entry loads the "sun" dependency, whose sensor platforms
-# leave a polling timer behind.
-pytestmark = [
-    pytest.mark.parametrize("expected_lingering_timers", [True]),
-    pytest.mark.usefixtures("calendar_enabled"),
-]
+pytestmark = pytest.mark.usefixtures("calendar_enabled")
 
 CALENDAR = "calendar.living_room_sun"
 WINDOW = WINDOW_SCHEMA({k: v for k, v in LIVING_ROOM.items() if k != "platform"})

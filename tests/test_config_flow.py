@@ -16,10 +16,6 @@ from homeassistant.data_entry_flow import FlowResult, FlowResultType
 
 from .const import LIVING_ROOM
 
-# Setting up the sensor loads the "sun" dependency, whose sensor platforms
-# leave a polling timer behind.
-pytestmark = pytest.mark.parametrize("expected_lingering_timers", [True])
-
 ENTITY_ID = "binary_sensor.living_room"
 
 # The README's example window, as the config flow should store it.
@@ -78,7 +74,6 @@ async def _menu(hass: HomeAssistant, result: FlowResult, option: str):
 
 async def test_add_window_step_by_step(hass: HomeAssistant) -> None:
     """Walking through the flow creates the README's example window."""
-    hass.states.async_set("sun.sun", "above_horizon", {"azimuth": 150, "elevation": 20})
 
     result = await _start(hass)
     assert result["step_id"] == "guided"
@@ -203,7 +198,6 @@ async def _add_living_room(hass: HomeAssistant) -> MockConfigEntry:
 
 async def test_edit_window(hass: HomeAssistant) -> None:
     """The options flow changes the openings, and the sensor follows."""
-    hass.states.async_set("sun.sun", "above_horizon", {"azimuth": 150, "elevation": 20})
     entry = await _add_living_room(hass)
     assert hass.states.get(ENTITY_ID).state == "on"
 
@@ -312,7 +306,6 @@ def test_menu_texts_have_no_placeholders() -> None:
 
 async def test_description_and_notes(hass: HomeAssistant) -> None:
     """A multi-line description and notes on openings and points are stored."""
-    hass.states.async_set("sun.sun", "above_horizon", {"azimuth": 150, "elevation": 20})
     description = "Front window.\nMeasured in 2024 from the sofa."
     result = await _start(hass)
     result = await _send(
@@ -401,7 +394,6 @@ async def test_edit_and_clear_description(hass: HomeAssistant) -> None:
 
 async def test_add_window_as_yaml(hass: HomeAssistant) -> None:
     """The whole window can be entered at once, as in YAML configuration."""
-    hass.states.async_set("sun.sun", "above_horizon", {"azimuth": 150, "elevation": 20})
     result = await _start(hass, "yaml")
     assert result["step_id"] == "yaml"
     # The form is prefilled with an example of the format.

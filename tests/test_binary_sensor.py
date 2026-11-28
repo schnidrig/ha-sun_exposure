@@ -1,8 +1,12 @@
 """Tests for the sun exposure binary sensor."""
 
 import copy
+from datetime import timedelta
 
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from freezegun.api import FrozenDateTimeFactory
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
@@ -12,12 +16,6 @@ from .const import LIVING_ROOM
 ENTITY_ID = "binary_sensor.living_room"
 
 
-def _set_sun(hass: HomeAssistant, azimuth: float, elevation: float) -> None:
-    hass.states.async_set(
-        "sun.sun", "above_horizon", {"azimuth": azimuth, "elevation": elevation}
-    )
-
-
 async def _setup(hass: HomeAssistant, *configs: dict) -> None:
     assert await async_setup_component(
         hass, "binary_sensor", {"binary_sensor": list(configs)}
@@ -25,43 +23,47 @@ async def _setup(hass: HomeAssistant, *configs: dict) -> None:
     await hass.async_block_till_done()
 
 
-async def test_follows_the_sun(hass: HomeAssistant) -> None:
-    """The sensor turns on and off as the sun moves."""
-    _set_sun(hass, 110, 20)
-    await _setup(hass, LIVING_ROOM)
+async def _move_to(hass: HomeAssistant, freezer: FrozenDateTimeFactory, when) -> None:
+    freezer.move_to(when)
+    async_fire_time_changed(hass, when)
+    await hass.async_block_till_done()
 
+
+async def test_follows_the_forecast(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """The sensor switches exactly at the start and end of each period."""
+    await _setup(hass, LIVING_ROOM)
     state = hass.states.get(ENTITY_ID)
-    assert state.state == STATE_OFF
+    assert state.state == STATE_ON  # a sunny winter morning (see conftest)
     assert state.attributes["device_class"] == "light"
     assert state.attributes["friendly_name"] == "Living Room"
 
-    _set_sun(hass, 150, 20)
-    await hass.async_block_till_done()
+    [entry] = hass.config_entries.async_entries("sun_exposure")
+    start, end = entry.runtime_data.snapshot.current
+    second = timedelta(seconds=1)
+    await _move_to(hass, freezer, end - second)
     assert hass.states.get(ENTITY_ID).state == STATE_ON
-
-    _set_sun(hass, 250, 20)
-    await hass.async_block_till_done()
+    await _move_to(hass, freezer, end)
     assert hass.states.get(ENTITY_ID).state == STATE_OFF
 
-
-async def test_unknown_without_valid_sun(hass: HomeAssistant) -> None:
-    """The state is unknown while the sun entity has no usable position."""
-    _set_sun(hass, 150, 20)
-    await _setup(hass, LIVING_ROOM)
+    # The next morning, it switches on at the start of the next period.
+    next_start, _ = entry.runtime_data.snapshot.next
+    await _move_to(hass, freezer, next_start - second)
+    assert hass.states.get(ENTITY_ID).state == STATE_OFF
+    await _move_to(hass, freezer, next_start)
     assert hass.states.get(ENTITY_ID).state == STATE_ON
 
-    hass.states.async_set("sun.sun", STATE_UNAVAILABLE)
-    await hass.async_block_till_done()
-    assert hass.states.get(ENTITY_ID).state == STATE_UNKNOWN
 
-    hass.states.async_set("sun.sun", "above_horizon", {})
-    await hass.async_block_till_done()
-    assert hass.states.get(ENTITY_ID).state == STATE_UNKNOWN
+async def test_works_without_the_sun_entity(hass: HomeAssistant) -> None:
+    """The sensor computes the sun's position itself; sun.sun isn't needed."""
+    await _setup(hass, LIVING_ROOM)
+    assert hass.states.get("sun.sun") is None
+    assert hass.states.get(ENTITY_ID).state == STATE_ON
 
 
 async def test_unique_id_is_stable(hass: HomeAssistant) -> None:
     """The unique ID keeps the format existing installations are registered with."""
-    _set_sun(hass, 150, 20)
     await _setup(hass, LIVING_ROOM)
     entry = er.async_get(hass).async_get(ENTITY_ID)
     assert entry.unique_id == "sun_exposure_Living Room"
@@ -72,7 +74,6 @@ async def test_invalid_config_is_rejected(hass: HomeAssistant) -> None:
     bad = copy.deepcopy(LIVING_ROOM)
     bad["name"] = "Broken"
     bad["openings"][0]["above"] = [{"elevation": 5}, {"elevation": 10}]
-    _set_sun(hass, 150, 20)
     await _setup(hass, bad, LIVING_ROOM)
     assert hass.states.get("binary_sensor.broken") is None
     assert hass.states.get(ENTITY_ID).state == STATE_ON
@@ -83,7 +84,6 @@ async def test_angle_needs_azimuth(hass: HomeAssistant) -> None:
     bad = copy.deepcopy(LIVING_ROOM)
     bad["name"] = "Broken"
     bad["openings"][1]["below"] = [{"elevation": 60, "angle": 10}]
-    _set_sun(hass, 150, 20)
     await _setup(hass, bad)
     assert hass.states.get("binary_sensor.broken") is None
 
@@ -96,6 +96,5 @@ async def test_impossible_edge_is_rejected(hass: HomeAssistant) -> None:
         {"azimuth": 195, "elevation": 40},
         {"azimuth": 195, "elevation": 60},
     ]
-    _set_sun(hass, 150, 20)
     await _setup(hass, bad)
     assert hass.states.get("binary_sensor.broken") is None

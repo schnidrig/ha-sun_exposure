@@ -11,15 +11,10 @@ from homeassistant.setup import async_setup_component
 
 from .const import LIVING_ROOM
 
-# Setting up the entry loads the "sun" dependency, whose sensor platforms
-# leave a polling timer behind.
-pytestmark = pytest.mark.parametrize("expected_lingering_timers", [True])
-
 UNIQUE_ID = "sun_exposure_Living Room"
 
 
 async def _start_with_yaml(hass: HomeAssistant) -> None:
-    hass.states.async_set("sun.sun", "above_horizon", {"azimuth": 150, "elevation": 20})
     assert await async_setup_component(
         hass, "binary_sensor", {"binary_sensor": [LIVING_ROOM]}
     )
@@ -98,7 +93,6 @@ async def test_notes_are_imported(hass: HomeAssistant) -> None:
     window["description"] = "Front window\nfacing the street"
     window["openings"][0]["note"] = "under the balcony"
     window["openings"][0]["above"][0]["note"] = "forest, estimated"
-    hass.states.async_set("sun.sun", "above_horizon", {"azimuth": 150, "elevation": 20})
     assert await async_setup_component(
         hass, "binary_sensor", {"binary_sensor": [window]}
     )

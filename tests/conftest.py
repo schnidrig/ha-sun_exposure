@@ -25,3 +25,14 @@ def forecast_sensors_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     from custom_components.sun_exposure.sensor import ForecastSensor
 
     monkeypatch.setattr(ForecastSensor, "_attr_entity_registry_enabled_default", True)
+
+
+@pytest.fixture(autouse=True)
+def winter_morning(freezer) -> None:
+    """Start every test at 10:00 on 21 December at the test instance's home.
+
+    The test instance is in San Diego. At that time the example window
+    (tests/const.py) is sunlit: the sun is at about 152°, 28° high, under the
+    balcony. Tests that need another time move the clock themselves.
+    """
+    freezer.move_to("2026-12-21 10:00:00-08:00")
