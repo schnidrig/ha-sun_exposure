@@ -354,6 +354,8 @@ The plane's normal is the cross product of two directions in it:
   second vector being the edge's direction, parallel to the wall
 - horizontal line: $\vec n = \vec d_1 \times (1, 0, 0)$, the same with $\gamma = 0$
 
+![The window in its wall, with the axes x along the wall, y straight out and z up. An edge in front of the window slopes by the angle γ against a horizontal line along the wall. The vectors d₁ and d₂ point from the window to two points on the edge; together with the edge they span the plane through the window and the edge. The normal n = d₁ × d₂ stands at right angles to that plane.](docs/great-circle.svg)
+
 A direction lies on the edge when $\vec d \cdot \vec n = 0$, which gives the
 edge's elevation at any azimuth:
 
@@ -382,8 +384,9 @@ The geometry lives in `custom_components/sun_exposure/exposure.py` and has no
 Home Assistant dependencies.
 
 `docs/window-view.svg` and `docs/sky-chart.svg` are generated from the example
-window in `tests/const.py` using that geometry, and `docs/math.svg` and
-`docs/azimuth-elevation.svg` from fixed constructions. After changing the example or the geometry, regenerate them:
+window in `tests/const.py` using that geometry; `docs/math.svg`,
+`docs/azimuth-elevation.svg` and `docs/great-circle.svg` are fixed constructions.
+After changing the example or the geometry, regenerate them:
 
 ```bash
 .venv/bin/python docs/make_figures.py

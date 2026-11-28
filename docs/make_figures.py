@@ -2,9 +2,9 @@
 
 window-view.svg and sky-chart.svg are computed from the example window in
 tests/const.py with the integration's own geometry, so they always show what
-the sensor really does. math.svg and azimuth-elevation.svg are fixed 3D
-constructions. Run from the repo root after changing the example or the
-geometry:
+the sensor really does. math.svg, azimuth-elevation.svg and great-circle.svg
+are fixed 3D constructions. Run from the repo root after changing the example
+or the geometry:
 
     .venv/bin/python docs/make_figures.py
 """
@@ -1058,6 +1058,224 @@ def azimuth_elevation_figure() -> str:
     )
 
 
+# --------------------------------------------------------------------------
+# Great circle: the plane through the window and an edge, and its normal
+
+
+def great_circle_figure() -> str:
+    """3D sketch of d1, d2, the edge plane, its normal n and the slope gamma."""
+    width, height = 860, 560
+    k = 54.0
+    origin = (190.0, 420.0)  # the window
+    # Window coordinates: x along the wall, y straight out, z up
+    ax_x, ax_y, ax_z = (0.80 * k, 0.34 * k), (0.78 * k, -0.30 * k), (0.0, -k)
+    p, h0, gamma = 4.0, 2.4, 20.0
+    tg = math.tan(math.radians(gamma))
+
+    type P3 = tuple[float, float, float]
+
+    def pr(q: P3) -> tuple[float, float]:
+        x, y, z = q
+        return (
+            origin[0] + x * ax_x[0] + y * ax_y[0] + z * ax_z[0],
+            origin[1] + x * ax_x[1] + y * ax_y[1] + z * ax_z[1],
+        )
+
+    def add(a: P3, b: P3, f: float = 1.0) -> P3:
+        return (a[0] + f * b[0], a[1] + f * b[1], a[2] + f * b[2])
+
+    def unit(a: P3) -> P3:
+        m = math.sqrt(a[0] ** 2 + a[1] ** 2 + a[2] ** 2)
+        return (a[0] / m, a[1] / m, a[2] / m)
+
+    def cross3(a: P3, b: P3) -> P3:
+        return (
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        )
+
+    def edge(t: float) -> P3:
+        return (t, p, h0 - t * tg)
+
+    def seg(a: P3, b: P3, cls: str) -> str:
+        (x1, y1), (x2, y2) = pr(a), pr(b)
+        xy = f'x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}"'
+        return f'<line class="{cls}" {xy}/>'
+
+    def arrow(a: P3, b: P3, cls: str) -> list[str]:
+        (x1, y1), (x2, y2) = pr(a), pr(b)
+        d = math.hypot(x2 - x1, y2 - y1)
+        ux, uy = (x2 - x1) / d, (y2 - y1) / d
+        bx, by = x2 - ux * 12, y2 - uy * 12
+        return [
+            f'<line class="{cls}" x1="{x1:.1f}" y1="{y1:.1f}" x2="{bx:.1f}" '
+            f'y2="{by:.1f}"/>',
+            f'<path class="{cls}-head" d="M{x2:.1f} {y2:.1f} L{bx - uy * 6:.1f} '
+            f'{by + ux * 6:.1f} L{bx + uy * 6:.1f} {by - ux * 6:.1f} Z"/>',
+        ]
+
+    def at(
+        q: P3, s_: str, cls: str, dx: float = 0, dy: float = 0, anchor: str = "middle"
+    ) -> str:
+        x, y = pr(q)
+        return text(x + dx, y + dy, s_, cls, text_anchor=anchor)
+
+    win: P3 = (0.0, 0.0, 0.0)
+    P1, P2 = edge(3.4), edge(-1.4)  # noqa: N806
+    d1, d2 = unit(P1), unit(P2)
+    n = unit(cross3(d1, d2))
+
+    parts: list[str] = []
+    # Wall with the window (plane y = 0)
+    wall = [(-2.2, 0, -1.4), (4.0, 0, -1.4), (4.0, 0, 0.9), (-2.2, 0, 0.9)]
+    parts.append(f'<polygon class="wall" points="{pts(pr(q) for q in wall)}"/>')
+    glass = [(-0.5, 0, -0.6), (0.5, 0, -0.6), (0.5, 0, 0.6), (-0.5, 0, 0.6)]
+    parts.append(f'<polygon class="glass" points="{pts(pr(q) for q in glass)}"/>')
+    # The plane through the window and the edge
+    a_, b_ = edge(-2.2), edge(4.3)
+    parts.append(
+        f'<polygon class="eplane" points="{pts(pr(q) for q in [win, a_, b_])}"/>'
+    )
+    # The edge, and the slope gamma against a horizontal line along the wall
+    parts.append(seg(a_, b_, "edge"))
+    s0 = edge(0.0)
+    parts.append(seg(s0, (2.4, p, h0), "aux"))
+    arc = [
+        add(s0, unit((1.0, 0.0, -math.tan(math.radians(t)))), 1.6)
+        for t in frange(0, gamma, 1)
+    ]
+    parts.append(f'<polyline class="arc-g" points="{pts(pr(q) for q in arc)}"/>')
+    parts.append(
+        at(
+            add(s0, unit((1.0, 0.0, -math.tan(math.radians(gamma / 2)))), 2.05),
+            "γ",
+            "lab-g",
+            dy=5,
+        )
+    )
+    # Points on the edge, the directions to them
+    parts.append(seg(win, P1, "sight"))
+    parts.append(seg(win, P2, "sight"))
+    parts += arrow(win, add(win, d1, 2.4), "vec-d")
+    parts += arrow(win, add(win, d2, 2.4), "vec-d")
+    for q in (P1, P2):
+        x, y = pr(q)
+        parts.append(f'<circle class="pt" cx="{x:.1f}" cy="{y:.1f}" r="4"/>')
+    parts.append(at(add(win, d1, 2.4), "d₁", "lab-d", dx=6, dy=22))
+    parts.append(at(add(win, d2, 2.4), "d₂", "lab-d", dx=-14, dy=-2))
+    parts.append(at(P1, "point 1", "lab-pt", dx=10, dy=16, anchor="start"))
+    parts.append(at(P2, "point 2", "lab-pt", dx=-10, dy=-8, anchor="end"))
+    # Normal, drawn from a point on the plane, at right angles to two lines in it
+    foot = add(win, edge(0.6), 0.62)
+    in_plane = (unit(edge(0.6)), unit((1.0, 0.0, -tg)))
+    for d_ in in_plane:
+        sq = [add(foot, d_, 0.3), add(add(foot, d_, 0.3), n, 0.3), add(foot, n, 0.3)]
+        parts.append(f'<polyline class="right" points="{pts(pr(q) for q in sq)}"/>')
+    parts.append(seg(add(foot, in_plane[1], -0.7), add(foot, in_plane[1], 0.7), "inpl"))
+    parts += arrow(foot, add(foot, n, 3.2), "vec-n")
+    parts.append(
+        at(add(foot, n, 3.2), "n = d₁ × d₂", "lab-n", dx=10, dy=-4, anchor="start")
+    )
+    # Axes
+    for vec, name, dx, dy in (
+        ((2.0, 0, 0), "x  along the wall", 6, 18),
+        ((0, 1.8, 0), "y  straight out", -40, -12),
+        ((0, 0, 1.6), "z  up", 8, -2),
+    ):
+        parts += arrow(win, vec, "axis")
+        parts.append(at(vec, name, "lab-axis", dx=dx, dy=dy, anchor="start"))
+    x, y = pr(win)
+    parts.append(f'<circle class="win" cx="{x:.1f}" cy="{y:.1f}" r="4"/>')
+    parts.append(at((-0.5, 0, -0.6), "window", "lab-win", dx=-6, dy=16, anchor="end"))
+    parts.append(at(b_, "the edge", "lab-edge", dx=10, dy=6, anchor="start"))
+    pc = add(add(win, P1, 0.58), P2, 0.20)
+    parts.append(at(pc, "plane through", "lab-plane"))
+    parts.append(at(pc, "window and edge", "lab-plane", dy=15))
+
+    # Legend
+    lx, ly = 620, 420
+    parts.append(text(lx, ly, "d₁, d₂", "lab-d"))
+    parts.append(
+        text(lx + 52, ly, "directions from the window", "muted", font_size="12")
+    )
+    parts.append(
+        text(lx + 52, ly + 15, "to two points on the edge", "muted", font_size="12")
+    )
+    parts.append(text(lx, ly + 44, "n", "lab-n"))
+    parts.append(
+        text(lx + 52, ly + 44, "normal of the plane,", "muted", font_size="12")
+    )
+    parts.append(
+        text(lx + 52, ly + 59, "at right angles to both", "muted", font_size="12")
+    )
+    parts.append(text(lx, ly + 88, "γ", "lab-g"))
+    parts.append(
+        text(lx + 52, ly + 88, "slope of the edge along", "muted", font_size="12")
+    )
+    parts.append(
+        text(lx + 52, ly + 103, "the wall (for angle)", "muted", font_size="12")
+    )
+
+    parts.append(
+        text(
+            16,
+            24,
+            "The plane through the window and an edge",
+            "fg",
+            font_weight="600",
+            font_size="15",
+        )
+    )
+    parts.append(
+        text(
+            16,
+            44,
+            "every direction d in the plane has d · n = 0; that "
+            "gives the edge's elevation at any azimuth",
+            "muted",
+        )
+    )
+
+    style = """
+.wall{fill:#eff2f5;stroke:#818b98;stroke-width:1}
+.glass{fill:#ddf4ff;stroke:#0969da;stroke-width:2}
+.eplane{fill:#8250df;fill-opacity:.10;stroke:#8250df;stroke-width:1;stroke-opacity:.5}
+.edge{stroke:#a8552f;stroke-width:4;stroke-linecap:round}
+.lab-edge{fill:#a8552f;font-weight:600}
+.aux{stroke:#818b98;stroke-width:1.2;stroke-dasharray:4 4}
+.arc-g{fill:none;stroke:#a8552f;stroke-width:2}
+.lab-g{fill:#a8552f;font-weight:700;font-size:16px}
+.sight{stroke:#0969da;stroke-width:1.2;stroke-dasharray:5 4}
+.vec-d{stroke:#0969da;stroke-width:2.5}.vec-d-head{fill:#0969da}
+.lab-d{fill:#0969da;font-weight:700;font-size:15px}
+.vec-n{stroke:#8250df;stroke-width:2.5}.vec-n-head{fill:#8250df}
+.lab-n{fill:#8250df;font-weight:700;font-size:15px}
+.right{fill:none;stroke:#8250df;stroke-width:1.2}
+.inpl{stroke:#8250df;stroke-width:1;stroke-dasharray:2 3}
+.axis{stroke:#424a53;stroke-width:1.8}.axis-head{fill:#424a53}
+.lab-axis{fill:#424a53;font-weight:600;font-size:12px}
+.pt{fill:#a8552f}.lab-pt{fill:#59636e;font-size:12px}
+.win{fill:#0969da}.lab-win{fill:#0969da;font-weight:600}
+.lab-plane{fill:#8250df;font-size:12px;font-style:italic}
+.lab-axis,.lab-d,.lab-n,.lab-g,.lab-plane,.lab-pt{paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}
+@media (prefers-color-scheme: dark){
+  .wall{fill:#1c2128;stroke:#656c76}
+  .glass{fill:#0c2d6b;stroke:#4493f8}
+  .eplane{fill:#a371f7;stroke:#a371f7}
+  .edge{stroke:#e0895f}.lab-edge,.lab-g{fill:#e0895f}.arc-g{stroke:#e0895f}
+  .aux{stroke:#656c76}
+  .sight,.vec-d{stroke:#4493f8}.vec-d-head{fill:#4493f8}.lab-d{fill:#4493f8}
+  .vec-n,.right,.inpl{stroke:#a371f7}.vec-n-head{fill:#a371f7}.lab-n,.lab-plane{fill:#a371f7}
+  .axis{stroke:#d1d9e0}.axis-head{fill:#d1d9e0}.lab-axis{fill:#d1d9e0}
+  .pt{fill:#e0895f}.lab-pt{fill:#9198a1}
+  .win{fill:#4493f8}.lab-win{fill:#4493f8}
+  .lab-axis,.lab-d,.lab-n,.lab-g,.lab-plane,.lab-pt{stroke:#0d1117}
+}
+"""
+    return svg(width, height, "The plane through the window and an edge", style, parts)
+
+
 def main() -> None:
     """Write the generated figures."""
     exposure = SunExposure(LIVING_ROOM)
@@ -1067,6 +1285,7 @@ def main() -> None:
         ("sky-chart.svg", sky_chart(exposure)),
         ("math.svg", math_figure()),
         ("azimuth-elevation.svg", azimuth_elevation_figure()),
+        ("great-circle.svg", great_circle_figure()),
     ):
         (docs / name).write_text(content)
         print(f"wrote docs/{name}")
