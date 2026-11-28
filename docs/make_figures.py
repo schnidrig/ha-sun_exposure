@@ -1,8 +1,10 @@
-"""Generate docs/window-view.svg, docs/sky-chart.svg and docs/math.svg.
+"""Generate the figures in docs/ that are computed rather than drawn by hand.
 
-The first two are computed from the example window in tests/const.py with the
-integration's own geometry, so they always show what the sensor really does.
-Run from the repo root after changing the example or the geometry:
+window-view.svg and sky-chart.svg are computed from the example window in
+tests/const.py with the integration's own geometry, so they always show what
+the sensor really does. math.svg and azimuth-elevation.svg are fixed 3D
+constructions. Run from the repo root after changing the example or the
+geometry:
 
     .venv/bin/python docs/make_figures.py
 """
@@ -796,14 +798,275 @@ def math_figure() -> str:
     )
 
 
+# --------------------------------------------------------------------------
+# Azimuth and elevation: a house, the sun and the angles at the window
+
+
+def azimuth_elevation_figure() -> str:
+    """3D sketch of azimuth and elevation, seen from a window."""
+    width, height = 760, 540
+    k = 46.0
+    origin = (420.0, 330.0)  # the window
+    # 3D axes: x east, y north, z up; seen from the south-east, from above
+    ax_x, ax_y, ax_z = (0.90 * k, 0.36 * k), (0.62 * k, -0.40 * k), (0.0, -k)
+    sun_az, sun_el, sun_dist = 225.0, 38.0, 6.4
+
+    type P3 = tuple[float, float, float]
+
+    def pr(q: P3) -> tuple[float, float]:
+        x, y, z = q
+        return (
+            origin[0] + x * ax_x[0] + y * ax_y[0] + z * ax_z[0],
+            origin[1] + x * ax_x[1] + y * ax_y[1] + z * ax_z[1],
+        )
+
+    def poly(points: list[P3], cls: str) -> str:
+        return f'<polygon class="{cls}" points="{pts(pr(q) for q in points)}"/>'
+
+    def line(points: list[P3], cls: str) -> str:
+        return f'<polyline class="{cls}" points="{pts(pr(q) for q in points)}"/>'
+
+    def at(
+        q: P3,
+        s_: str,
+        cls: str,
+        dx: float = 0,
+        dy: float = 0,
+        anchor: str = "middle",
+        **attrs: str,
+    ) -> str:
+        x, y = pr(q)
+        return text(x + dx, y + dy, s_, cls, text_anchor=anchor, **attrs)
+
+    def horizontal(az: float, r: float) -> P3:
+        a = math.radians(az)
+        return (r * math.sin(a), r * math.cos(a), 0.0)
+
+    ground, eave, ridge = -2.6, 1.5, 3.3
+    parts: list[str] = []
+    # Ground
+    parts.append(
+        poly(
+            [(-7, -5, ground), (5, -5, ground), (5, 6, ground), (-7, 6, ground)],
+            "ground",
+        )
+    )
+    # House with a gable roof, the window in the south wall (y = 0)
+    hw, depth = 2.6, 4.0
+    parts.append(
+        poly(
+            [
+                (hw, 0, ground),
+                (hw, depth, ground),
+                (hw, depth, eave),
+                (hw, depth / 2, ridge),
+                (hw, 0, eave),
+            ],
+            "side",
+        )
+    )
+    parts.append(
+        poly(
+            [(-hw, 0, ground), (hw, 0, ground), (hw, 0, eave), (-hw, 0, eave)], "front"
+        )
+    )
+    parts.append(
+        poly(
+            [
+                (-hw - 0.3, -0.4, eave - 0.27),
+                (hw + 0.3, -0.4, eave - 0.27),
+                (hw + 0.3, depth / 2, ridge),
+                (-hw - 0.3, depth / 2, ridge),
+            ],
+            "roof",
+        )
+    )
+    parts.append(
+        poly(
+            [(-0.6, 0, -0.75), (0.6, 0, -0.75), (0.6, 0, 0.75), (-0.6, 0, 0.75)],
+            "glass",
+        )
+    )
+    parts.append(
+        poly(
+            [(1.3, 0, ground), (2.0, 0, ground), (2.0, 0, -0.9), (1.3, 0, -0.9)], "door"
+        )
+    )
+
+    # Compass at window height
+    r_c = 3.4
+    circle = [horizontal(a, r_c) for a in frange(0, 360, 4)]
+    parts.append(line(circle, "compass"))
+    for az, name, dx, dy in (
+        (0, "N 0°", 16, 10),
+        (90, "E 90°", 22, 4),
+        (180, "S 180°", 0, 18),
+        (270, "W 270°", -24, 2),
+    ):
+        parts.append(
+            line([horizontal(az, r_c - 0.2), horizontal(az, r_c + 0.2)], "tick")
+        )
+        parts.append(at(horizontal(az, r_c + 0.45), name, "dir", dx=dx, dy=dy))
+    parts.append(line([(0, 0, 0), horizontal(0, r_c)], "north"))
+
+    # The sun, its ray, and its direction on the horizontal plane
+    a, e = math.radians(sun_az), math.radians(sun_el)
+    sun: P3 = (
+        sun_dist * math.cos(e) * math.sin(a),
+        sun_dist * math.cos(e) * math.cos(a),
+        sun_dist * math.sin(e),
+    )
+    foot: P3 = (sun[0], sun[1], 0.0)
+    parts.append(
+        line([(0, 0, 0), horizontal(sun_az, sun_dist * math.cos(e) + 0.6)], "azline")
+    )
+    parts.append(line([sun, foot], "drop"))
+
+    # Azimuth arc: from north, clockwise
+    r_a = 1.9
+    parts.append(line([horizontal(t, r_a) for t in frange(0, sun_az, 3)], "arc-az"))
+    (tx, ty), (bx, by) = pr(horizontal(sun_az, r_a)), pr(horizontal(sun_az - 6, r_a))
+    d = math.hypot(tx - bx, ty - by)
+    vx, vy = (tx - bx) / d, (ty - by) / d
+    parts.append(
+        f'<path class="head-az" d="M{tx + vx * 4:.1f} {ty + vy * 4:.1f} '
+        f"L{tx - vx * 10 - vy * 6:.1f} {ty - vy * 10 + vx * 6:.1f} "
+        f'L{tx - vx * 10 + vy * 6:.1f} {ty - vy * 10 - vx * 6:.1f} Z"/>'
+    )
+    parts.append(at(horizontal(150, r_a + 0.5), "azimuth", "lab-az", dy=8))
+    parts.append(at(horizontal(150, r_a + 0.5), f"{sun_az:.0f}°", "lab-az", dy=24))
+
+    # Elevation arc: from the horizontal up to the sun
+    r_e = 2.4
+    h = (math.sin(a), math.cos(a), 0.0)
+    arc_e = [
+        (
+            r_e * math.cos(math.radians(t)) * h[0],
+            r_e * math.cos(math.radians(t)) * h[1],
+            r_e * math.sin(math.radians(t)),
+        )
+        for t in frange(0, sun_el, 2)
+    ]
+    parts.append(line(arc_e, "arc-el"))
+    mid = math.radians(sun_el / 2)
+    lab: P3 = (
+        (r_e + 0.5) * math.cos(mid) * h[0],
+        (r_e + 0.5) * math.cos(mid) * h[1],
+        (r_e + 0.5) * math.sin(mid),
+    )
+    parts.append(at(lab, "elevation", "lab-el", anchor="end", dx=-8, dy=0))
+    parts.append(at(lab, f"{sun_el:.0f}°", "lab-el", anchor="end", dx=-8, dy=16))
+
+    # Sunray, drawn from the sun to the window
+    sx, sy = pr(sun)
+    wx, wy = pr((0, 0, 0))
+    length = math.hypot(sx - wx, sy - wy)
+    ux, uy = (wx - sx) / length, (wy - sy) / length
+    parts.append(
+        f'<line class="ray" x1="{sx + ux * 26:.1f}" y1="{sy + uy * 26:.1f}" '
+        f'x2="{wx - ux * 6:.1f}" y2="{wy - uy * 6:.1f}"/>'
+    )
+    hx, hy = wx - ux * 6, wy - uy * 6
+    parts.append(
+        f'<path class="rayhead" d="M{hx:.1f} {hy:.1f} '
+        f"L{hx - ux * 14 - uy * 6:.1f} {hy - uy * 14 + ux * 6:.1f} "
+        f'L{hx - ux * 14 + uy * 6:.1f} {hy - uy * 14 - ux * 6:.1f} Z"/>'
+    )
+    for i in range(12):
+        t = math.radians(i * 30)
+        parts.append(
+            f'<line class="sunray" x1="{sx + 23 * math.cos(t):.1f}" '
+            f'y1="{sy + 23 * math.sin(t):.1f}" x2="{sx + 31 * math.cos(t):.1f}" '
+            f'y2="{sy + 31 * math.sin(t):.1f}"/>'
+        )
+    parts.append(f'<circle class="sun" cx="{sx:.1f}" cy="{sy:.1f}" r="18"/>')
+    parts.append(
+        text(sx, sy - 40, "sun", "lab-sun", font_weight="600", text_anchor="middle")
+    )
+    rx, ry = sx + 0.38 * (wx - sx), sy + 0.38 * (wy - sy)
+    parts.append(text(rx - 6, ry + 24, "sunray", "lab-sun", text_anchor="middle"))
+
+    parts.append(f'<circle class="win" cx="{wx:.1f}" cy="{wy:.1f}" r="4"/>')
+    parts.append(at((0.6, 0, -0.75), "window", "lab-win", anchor="start", dx=6, dy=16))
+
+    parts.append(
+        text(
+            16,
+            24,
+            "Azimuth and elevation, seen from the window",
+            "fg",
+            font_weight="600",
+            font_size="15",
+        )
+    )
+    parts.append(
+        text(
+            16,
+            44,
+            "azimuth: compass direction of the sun, clockwise from "
+            "north · elevation: height above the horizon",
+            "muted",
+        )
+    )
+
+    style = """
+.ground{fill:#4c8a46;fill-opacity:.12;stroke:none}
+.front{fill:#eff2f5;stroke:#818b98;stroke-width:1.5}
+.side{fill:#d8dee4;stroke:#818b98;stroke-width:1.5}
+.roof{fill:#c4704b;stroke:#8e4b2e;stroke-width:1.5}
+.glass{fill:#ddf4ff;stroke:#0969da;stroke-width:2}
+.door{fill:#afb8c1;stroke:#818b98;stroke-width:1}
+.compass{fill:none;stroke:#59636e;stroke-width:1.2;stroke-dasharray:5 4}
+.tick{fill:none;stroke:#59636e;stroke-width:2}
+.north{fill:none;stroke:#59636e;stroke-width:1.5}
+.dir{fill:#424a53;font-weight:600;font-size:12px}
+.azline{fill:none;stroke:#1a7f37;stroke-width:1.5;stroke-dasharray:6 4}
+.drop{fill:none;stroke:#818b98;stroke-width:1.2;stroke-dasharray:3 4}
+.arc-az{fill:none;stroke:#1a7f37;stroke-width:2.5}
+.head-az{fill:#1a7f37}
+.dir,.lab-az,.lab-el,.lab-sun,.lab-win{paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}
+.lab-az{fill:#1a7f37;font-weight:700}
+.arc-el{fill:none;stroke:#8250df;stroke-width:2.5}
+.lab-el{fill:#8250df;font-weight:700}
+.ray{stroke:#e8590c;stroke-width:3}
+.rayhead{fill:#e8590c}
+.sun{fill:#f2b600;stroke:#e8590c;stroke-width:1.5}
+.sunray{stroke:#e8590c;stroke-width:2;stroke-linecap:round}
+.lab-sun{fill:#c4470a}
+.win{fill:#0969da}
+.lab-win{fill:#0969da;font-weight:600}
+@media (prefers-color-scheme: dark){
+  .ground{fill:#4c8a46;fill-opacity:.15}
+  .front{fill:#262c36;stroke:#9198a1}
+  .side{fill:#1c2128;stroke:#9198a1}
+  .roof{fill:#8e4b2e;stroke:#c4704b}
+  .glass{fill:#0c2d6b;stroke:#4493f8}
+  .door{fill:#3d444d;stroke:#656c76}
+  .compass,.tick,.north{stroke:#9198a1}
+  .dir{fill:#d1d9e0}
+  .azline,.arc-az{stroke:#3fb950}.lab-az{fill:#3fb950}.head-az{fill:#3fb950}
+  .dir,.lab-az,.lab-el,.lab-sun,.lab-win{stroke:#0d1117}
+  .arc-el{stroke:#a371f7}.lab-el{fill:#a371f7}
+  .drop{stroke:#656c76}
+  .ray,.sunray{stroke:#ff8c42}.rayhead{fill:#ff8c42}
+  .sun{fill:#f2cc60;stroke:#ff8c42}.lab-sun{fill:#ff9d5c}
+  .win{fill:#4493f8}.lab-win{fill:#4493f8}
+}
+"""
+    return svg(
+        width, height, "Azimuth and elevation, seen from the window", style, parts
+    )
+
+
 def main() -> None:
-    """Write both figures."""
+    """Write the generated figures."""
     exposure = SunExposure(LIVING_ROOM)
     docs = Path(__file__).parent
     for name, content in (
         ("window-view.svg", window_view(exposure)),
         ("sky-chart.svg", sky_chart(exposure)),
         ("math.svg", math_figure()),
+        ("azimuth-elevation.svg", azimuth_elevation_figure()),
     ):
         (docs / name).write_text(content)
         print(f"wrote docs/{name}")

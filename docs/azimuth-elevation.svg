@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 540" width="760" height="540" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+<title>Azimuth and elevation, seen from the window</title>
+<style>
+.bg{fill:#ffffff}.fg{fill:#1f2328}.muted{fill:#59636e}
+.sect{stroke:#59636e;stroke-width:1.5;stroke-dasharray:6 4}
+.badge{fill:#8c6a4f}.badget{fill:#ffffff;font-weight:700;font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+@media (prefers-color-scheme: dark){
+  .bg{fill:#0d1117}.fg{fill:#e6edf3}.muted{fill:#9198a1}
+  .sect{stroke:#9198a1}
+  .badge{fill:#c69c72}.badget{fill:#0d1117}
+}
+
+.ground{fill:#4c8a46;fill-opacity:.12;stroke:none}
+.front{fill:#eff2f5;stroke:#818b98;stroke-width:1.5}
+.side{fill:#d8dee4;stroke:#818b98;stroke-width:1.5}
+.roof{fill:#c4704b;stroke:#8e4b2e;stroke-width:1.5}
+.glass{fill:#ddf4ff;stroke:#0969da;stroke-width:2}
+.door{fill:#afb8c1;stroke:#818b98;stroke-width:1}
+.compass{fill:none;stroke:#59636e;stroke-width:1.2;stroke-dasharray:5 4}
+.tick{fill:none;stroke:#59636e;stroke-width:2}
+.north{fill:none;stroke:#59636e;stroke-width:1.5}
+.dir{fill:#424a53;font-weight:600;font-size:12px}
+.azline{fill:none;stroke:#1a7f37;stroke-width:1.5;stroke-dasharray:6 4}
+.drop{fill:none;stroke:#818b98;stroke-width:1.2;stroke-dasharray:3 4}
+.arc-az{fill:none;stroke:#1a7f37;stroke-width:2.5}
+.head-az{fill:#1a7f37}
+.dir,.lab-az,.lab-el,.lab-sun,.lab-win{paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}
+.lab-az{fill:#1a7f37;font-weight:700}
+.arc-el{fill:none;stroke:#8250df;stroke-width:2.5}
+.lab-el{fill:#8250df;font-weight:700}
+.ray{stroke:#e8590c;stroke-width:3}
+.rayhead{fill:#e8590c}
+.sun{fill:#f2b600;stroke:#e8590c;stroke-width:1.5}
+.sunray{stroke:#e8590c;stroke-width:2;stroke-linecap:round}
+.lab-sun{fill:#c4470a}
+.win{fill:#0969da}
+.lab-win{fill:#0969da;font-weight:600}
+@media (prefers-color-scheme: dark){
+  .ground{fill:#4c8a46;fill-opacity:.15}
+  .front{fill:#262c36;stroke:#9198a1}
+  .side{fill:#1c2128;stroke:#9198a1}
+  .roof{fill:#8e4b2e;stroke:#c4704b}
+  .glass{fill:#0c2d6b;stroke:#4493f8}
+  .door{fill:#3d444d;stroke:#656c76}
+  .compass,.tick,.north{stroke:#9198a1}
+  .dir{fill:#d1d9e0}
+  .azline,.arc-az{stroke:#3fb950}.lab-az{fill:#3fb950}.head-az{fill:#3fb950}
+  .dir,.lab-az,.lab-el,.lab-sun,.lab-win{stroke:#0d1117}
+  .arc-el{stroke:#a371f7}.lab-el{fill:#a371f7}
+  .drop{stroke:#656c76}
+  .ray,.sunray{stroke:#ff8c42}.rayhead{fill:#ff8c42}
+  .sun{fill:#f2cc60;stroke:#ff8c42}.lab-sun{fill:#ff9d5c}
+  .win{fill:#4493f8}.lab-win{fill:#4493f8}
+}
+</style>
+<rect class="bg" width="760" height="540"/>
+<polygon class="ground" points="-12.4,425.7 484.4,624.4 798.1,422.0 301.3,223.3"/>
+<polygon class="side" points="527.6,492.7 641.7,419.1 641.7,230.5 584.7,184.5 527.6,304.1"/>
+<polygon class="front" points="312.4,406.5 527.6,492.7 527.6,304.1 312.4,217.9"/>
+<polygon class="roof" points="288.5,232.8 528.7,328.8 597.1,189.4 357.0,93.4"/>
+<polygon class="glass" points="395.2,354.6 444.8,374.4 444.8,305.4 395.2,285.6"/>
+<polygon class="door" points="473.8,471.1 502.8,482.7 502.8,404.5 473.8,392.9"/>
+<polyline class="compass" points="517.0,267.4 526.6,271.5 535.6,275.9 544.1,280.5 552.0,285.4 559.3,290.5 565.8,295.7 571.7,301.2 576.8,306.8 581.2,312.5 584.8,318.3 587.5,324.1 589.5,330.0 590.6,335.9 590.9,341.7 590.4,347.5 589.0,353.2 586.8,358.8 583.8,364.2 580.0,369.5 575.5,374.6 570.1,379.5 564.1,384.1 557.3,388.5 549.9,392.5 541.8,396.3 533.1,399.8 523.9,402.9 514.2,405.6 504.0,408.0 493.4,410.0 482.5,411.7 471.2,412.9 459.7,413.7 448.0,414.1 436.2,414.1 424.3,413.7 412.4,412.9 400.5,411.7 388.7,410.1 377.0,408.0 365.6,405.7 354.4,402.9 343.6,399.8 333.1,396.3 323.0,392.6 313.4,388.5 304.4,384.1 295.9,379.5 288.0,374.6 280.7,369.5 274.2,364.3 268.3,358.8 263.2,353.2 258.8,347.5 255.2,341.7 252.5,335.9 250.5,330.0 249.4,324.1 249.1,318.3 249.6,312.5 251.0,306.8 253.2,301.2 256.2,295.8 260.0,290.5 264.5,285.4 269.9,280.5 275.9,275.9 282.7,271.5 290.1,267.5 298.2,263.7 306.9,260.2 316.1,257.1 325.8,254.4 336.0,252.0 346.6,250.0 357.5,248.3 368.8,247.1 380.3,246.3 392.0,245.9 403.8,245.9 415.7,246.3 427.6,247.1 439.5,248.3 451.3,249.9 463.0,252.0 474.4,254.3 485.6,257.1 496.4,260.2 506.9,263.7 517.0,267.4"/>
+<polyline class="tick" points="511.3,271.1 522.7,263.8"/>
+<text class="dir" x="545.8" y="269.2" text-anchor="middle">N 0°</text>
+<polyline class="tick" points="552.5,383.0 569.0,389.6"/>
+<text class="dir" x="601.4" y="397.8" text-anchor="middle">E 90°</text>
+<polyline class="tick" points="328.7,388.9 317.3,396.2"/>
+<text class="dir" x="310.2" y="418.8" text-anchor="middle">S 180°</text>
+<polyline class="tick" points="287.5,277.0 271.0,270.4"/>
+<text class="dir" x="236.6" y="268.2" text-anchor="middle">W 270°</text>
+<polyline class="north" points="420.0,330.0 517.0,267.4"/>
+<polyline class="azline" points="420.0,330.0 141.0,337.3"/>
+<polyline class="drop" points="170.7,155.3 170.7,336.6"/>
+<polyline class="arc-az" points="474.2,295.0 478.2,296.7 482.1,298.5 485.8,300.4 489.4,302.3 492.7,304.4 495.8,306.5 498.8,308.6 501.5,310.9 504.0,313.1 506.3,315.5 508.3,317.8 510.1,320.2 511.6,322.6 512.9,325.1 513.9,327.5 514.7,330.0 515.2,332.5 515.5,334.9 515.5,337.3 515.2,339.8 514.7,342.2 513.9,344.5 512.9,346.8 511.6,349.1 510.0,351.3 508.2,353.5 506.2,355.6 503.9,357.6 501.4,359.6 498.7,361.5 495.7,363.3 492.6,364.9 489.2,366.5 485.7,368.0 482.0,369.4 478.1,370.7 474.0,371.9 469.8,373.0 465.5,373.9 461.0,374.7 456.5,375.4 451.8,376.0 447.0,376.5 442.2,376.8 437.3,377.0 432.4,377.0 427.4,377.0 422.4,376.8 417.4,376.5 412.4,376.0 407.4,375.4 402.5,374.7 397.6,373.9 392.8,373.0 388.0,371.9 383.4,370.7 378.8,369.5 374.3,368.1 370.0,366.6 365.8,365.0 361.8,363.3 357.9,361.5 354.2,359.6 350.6,357.7 347.3,355.6 344.2,353.5 341.2,351.4 338.5,349.1 336.0,346.9 333.7,344.5 331.7,342.2 329.9,339.8 328.4,337.4 327.1,334.9 326.1,332.5"/>
+<path class="head-az" d="M324.3 328.9 L335.8 338.9 L324.9 344.1 Z"/>
+<text class="lab-az" x="410.4" y="396.1" text-anchor="middle">azimuth</text>
+<text class="lab-az" x="410.4" y="412.1" text-anchor="middle">225°</text>
+<polyline class="arc-el" points="301.3,333.1 301.4,329.3 301.6,325.4 302.0,321.6 302.5,317.7 303.1,313.9 303.9,310.1 304.9,306.3 305.9,302.6 307.1,298.9 308.5,295.2 310.0,291.5 311.6,287.9 313.4,284.4 315.2,280.9 317.2,277.5 319.4,274.1 321.6,270.9 324.0,267.6 326.5,264.5"/>
+<text class="lab-el" x="276.4" y="290.1" text-anchor="end">elevation</text>
+<text class="lab-el" x="276.4" y="306.1" text-anchor="end">38°</text>
+<line class="ray" x1="192.0" y1="170.2" x2="415.1" y2="326.6"/>
+<path class="rayhead" d="M415.1 326.6 L400.2 323.4 L407.1 313.6 Z"/>
+<line class="sunray" x1="193.7" y1="155.3" x2="201.7" y2="155.3"/>
+<line class="sunray" x1="190.6" y1="166.8" x2="197.5" y2="170.8"/>
+<line class="sunray" x1="182.2" y1="175.2" x2="186.2" y2="182.2"/>
+<line class="sunray" x1="170.7" y1="178.3" x2="170.7" y2="186.3"/>
+<line class="sunray" x1="159.2" y1="175.2" x2="155.2" y2="182.2"/>
+<line class="sunray" x1="150.7" y1="166.8" x2="143.8" y2="170.8"/>
+<line class="sunray" x1="147.7" y1="155.3" x2="139.7" y2="155.3"/>
+<line class="sunray" x1="150.7" y1="143.8" x2="143.8" y2="139.8"/>
+<line class="sunray" x1="159.2" y1="135.4" x2="155.2" y2="128.5"/>
+<line class="sunray" x1="170.7" y1="132.3" x2="170.7" y2="124.3"/>
+<line class="sunray" x1="182.2" y1="135.4" x2="186.2" y2="128.5"/>
+<line class="sunray" x1="190.6" y1="143.8" x2="197.5" y2="139.8"/>
+<circle class="sun" cx="170.7" cy="155.3" r="18"/>
+<text class="lab-sun" x="170.7" y="115.3" font-weight="600" text-anchor="middle">sun</text>
+<text class="lab-sun" x="259.4" y="245.7" text-anchor="middle">sunray</text>
+<circle class="win" cx="420.0" cy="330.0" r="4"/>
+<text class="lab-win" x="450.8" y="390.4" text-anchor="start">window</text>
+<text class="fg" x="16.0" y="24.0" font-weight="600" font-size="15">Azimuth and elevation, seen from the window</text>
+<text class="muted" x="16.0" y="44.0">azimuth: compass direction of the sun, clockwise from north · elevation: height above the horizon</text>
+</svg>

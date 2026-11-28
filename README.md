@@ -10,12 +10,30 @@ against a description of what the window can see: in which directions it looks
 out, and which obstacles (forest, roofs, balconies, other houses) block the sun
 in each direction.
 
+## Azimuth and elevation
+
+Two angles describe where the sun is in the sky, and every number in this
+integration is one of them:
+
+![A house with a gable roof and a window in its south wall, the sun in the south-west sky and a sunray from the sun to the window. At the window, a compass circle at window height marks north 0°, east 90°, south 180° and west 270°. A green arc runs clockwise from north to the sun's direction: the azimuth, 225°. A purple arc rises from the horizontal up to the sunray: the elevation, 38°.](docs/azimuth-elevation.svg)
+
+- **Azimuth** is the compass direction of the sun. Stand at the window, face
+  north, and turn clockwise until you face the sun: the angle you turned is the
+  azimuth. 0° is north, 90° east, 180° south, 270° west. In the picture the sun
+  is in the south-west, at 225°.
+- **Elevation** is how high the sun stands above the horizon: 0° on the horizon,
+  90° straight overhead. In the picture it's 38°.
+
+Over a day the azimuth moves from east to west (in the northern hemisphere, through
+the south), and the elevation rises until midday and falls again. Home
+Assistant's `sun.sun` entity has both as attributes, `azimuth` and `elevation`;
+you can see them under Developer tools > States.
+
+Everything else in this README uses the same two angles, as seen from the window:
+the direction the window faces, the directions where the view changes, and the
+points on the edges of obstacles.
+
 ## How it works
-
-All angles are as seen from the window:
-
-- **azimuth** is the compass direction, clockwise from north: 0° north, 90° east, 180° south, 270° west
-- **elevation** is the angle above the horizon
 
 The sensor treats the window as a single point (see [Measuring your window](#measuring-your-window)
 for what that means in practice).
@@ -361,8 +379,8 @@ The geometry lives in `custom_components/sun_exposure/exposure.py` and has no
 Home Assistant dependencies.
 
 `docs/window-view.svg` and `docs/sky-chart.svg` are generated from the example
-window in `tests/const.py` using that geometry, and `docs/math.svg` from a fixed
-construction. After changing the example or the geometry, regenerate them:
+window in `tests/const.py` using that geometry, and `docs/math.svg` and
+`docs/azimuth-elevation.svg` from fixed constructions. After changing the example or the geometry, regenerate them:
 
 ```bash
 .venv/bin/python docs/make_figures.py
