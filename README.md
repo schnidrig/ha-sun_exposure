@@ -10,6 +10,18 @@ same values Home Assistant's `sun.sun` shows, and checks it against a descriptio
 of what the window can see: in which directions it looks out, and which obstacles
 (forest, roofs, balconies, other houses) block the sun in each direction.
 
+**One sensor on the roof instead of one at every window.** Whether the sun can
+reach a window is geometry, and that's what this integration computes. Whether
+it's actually shining, or hiding behind clouds, is the same for the whole house.
+Combine the window sensors with a single brightness or sunshine sensor in a spot
+without obstacles, for example on the roof, and you get the same answer as a
+physical sensor at every corner of every window in the house: as precise as your
+window measurements, with no hardware at the windows, and with a forecast of
+when the sun will come that no physical sensor can give. No sensor on the roof? A
+good weather integration (sunshine, cloud cover) works too: a little less precise,
+because it describes your area rather than your roof, but still very good. See
+[Combining with real sunshine](#combining-with-real-sunshine).
+
 ## Azimuth and elevation
 
 Two angles describe where the sun is in the sky, and every number in this
@@ -278,6 +290,48 @@ periods in its attributes `periods_today` and `periods_tomorrow`, as a list of
 ```yaml
 {{ state_attr('binary_sensor.living_room', 'periods_tomorrow') | count }} sunny periods tomorrow
 ```
+
+### Combining with real sunshine
+
+The window sensor says when the sun *can* shine in. Whether it actually does
+depends on the clouds, which are the same for the whole house. A template sensor
+combines the two.
+
+**With a sensor on the roof** (or anywhere without obstacles), for example a
+brightness sensor in lux:
+
+```yaml
+template:
+  - binary_sensor:
+      - name: Living room in the sun
+        device_class: light
+        state: >
+          {{ is_state('binary_sensor.living_room', 'on')
+             and states('sensor.roof_illuminance') | float(0) > 30000 }}
+        delay_off: "00:05:00"
+```
+
+Direct sunlight is typically far above 30,000 lx and an overcast sky well below,
+but sensors differ: check your sensor's values on a sunny and on a cloudy day and
+put the threshold in between. `delay_off` keeps a passing cloud from switching
+the blinds back and forth.
+
+**With a weather integration** instead, using its cloud cover (not every weather
+integration provides `cloud_coverage`; check the attributes of yours):
+
+```yaml
+template:
+  - binary_sensor:
+      - name: Living room in the sun
+        device_class: light
+        state: >
+          {{ is_state('binary_sensor.living_room', 'on')
+             and state_attr('weather.home', 'cloud_coverage') | float(100) < 50 }}
+```
+
+The calendar and the forecast sensors stay pure geometry. For automations that
+act ahead of time, check the weather forecast for that hour in the automation's
+conditions.
 
 ### Measuring your window
 
