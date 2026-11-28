@@ -1,60 +1,76 @@
-"""Sun exposure geometry: is a window lit for a given sun azimuth/elevation.
+"""Sun exposure geometry: does the sun shine through a window?
 
-Pure computation, no Home Assistant dependencies.
+Pure computation, with no Home Assistant dependencies, so it can be tested on
+its own; docs/make_figures.py also uses it to draw the README figures.
 
-A window is described by its orientation (azimuth perpendicular to the window)
-and a list of openings. Each opening starts at an azimuth and lasts until the
-next one; the last opening is only an end marker. Within an opening, the sun
-must be above the `above` limit and below the `below` limit (either may be
-missing). A limit is given by points:
+Vocabulary (the README explains it with pictures):
 
-- one point without azimuth: follows the horizon at that elevation (Horizon)
-- one point with azimuth: a horizontal edge parallel to the window wall
-  through that point (HLine), e.g. a balcony
-- two points, or one point with an `angle`: a straight edge (Line), e.g. a
-  roof edge. With an angle, the second point is not needed (and ignored).
+- azimuth: compass direction, in degrees clockwise from north
+  (0 north, 90 east, 180 south, 270 west)
+- elevation: angle above the horizon, in degrees
+- orientation: the azimuth straight out of the window, perpendicular to the wall
+- opening: a range of azimuths in which the same obstacles block the sun. An
+  opening is given by the azimuth where it starts and lasts until the next one
+  starts; the last opening only marks where the view ends.
+- limit: the edge of an obstacle. Within an opening, the sun has to be above
+  the `above` limit and below the `below` limit. Both are optional.
 
-Seen from the window, every straight edge lies on a great circle of the sky:
-the intersection of the sky with the plane through the window and the edge.
-HLine and Line store that plane's normal vector and compute the edge's
-elevation at any azimuth from it, so they work in every direction.
+A limit has one of three shapes, chosen by the points that describe it:
 
-`orientation` matters only for HLine (the edge runs parallel to the window
-wall) and for `angle` (the slope of the edge in the view through the window,
-a projection onto the window plane where x = tan(azimuth - orientation) and
-y = tan(profile angle); positive falls towards larger azimuths). Two points
-describe an edge independently of the orientation.
+- Horizon (one point without azimuth): a constant elevation in every
+  direction, for things far away such as hills or a forest.
+- HorizontalEdge (one point with azimuth): a horizontal edge parallel to the
+  window wall, such as a balcony.
+- InclinedEdge (two points, or one point with an `angle`): any straight edge,
+  such as the edge of a roof.
+
+Horizontal and inclined edges are both straight edges. Seen from the window, a
+straight edge lies on a great circle of the sky: the plane through the window
+and the edge cuts the sky along it. StraightEdge stores the normal vector of
+that plane and gets the edge's elevation at any azimuth from it. The README's
+"The math" section derives this.
 """
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from bisect import bisect_right
 from collections.abc import Mapping, Sequence
-import logging
+from dataclasses import dataclass
 import math
 from typing import Any
 
-_LOGGER = logging.getLogger(__name__)
-
+# A point as written in the configuration: {"azimuth": ..., "elevation": ...},
+# optionally with "angle". The azimuth is missing for a horizon.
 type Point = Mapping[str, float]
+
+# A 3D vector in window coordinates, the frame used for all vectors here:
+#   x: along the wall, towards larger azimuths (to the right, looking out)
+#   y: straight out of the window
+#   z: up
 type Vector = tuple[float, float, float]
 
-# Along the window wall, towards larger azimuths (window coordinates)
 ALONG_WALL: Vector = (1.0, 0.0, 0.0)
+
+# Below this, a normal vector counts as zero or as horizontal (see StraightEdge).
+_EPSILON = 1e-9
 
 
 def direction(delta: float, elevation: float) -> Vector:
-    """Unit vector towards an azimuth (relative to straight out) and elevation.
+    """Unit vector pointing to a direction in the sky.
 
-    Window coordinates: x along the wall towards larger azimuths, y straight
-    out of the window, z up. Angles in degrees.
+    `delta` is the azimuth relative to straight out of the window
+    (azimuth - orientation), `elevation` the angle above the horizon, both in
+    degrees. The horizontal part of the vector has length cos(elevation) and
+    points `delta` degrees to the right of straight out; the vertical part is
+    sin(elevation).
     """
     d, e = math.radians(delta), math.radians(elevation)
     return (math.cos(e) * math.sin(d), math.cos(e) * math.cos(d), math.sin(e))
 
 
 def cross(a: Vector, b: Vector) -> Vector:
-    """Cross product."""
+    """Cross product: a vector at right angles to both a and b."""
     return (
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
@@ -62,167 +78,192 @@ def cross(a: Vector, b: Vector) -> Vector:
     )
 
 
-class SunExposureLimit(ABC):
-    """Sun exposure limit definition."""
-
-    def __init__(self, orientation: float) -> None:
-        """Initialize.
-
-        - orientation: orientation of window i.e. azimuth perpendicular to window
-        """
-        self._orientation = orientation
+class Limit(ABC):
+    """The edge of an obstacle, as an elevation for every azimuth."""
 
     @abstractmethod
-    def getElevationAtAzimuth(self, azimuth: float) -> float:
-        """Calculate the elevation of the limit at given azimuth."""
+    def elevation_at(self, azimuth: float) -> float:
+        """Return the edge's elevation, in degrees, at the given azimuth."""
 
 
-class Horizon(SunExposureLimit):
-    """Limit following horizon on specific elevation."""
+@dataclass(frozen=True)
+class Horizon(Limit):
+    """An obstacle at the same elevation in every direction, e.g. a far forest.
 
-    def __init__(self, orientation: float, elevation: float) -> None:
-        """Initialize."""
-        super().__init__(orientation)
-        self.elevation = elevation
+    This is a small circle of the sky, not a great circle, so unlike the
+    straight edges it doesn't depend on the window's orientation, and it
+    curves in the view through the window.
+    """
 
-    def getElevationAtAzimuth(self, azimuth: float) -> float:
-        """Return the constant elevation."""
+    elevation: float
+
+    def elevation_at(self, azimuth: float) -> float:
+        """Return the constant elevation, whatever the azimuth."""
         return self.elevation
 
 
-class StraightEdge(SunExposureLimit):
-    """A straight edge, i.e. a great circle through the window's sky.
+class StraightEdge(Limit):
+    """A straight edge, described by the plane through the window and the edge.
 
-    Subclasses set the normal of the plane through the window and the edge.
+    Every direction from the window to a point on the edge lies in that plane,
+    so the edge appears on the sky as (part of) the great circle where the
+    plane cuts it. The plane goes through the window, so its normal vector n
+    is all that's needed: a direction d lies on the edge exactly when
+    d . n = 0. Subclasses compute n from the configured points.
     """
 
-    def _set_plane(self, normal: Vector) -> None:
+    def __init__(self, orientation: float, normal: Vector) -> None:
+        """Store the plane's normal, after checking that it describes an edge.
+
+        - orientation: the window's orientation; the normal is in window
+          coordinates, so azimuths are converted relative to it
+        - normal: normal vector of the plane through the window and the edge
+        """
         length = math.sqrt(sum(c * c for c in normal))
-        if length < 1e-9:
+        if length < _EPSILON:
+            # The two directions were (almost) the same: they span no plane.
             raise ValueError("the points don't define an edge (same direction)")
-        if abs(normal[2]) < 1e-9 * length:
+        if abs(normal[2]) < _EPSILON * length:
+            # A horizontal normal means a vertical plane: the edge would look
+            # vertical from the window, and has no single elevation per
+            # azimuth. Happens for two points at the same azimuth.
             raise ValueError(
                 "the edge would look vertical from the window"
                 " (e.g. two points at the same azimuth)"
             )
-        self.normal: Vector = normal
-        _LOGGER.debug("edge plane normal: %s", normal)
+        self.orientation = orientation
+        self.normal = normal
 
-    def getElevationAtAzimuth(self, azimuth: float) -> float:
-        """Return the elevation of the edge at the given azimuth.
+    def elevation_at(self, azimuth: float) -> float:
+        """Return the edge's elevation at the given azimuth.
 
-        The direction (cos e sin d, cos e cos d, sin e) lies in the edge's
-        plane when its dot product with the normal is zero.
+        Solve d . n = 0 for the elevation e of the direction
+        d = (cos e sin a, cos e cos a, sin e), with a relative to straight out:
+
+            cos e (nx sin a + ny cos a) + nz sin e = 0
+            tan e = -(nx sin a + ny cos a) / nz
+
+        There is no tan(a) or 1/cos(a) in this, so it works in every
+        direction, including along the window wall.
         """
-        d = math.radians(azimuth - self._orientation)
+        a = math.radians(azimuth - self.orientation)
         nx, ny, nz = self.normal
-        return math.degrees(math.atan(-(nx * math.sin(d) + ny * math.cos(d)) / nz))
+        return math.degrees(math.atan(-(nx * math.sin(a) + ny * math.cos(a)) / nz))
 
 
-class HLine(StraightEdge):
-    """A horizontal edge parallel to the window wall.
+class HorizontalEdge(StraightEdge):
+    """A horizontal edge parallel to the window wall, e.g. a balcony.
 
-    E. g. a balcony partially shading a window.
+    One point on the edge is enough: the edge runs from there along the wall,
+    so the plane is spanned by the direction to the point and ALONG_WALL. Its
+    profile angle (its elevation seen from the side) is the same in every
+    direction.
     """
 
-    def __init__(self, orientation: float, elevation: float, azimuth: float) -> None:
-        """Initialize.
-
-        - orientation: orientation of window i.e. azimuth perpendicular to window
-        - elevation: elevation of a point on the horizontal line
-        - azimuth: azimuth of the same point on the horizontal line
-        """
-        super().__init__(orientation)
+    def __init__(self, orientation: float, azimuth: float, elevation: float) -> None:
+        """Build the edge through the point at (azimuth, elevation)."""
         point = direction(azimuth - orientation, elevation)
-        self._set_plane(cross(point, ALONG_WALL))
+        super().__init__(orientation, cross(point, ALONG_WALL))
 
 
-class Line(StraightEdge):
-    """A straight edge through two points, or one point and a slope.
+class InclinedEdge(StraightEdge):
+    """Any straight edge, e.g. the edge of a roof.
 
-    E. g. an oblique roof partially shading a window.
+    Given by two points on it, or by one point and the edge's slope `angle`.
+    The angle is the slope as seen in the view through the window, i.e. of an
+    edge running parallel to the wall: positive falls towards larger azimuths.
+    For the gable edge of a pitched roof above the window, it's the roof pitch.
     """
 
-    def __init__(self, orientation: float, line: Sequence[Point]) -> None:
-        """Initialize.
+    def __init__(self, orientation: float, points: Sequence[Point]) -> None:
+        """Build the edge from its configured points.
 
-        - orientation: azimuth perpendicular to window
-        - line: two points on the line, e.g.
-            [{ azimuth: 195, elevation: 64}, { azimuth: 245, elevation: 38}]
-          or one point with the slope in the window view, e.g.
-            [{ azimuth: 195, elevation: 64, angle: 40}]
+        - two points: the plane is spanned by the directions to both
+        - one point with "angle": the plane is spanned by the direction to the
+          point and the edge's own direction, which runs along the wall and
+          drops by tan(angle) per unit (a second point, if given, is ignored)
         """
-        super().__init__(orientation)
-        first = direction(line[0]["azimuth"] - orientation, line[0]["elevation"])
-        angle = line[0].get("angle")
+        first = points[0]
+        towards_first = direction(first["azimuth"] - orientation, first["elevation"])
+        angle = first.get("angle")
         if angle is not None:
-            # The edge runs parallel to the window wall, sloping by `angle`
             other: Vector = (1.0, 0.0, -math.tan(math.radians(angle)))
         else:
-            other = direction(line[1]["azimuth"] - orientation, line[1]["elevation"])
-        self._set_plane(cross(first, other))
+            second = points[1]
+            other = direction(second["azimuth"] - orientation, second["elevation"])
+        super().__init__(orientation, cross(towards_first, other))
+
+
+def make_limit(points: Sequence[Point] | None, orientation: float) -> Limit | None:
+    """Turn the configured points of a limit into a Limit (None if not given)."""
+    if not points:
+        return None
+    first = points[0]
+    if len(points) == 2 or first.get("angle") is not None:
+        return InclinedEdge(orientation, points)
+    if first.get("azimuth") is None:
+        return Horizon(first["elevation"])
+    return HorizontalEdge(orientation, first["azimuth"], first["elevation"])
+
+
+@dataclass(frozen=True)
+class Opening:
+    """A range of azimuths with the same obstacles, from `start` to the next one."""
+
+    start: float
+    above: Limit | None = None  # blocks the sun from below
+    below: Limit | None = None  # blocks the sun from above
+
+    def admits(self, azimuth: float, elevation: float) -> bool:
+        """Is a sun at (azimuth, elevation) between this opening's limits?
+
+        Strictly between: a sun exactly on an edge counts as blocked.
+        """
+        if self.above is not None and elevation <= self.above.elevation_at(azimuth):
+            return False
+        return self.below is None or elevation < self.below.elevation_at(azimuth)
 
 
 class SunExposure:
-    """Sun exposure of one window."""
+    """The sun exposure of one window (or of a plant, with openings all around)."""
 
     def __init__(self, config: Mapping[str, Any]) -> None:
-        """Initialize from a config with `orientation` and `openings`."""
-        self.config = config
-        self.openings: dict[float, dict[str, SunExposureLimit | None]] = {}
+        """Build the openings from a validated config.
+
+        The config has `orientation` and `openings`; each opening has an
+        `azimuth` and optional `above` and `below` points. Raises ValueError
+        for points that don't describe a possible edge.
+        """
         self.orientation: float = config["orientation"]
-        self._parseSunOpenings(config["openings"])
+        # Sorted by start azimuth; the last opening only marks the end.
+        self.openings: list[Opening] = sorted(
+            (
+                Opening(
+                    start=opening["azimuth"],
+                    above=make_limit(opening.get("above"), self.orientation),
+                    below=make_limit(opening.get("below"), self.orientation),
+                )
+                for opening in config["openings"]
+            ),
+            key=lambda opening: opening.start,
+        )
+        self._starts = [opening.start for opening in self.openings]
 
-    def _parseSunOpenings(self, openings: Sequence[Mapping[str, Any]]) -> None:
-        """Parse openings definition and generate SunExposureLimit objects."""
-        for opening_config in openings:
-            opening: dict[str, SunExposureLimit | None] = {}
-            for limit in ("above", "below"):
-                if opening_config.get(limit) is None:
-                    # stop marker, no more sections
-                    opening[limit] = None
-                elif (
-                    len(opening_config[limit]) == 2
-                    or opening_config[limit][0].get("angle") is not None
-                ):
-                    # two points, or a point and an angle, define a line
-                    opening[limit] = Line(self.orientation, opening_config[limit])
-                elif opening_config[limit][0].get("azimuth") is None:
-                    # no azimuth: follow the horizon at a specific elevation
-                    opening[limit] = Horizon(
-                        self.orientation, opening_config[limit][0]["elevation"]
-                    )
-                else:
-                    # only one point means its a horizontal line
-                    opening[limit] = HLine(
-                        self.orientation,
-                        opening_config[limit][0]["elevation"],
-                        opening_config[limit][0]["azimuth"],
-                    )
-            self.openings[opening_config["azimuth"]] = opening
+    def opening_at(self, azimuth: float) -> Opening | None:
+        """Return the opening the azimuth falls into, or None outside the view.
 
-    def isSunlit(self, azimuth: float, elevation: float) -> bool:
-        """Determine if window is currently exposed to sun."""
-        _LOGGER.debug("%s-%s", azimuth, elevation)
-        if float(elevation) <= 0:
-            # Below the horizon the sun can't shine in, whatever the limits
+        That's the last opening starting at or before the azimuth, unless that
+        is the end marker (or there is none, before the first opening).
+        """
+        index = bisect_right(self._starts, azimuth) - 1
+        if index < 0 or index == len(self.openings) - 1:
+            return None
+        return self.openings[index]
+
+    def is_sunlit(self, azimuth: float, elevation: float) -> bool:
+        """Does the sun at (azimuth, elevation) shine through the window?"""
+        if elevation <= 0:
+            # Below the horizon the sun can't shine in, whatever the limits.
             return False
-        sections = sorted(self.openings)
-        section = None
-        for i in sections:
-            if float(i) > float(azimuth):
-                break
-            section = i
-        _LOGGER.debug("section: %s of %s", section, sections)
-        if section is None or section == sections[-1]:
-            return False
-        sunlit = True
-        if (above := self.openings[section].get("above")) is not None:
-            e1 = above.getElevationAtAzimuth(azimuth)
-            _LOGGER.debug("above: %s>%s", elevation, e1)
-            sunlit = float(elevation) > e1
-        if (below := self.openings[section].get("below")) is not None:
-            e2 = below.getElevationAtAzimuth(azimuth)
-            _LOGGER.debug("below: %s<%s", elevation, e2)
-            sunlit = sunlit and (float(elevation) < e2)
-        return sunlit
+        opening = self.opening_at(azimuth)
+        return opening is not None and opening.admits(azimuth, elevation)

@@ -2,7 +2,13 @@
 
 import pytest
 
-from custom_components.sun_exposure.exposure import HLine, Horizon, Line, SunExposure
+from custom_components.sun_exposure.exposure import (
+    Horizon,
+    HorizontalEdge,
+    InclinedEdge,
+    Opening,
+    SunExposure,
+)
 
 from .const import LIVING_ROOM, ROOF, ROSE
 
@@ -24,17 +30,19 @@ from .const import LIVING_ROOM, ROOF, ROSE
 )
 def test_living_room(azimuth: float, elevation: float, expected: bool) -> None:
     """Known sun positions give the expected result."""
-    assert SunExposure(LIVING_ROOM).isSunlit(azimuth, elevation) is expected
+    assert SunExposure(LIVING_ROOM).is_sunlit(azimuth, elevation) is expected
 
 
 def test_limit_types() -> None:
     """Openings are parsed into the right limit types."""
-    openings = SunExposure(LIVING_ROOM).openings
-    assert isinstance(openings[120]["above"], Horizon)
-    assert isinstance(openings[120]["below"], HLine)
-    assert isinstance(openings[190]["below"], Line)
-    assert isinstance(openings[205]["above"], Line)
-    assert openings[240] == {"above": None, "below": None}
+    exposure = SunExposure(LIVING_ROOM)
+    assert isinstance(exposure.opening_at(120).above, Horizon)
+    assert isinstance(exposure.opening_at(120).below, HorizontalEdge)
+    assert isinstance(exposure.opening_at(190).below, InclinedEdge)
+    assert isinstance(exposure.opening_at(205).above, InclinedEdge)
+    # The last entry only marks the end: no limits, and no opening at 240°.
+    assert exposure.openings[-1] == Opening(start=240)
+    assert exposure.opening_at(240) is None
 
 
 def test_point_with_angle_is_a_line() -> None:
@@ -48,30 +56,28 @@ def test_point_with_angle_is_a_line() -> None:
             ],
         }
     )
-    by_angle = exposure.openings[190]["below"]
-    by_points = Line(180, ROOF)
-    assert isinstance(by_angle, Line)
+    by_angle = exposure.opening_at(190).below
+    by_points = InclinedEdge(180, ROOF)
+    assert isinstance(by_angle, InclinedEdge)
     for azimuth in (190, 215, 235):
-        assert by_angle.getElevationAtAzimuth(azimuth) == pytest.approx(
-            by_points.getElevationAtAzimuth(azimuth), abs=0.05
+        assert by_angle.elevation_at(azimuth) == pytest.approx(
+            by_points.elevation_at(azimuth), abs=0.05
         )
 
 
 def test_hline_is_highest_facing_the_window() -> None:
     """A horizontal line appears lower the further the sun is from the normal."""
-    line = HLine(180, elevation=50, azimuth=180)
-    assert line.getElevationAtAzimuth(180) == pytest.approx(50)
-    assert line.getElevationAtAzimuth(140) < 50
-    assert line.getElevationAtAzimuth(140) == pytest.approx(
-        line.getElevationAtAzimuth(220)
-    )
+    line = HorizontalEdge(180, elevation=50, azimuth=180)
+    assert line.elevation_at(180) == pytest.approx(50)
+    assert line.elevation_at(140) < 50
+    assert line.elevation_at(140) == pytest.approx(line.elevation_at(220))
 
 
 def test_line_passes_through_its_points() -> None:
     """A two-point line goes through both points."""
-    line = Line(180, ROOF)
-    assert line.getElevationAtAzimuth(190) == pytest.approx(62)
-    assert line.getElevationAtAzimuth(235) == pytest.approx(40)
+    line = InclinedEdge(180, ROOF)
+    assert line.elevation_at(190) == pytest.approx(62)
+    assert line.elevation_at(235) == pytest.approx(40)
 
 
 @pytest.mark.parametrize(
@@ -91,16 +97,14 @@ def test_line_passes_through_its_points() -> None:
 )
 def test_plant_full_circle(azimuth: float, elevation: float, expected: bool) -> None:
     """A plant: openings all around, including due east and west."""
-    assert SunExposure(ROSE).isSunlit(azimuth, elevation) is expected
+    assert SunExposure(ROSE).is_sunlit(azimuth, elevation) is expected
 
 
 def test_hedge_across_east_is_symmetric() -> None:
     """A north-south hedge is highest due east, where it is closest."""
-    hedge = SunExposure(ROSE).openings[45]["above"]
-    assert hedge.getElevationAtAzimuth(90) == pytest.approx(27.24, abs=0.01)
-    assert hedge.getElevationAtAzimuth(60) == pytest.approx(
-        hedge.getElevationAtAzimuth(120)
-    )
+    hedge = SunExposure(ROSE).opening_at(45).above
+    assert hedge.elevation_at(90) == pytest.approx(27.24, abs=0.01)
+    assert hedge.elevation_at(60) == pytest.approx(hedge.elevation_at(120))
 
 
 @pytest.mark.parametrize("azimuth", [60, 89.99, 90, 90.01, 100, 120])
@@ -111,18 +115,18 @@ def test_two_point_line_ignores_orientation(azimuth: float) -> None:
     old tangent-based formula broke down.
     """
     points = [{"azimuth": 60, "elevation": 10}, {"azimuth": 120, "elevation": 12}]
-    expected = Line(90, points).getElevationAtAzimuth(azimuth)
+    expected = InclinedEdge(90, points).elevation_at(azimuth)
     for orientation in (0, 45, 135, 180, 270):
-        assert Line(orientation, points).getElevationAtAzimuth(
-            azimuth
-        ) == pytest.approx(expected, abs=1e-9)
+        assert InclinedEdge(orientation, points).elevation_at(azimuth) == pytest.approx(
+            expected, abs=1e-9
+        )
 
 
 def test_point_perpendicular_to_orientation() -> None:
     """A measured point exactly 90° from the orientation works."""
     points = [{"azimuth": 90, "elevation": 10}, {"azimuth": 120, "elevation": 12}]
-    assert Line(0, points).getElevationAtAzimuth(100) == pytest.approx(
-        Line(90, points).getElevationAtAzimuth(100), abs=1e-9
+    assert InclinedEdge(0, points).elevation_at(100) == pytest.approx(
+        InclinedEdge(90, points).elevation_at(100), abs=1e-9
     )
 
 
@@ -130,15 +134,15 @@ def test_point_perpendicular_to_orientation() -> None:
     "make",
     [
         # two points at the same azimuth: the edge would look vertical
-        lambda: Line(
+        lambda: InclinedEdge(
             0, [{"azimuth": 50, "elevation": 10}, {"azimuth": 50, "elevation": 20}]
         ),
         # the same point twice
-        lambda: Line(
+        lambda: InclinedEdge(
             0, [{"azimuth": 50, "elevation": 10}, {"azimuth": 50, "elevation": 10}]
         ),
         # an edge parallel to the wall, seen exactly along the wall
-        lambda: HLine(0, elevation=10, azimuth=90),
+        lambda: HorizontalEdge(0, elevation=10, azimuth=90),
     ],
 )
 def test_impossible_edges_are_rejected(make) -> None:
@@ -157,4 +161,4 @@ def test_opening_without_limits_needs_sun_above_horizon(
     window = SunExposure(
         {"orientation": 180, "openings": [{"azimuth": 120}, {"azimuth": 240}]}
     )
-    assert window.isSunlit(180, elevation) is expected
+    assert window.is_sunlit(180, elevation) is expected

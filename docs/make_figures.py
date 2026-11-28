@@ -21,8 +21,8 @@ sys.path.insert(0, str(ROOT))
 
 from custom_components.sun_exposure.exposure import (  # noqa: E402
     Horizon,
+    Limit,
     SunExposure,
-    SunExposureLimit,
 )
 from tests.const import LIVING_ROOM  # noqa: E402
 
@@ -139,14 +139,14 @@ def runs(points, keep) -> list[list[tuple[float, float]]]:
     return out
 
 
-def limits(exposure: SunExposure) -> dict[str, SunExposureLimit]:
+def limits(exposure: SunExposure) -> dict[str, Limit]:
     """The example's four limits, by name."""
-    o = exposure.openings
+    at = exposure.opening_at
     return {
-        "forest": o[120]["above"],
-        "balcony": o[120]["below"],
-        "roof": o[190]["below"],
-        "neighbour": o[205]["above"],
+        "forest": at(120).above,
+        "balcony": at(120).below,
+        "roof": at(190).below,
+        "neighbour": at(205).above,
     }
 
 
@@ -157,7 +157,7 @@ def limits(exposure: SunExposure) -> dict[str, SunExposureLimit]:
 def window_view(exposure: SunExposure) -> str:
     """What you see looking out of the window, edges as they appear."""
     orientation = exposure.orientation
-    bounds = sorted(exposure.openings)
+    bounds = [opening.start for opening in exposure.openings]
     lim = limits(exposure)
     width, height = 760, 620
     x0, x1, base = 70, 720, 410  # plot left/right, y of the horizon (elevation 0)
@@ -177,11 +177,10 @@ def window_view(exposure: SunExposure) -> str:
     def clip(py: float) -> float:
         return min(max(py, top), base)
 
-    def edge(limit: SunExposureLimit, a: float, b: float) -> list[tuple[float, float]]:
+    def edge(limit: Limit, a: float, b: float) -> list[tuple[float, float]]:
         step = 0.25 if isinstance(limit, Horizon) else (b - a)
         return [
-            (u(az), clip(v(az, limit.getElevationAtAzimuth(az))))
-            for az in frange(a, b, step)
+            (u(az), clip(v(az, limit.elevation_at(az)))) for az in frange(a, b, step)
         ]
 
     left, right = orientation - span, orientation + span
@@ -276,7 +275,7 @@ def window_view(exposure: SunExposure) -> str:
 
     # Obstacle names
     def at(limit: str, az: float) -> tuple[float, float]:
-        return u(az), clip(v(az, lim[limit].getElevationAtAzimuth(az)))
+        return u(az), clip(v(az, lim[limit].elevation_at(az)))
 
     parts.append(
         text((x0 + u(bounds[0])) / 2, 230, "wall", "wallt", text_anchor="middle")
@@ -361,7 +360,7 @@ def window_view(exposure: SunExposure) -> str:
 
 def sky_chart(exposure: SunExposure) -> str:
     """Limits, sunlit areas and sun paths on an azimuth/elevation chart."""
-    bounds = sorted(exposure.openings)
+    bounds = [opening.start for opening in exposure.openings]
     lim = limits(exposure)
     az_min, az_max, el_max = 105.0, 255.0, 70.0
     width, height = 760, 610
@@ -420,20 +419,18 @@ def sky_chart(exposure: SunExposure) -> str:
         )
 
     for start, end in zip(bounds, bounds[1:], strict=False):
-        above = exposure.openings[start]["above"]
-        below = exposure.openings[start]["below"]
+        above = exposure.opening_at(start).above
+        below = exposure.opening_at(start).below
         azs = frange(start, end, 0.5)
-        lo = [above.getElevationAtAzimuth(a) if above else 0.0 for a in azs]
-        hi = [below.getElevationAtAzimuth(a) if below else el_max for a in azs]
+        lo = [above.elevation_at(a) if above else 0.0 for a in azs]
+        hi = [below.elevation_at(a) if below else el_max for a in azs]
         poly = list(zip(azs, lo, strict=True)) + list(zip(azs, hi, strict=True))[::-1]
         parts.append(
             f'<polygon class="lit" points="{pts((x(a), y(e)) for a, e in poly)}"/>'
         )
         for limit in (above, below):
             if limit:
-                parts.append(
-                    line([(a, limit.getElevationAtAzimuth(a)) for a in azs], "limit")
-                )
+                parts.append(line([(a, limit.elevation_at(a)) for a in azs], "limit"))
 
     for i, az in enumerate(bounds):
         parts.append(
@@ -473,7 +470,7 @@ def sky_chart(exposure: SunExposure) -> str:
         )
     )
 
-    sunlit: Callable[[tuple[float, float]], bool] = lambda p: exposure.isSunlit(*p)  # noqa: E731
+    sunlit: Callable[[tuple[float, float]], bool] = lambda p: exposure.is_sunlit(*p)  # noqa: E731
     for decl, label, label_az, dy in (
         (23.44, "21 June", 150, -10),
         (0.0, "21 March / September", 142, 20),
@@ -500,7 +497,7 @@ def sky_chart(exposure: SunExposure) -> str:
     for n, (name, az) in enumerate(
         (("forest", 140), ("balcony", 150), ("roof", 222), ("neighbour", 220)), 1
     ):
-        parts += badge(x(az), y(lim[name].getElevationAtAzimuth(az)), n)
+        parts += badge(x(az), y(lim[name].elevation_at(az)), n)
 
     parts.append(
         text(

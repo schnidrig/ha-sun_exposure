@@ -390,9 +390,9 @@ from the window, such as two points at the same azimuth. The configuration check
 rejects it. And a horizon, at a constant elevation, is a small circle rather than
 a great circle, which is why it isn't a straight edge and needs its own formula.
 
-In `exposure.py`, `direction` and `cross` build the vectors, `HLine` and `Line`
-set the normal, and `StraightEdge.getElevationAtAzimuth` applies the last
-formula.
+In `exposure.py`, `direction` and `cross` build the vectors, `HorizontalEdge`
+and `InclinedEdge` set the normal, and `StraightEdge.elevation_at` applies the
+last formula.
 
 ## Development
 

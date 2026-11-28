@@ -1,4 +1,9 @@
-"""Config flow for the sun_exposure integration."""
+"""Config flow for the sun_exposure integration.
+
+A placeholder: it creates an empty config entry, so the integration can be
+added in the UI. Asking for the window (orientation, openings) is still to do;
+until then, sensors are configured in YAML.
+"""
 
 from __future__ import annotations
 
@@ -19,7 +24,7 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Handle the initial step."""
+        """Show an empty form, then create the entry."""
         if user_input is not None:
-            return self.async_create_entry(title="SunExposure", data=user_input)
+            return self.async_create_entry(title="Sun Exposure", data=user_input)
         return self.async_show_form(step_id="user", data_schema=vol.Schema({}))
