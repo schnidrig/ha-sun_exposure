@@ -213,8 +213,12 @@ gable edge of your own roof, the roof pitch gives you the `angle` directly.
 **Let the sun measure it.** Over the year, note the sun's position whenever it
 starts or stops shining in. Each reading is a point on the edge that blocked it:
 read `azimuth` and `elevation` from the attributes of `sun.sun` (Developer tools >
-States), or from the history of the two attributes. Readings in different seasons
-give you different points on the same edge, which is what an inclined line needs.
+States). Home Assistant doesn't keep a history of these attributes, so note them
+at the moment. To look them up afterwards instead, enable the Sun integration's
+*Solar azimuth* and *Solar elevation* sensors (Settings > Devices & services > Sun;
+they're disabled by default): their values are recorded and appear in the history.
+The sensor itself doesn't need them. Readings in different seasons give you
+different points on the same edge, which is what an inclined line needs.
 This needs no equipment and measures exactly what the sensor needs, but it takes
 a year to cover every edge.
 
