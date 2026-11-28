@@ -27,7 +27,7 @@ async def _setup(hass: HomeAssistant, *configs: dict) -> None:
 
 async def test_follows_the_sun(hass: HomeAssistant) -> None:
     """The sensor turns on and off as the sun moves."""
-    _set_sun(hass, 90, 30)
+    _set_sun(hass, 110, 20)
     await _setup(hass, LIVING_ROOM)
 
     state = hass.states.get(ENTITY_ID)
@@ -35,18 +35,18 @@ async def test_follows_the_sun(hass: HomeAssistant) -> None:
     assert state.attributes["device_class"] == "light"
     assert state.attributes["friendly_name"] == "Living Room"
 
-    _set_sun(hass, 140, 30)
+    _set_sun(hass, 150, 20)
     await hass.async_block_till_done()
     assert hass.states.get(ENTITY_ID).state == STATE_ON
 
-    _set_sun(hass, 280, 20)
+    _set_sun(hass, 250, 20)
     await hass.async_block_till_done()
     assert hass.states.get(ENTITY_ID).state == STATE_OFF
 
 
 async def test_unknown_without_valid_sun(hass: HomeAssistant) -> None:
     """The state is unknown while the sun entity has no usable position."""
-    _set_sun(hass, 140, 30)
+    _set_sun(hass, 150, 20)
     await _setup(hass, LIVING_ROOM)
     assert hass.states.get(ENTITY_ID).state == STATE_ON
 
@@ -61,7 +61,7 @@ async def test_unknown_without_valid_sun(hass: HomeAssistant) -> None:
 
 async def test_unique_id_is_stable(hass: HomeAssistant) -> None:
     """The unique ID keeps the format existing installations are registered with."""
-    _set_sun(hass, 140, 30)
+    _set_sun(hass, 150, 20)
     await _setup(hass, LIVING_ROOM)
     entry = er.async_get(hass).async_get(ENTITY_ID)
     assert entry.unique_id == "sun_exposure_Living Room"
@@ -72,7 +72,30 @@ async def test_invalid_config_is_rejected(hass: HomeAssistant) -> None:
     bad = copy.deepcopy(LIVING_ROOM)
     bad["name"] = "Broken"
     bad["openings"][0]["above"] = [{"elevation": 5}, {"elevation": 10}]
-    _set_sun(hass, 140, 30)
+    _set_sun(hass, 150, 20)
     await _setup(hass, bad, LIVING_ROOM)
     assert hass.states.get("binary_sensor.broken") is None
     assert hass.states.get(ENTITY_ID).state == STATE_ON
+
+
+async def test_angle_needs_azimuth(hass: HomeAssistant) -> None:
+    """A point with an angle but no azimuth is rejected."""
+    bad = copy.deepcopy(LIVING_ROOM)
+    bad["name"] = "Broken"
+    bad["openings"][1]["below"] = [{"elevation": 60, "angle": 10}]
+    _set_sun(hass, 150, 20)
+    await _setup(hass, bad)
+    assert hass.states.get("binary_sensor.broken") is None
+
+
+async def test_impossible_edge_is_rejected(hass: HomeAssistant) -> None:
+    """Two points at the same azimuth fail validation instead of crashing."""
+    bad = copy.deepcopy(LIVING_ROOM)
+    bad["name"] = "Broken"
+    bad["openings"][1]["below"] = [
+        {"azimuth": 195, "elevation": 40},
+        {"azimuth": 195, "elevation": 60},
+    ]
+    _set_sun(hass, 150, 20)
+    await _setup(hass, bad)
+    assert hass.states.get("binary_sensor.broken") is None

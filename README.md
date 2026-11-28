@@ -1,47 +1,353 @@
-# ha-sun_exposure
+# Sun Exposure for Home Assistant
 
 Custom Home Assistant integration `sun_exposure`: a binary sensor per window that
-is **on while the sun shines through it**. It reads the sun's azimuth and
-elevation from `sun.sun` and compares them with the window's opening, which you
-describe as sections bounded by obstacles (horizon, balconies, roofs).
+is **on while the sun shines through it**. Use it to close blinds, or to know
+when a room heats up. It works for a plant in the garden too, see
+[Plants and gardens](#plants-and-gardens).
 
-## Configuration (YAML)
+It reads the sun's position (azimuth and elevation) from `sun.sun` and checks it
+against a description of what the window can see: in which directions it looks
+out, and which obstacles (forest, roofs, balconies, other houses) block the sun
+in each direction.
 
-Configured as a `binary_sensor` platform for now; a config flow is planned.
-`examples/` is gitignored: keep your real window definitions there (or directly
-in your Home Assistant config), not in this repo.
+## How it works
+
+All angles are as seen from the window:
+
+- **azimuth** is the compass direction, clockwise from north: 0° north, 90° east, 180° south, 270° west
+- **elevation** is the angle above the horizon
+
+The sensor treats the window as a single point (see [Measuring your window](#measuring-your-window)
+for what that means in practice).
+
+The pictures below describe one made-up window, "Living Room", facing south.
+
+### 1. Openings: where the view changes
+
+![Plan view of a south-facing window. Walls left and right of the window limit the view to 120° to 240°. Three wedges fan out: opening 1 from 120° to 190° under a balcony, opening 2 from 190° to 205° where the balcony has ended, opening 3 from 205° to 240° where a neighbour's house stands. A forest lies far away to the south, and the house's own roof edge runs above the window.](docs/plan-view.svg)
+
+`orientation` is the direction the window faces, the azimuth perpendicular to the
+glass. Here: 180°, south.
+
+`openings` divide the view into sections by azimuth. A new opening starts wherever
+the obstacles change:
+
+- **Opening 1 starts** at the first azimuth where the sun could get in at all.
+  Before it, something blocks every elevation: here a wall at 120°; it could also
+  be a tall building or the window reveal. In this opening the forest blocks the
+  sun from below and the balcony from above.
+- **Opening 2 starts** at 190°, where the balcony ends. Above, the view now opens
+  up to the house's own roof edge. Below, it's still the forest.
+- **Opening 3 starts** at 205°, where the neighbour's house begins to block the
+  sun from below. The roof edge still limits it from above.
+- **The last entry** (240°) only marks where the view ends, at another wall.
+
+Before the first and after the last azimuth the sensor is always off.
+
+### 2. In each opening: `above` and `below`
+
+![Side view through the window wall. The sun gets in between two dashed lines from the window: one at 3° grazing the distant forest, one at 50° grazing the balcony edge above the window. A sun at 30° shines in; a high sun is blocked by the balcony; a sun at 2° is hidden by the forest.](docs/side-view.svg)
+
+Within an opening, the sun has to be:
+
+- **`above`** what blocks it from below (forest, hills, other houses), and
+- **`below`** what blocks it from above (a balcony, the roof, the top of the window frame).
+
+Both are optional: without `above`, the sun only has to be above the horizon;
+without `below`, there's no upper limit.
+
+### 3. The view out of the window: edges as lines
+
+This is what the obstacles look like through the glass, as on a photo taken
+straight out of the window. Edges that are straight in reality are straight
+lines here too, which is how you describe them:
+
+![View out of the window. Walls block the left and right edges. In opening 1 the underside of the balcony covers the top, its edge a horizontal line at 50°. In openings 2 and 3 the own roof covers the top, its edge a straight line falling to the right. A thin band of forest runs along the bottom, and in opening 3 the neighbour's house rises from it, its roof edge a straight line rising to the right.](docs/window-view.svg)
+
+The elevation scale on the left is true straight out of the window (the dotted
+line). Towards the sides, the same elevation appears higher, as on any photo.
+That's why the forest, at a constant 3°, curves up at the edges: think of a ring
+of trees at the same distance all around, which at the sides is much closer to
+the plane of the window. A forest edge that runs in a straight line parallel to
+the wall would look straight instead; describe that as a horizontal line. Far
+away, the difference is small, so a horizon is usually good enough.
+
+| | What you see | How to describe it | Limit |
+|---|---|---|---|
+| ① | something far away (forest, hills) | one point **without** `azimuth`: its elevation | horizon |
+| ② | a horizontal edge parallel to the window, e.g. a balcony or a straight forest edge | one point **with** `azimuth` anywhere on the edge | horizontal line |
+| ③ ④ | an inclined edge, e.g. a roof | **two points** on the edge, or **one point with an `angle`** | inclined line |
+
+Roofs, your own or the neighbours', are rarely horizontal from where you stand,
+so they're usually inclined lines.
+
+`angle` is the slope of the line in this view, in degrees. Positive means it falls
+towards larger azimuths (to the right, for a window facing south), negative means
+it rises. Here the own roof is `{ azimuth: 190, elevation: 62, angle: 19.6 }` and
+the neighbour's roof `{ azimuth: 205, elevation: 12, angle: -22.6 }`, the same
+lines as their two points.
+
+An edge parallel to the window wall appears at its true slope. So for the gable
+edge of your own pitched roof (Satteldach) above a window in the gable wall,
+`angle` is simply the roof pitch, and one point on the edge is enough.
+
+### 4. The result over the year: the sky chart
+
+The same limits on a chart of azimuth and elevation, the numbers `sun.sun`
+reports. Shaded is where the sensor turns on; the orange lines are the sun's
+path on three days (at 47° N), thick while the window is lit:
+
+![Sky chart with azimuth across and elevation up. Shaded areas: opening 1 between the 3° forest line and the curved balcony line peaking at 50°; opening 2 between the forest and the falling roof line; opening 3 between the rising neighbour's roof line and the roof line. The June sun path runs above all shaded areas; the March path runs through all of them; the December path is inside from about 130° to 210°.](docs/sky-chart.svg)
+
+- **June:** the sun is higher than the balcony and the roof all day, so the window
+  stays in the shade.
+- **March/September:** the sun stays between the limits from 120° to 240°.
+- **December:** the window is lit from about 130°, when the sun clears the forest,
+  until about 210°, when it goes behind the neighbour's roof.
+
+## Configuration
+
+Configured in YAML as a `binary_sensor` platform for now; a config flow is planned.
+This is the window from the pictures:
 
 ```yaml
 binary_sensor:
   - platform: sun_exposure
-    name: Living Room        # entity name; unique ID is "sun_exposure_<name>"
-    orientation: 180         # azimuth perpendicular to the window
+    name: Living Room
+    orientation: 180
     openings:
-      - azimuth: 100         # section from 100° ...
-        above:               # sun must be above this limit (horizon at 4°)
-          - { elevation: 4 }
-        below:               # ... and below this one (a balcony)
-          - { azimuth: 180, elevation: 55 }
-      - azimuth: 170         # ... to 170°, next section
-        above:               # a roof edge through two points
-          - { azimuth: 170, elevation: 6 }
-          - { azimuth: 210, elevation: 14 }
-        below:
-          - { azimuth: 180, elevation: 55 }
-      - azimuth: 270         # end marker: the sun is never in after 270°
+      - azimuth: 120                          # opening 1: from the wall ...
+        above:                                # ① forest far away
+          - { elevation: 3 }
+        below:                                # ② balcony edge
+          - { azimuth: 180, elevation: 50 }
+      - azimuth: 190                          # opening 2: the balcony ends
+        above:                                # ① forest
+          - { elevation: 3 }
+        below:                                # ③ own roof edge, two points
+          - { azimuth: 190, elevation: 62 }
+          - { azimuth: 235, elevation: 40 }
+      - azimuth: 205                          # opening 3: the neighbour's house
+        above:                                # ④ neighbour's roof edge
+          - { azimuth: 205, elevation: 12 }
+          - { azimuth: 235, elevation: 20 }
+        below:                                # ③ own roof edge, as a point and an angle
+          - { azimuth: 190, elevation: 62, angle: 19.6 }
+      - azimuth: 240                          # end: the other wall
 ```
 
-- `openings` are sections sorted by `azimuth`. Each lasts until the next one; the
-  last only marks the end. Before the first and after the last, the sensor is off.
-- `above` / `below` are optional limits, each given by one or two points
-  (azimuth/elevation, as seen from the window):
-  - one point without `azimuth`: the horizon at that elevation
-  - one point with `azimuth`: a horizontal line through it (e.g. a balcony)
-  - two points: a line through both (e.g. a roof edge). Instead of the second
-    point's position you can give an `angle` on the first point.
-- The state is `unknown` while `sun.sun` has no position.
+| Key | Meaning |
+|---|---|
+| `name` | Entity name. The unique ID is `sun_exposure_<name>`, so renaming creates a new entity. |
+| `orientation` | Azimuth perpendicular to the window. |
+| `openings` | At least two entries, by increasing `azimuth`. The last only marks the end. |
+| `openings[].azimuth` | Where this opening starts. |
+| `openings[].above` | Optional. What blocks the sun from below: one or two points. |
+| `openings[].below` | Optional. What blocks the sun from above: one or two points. |
+| point `elevation` | Elevation of a point on the obstacle's edge. |
+| point `azimuth` | Azimuth of that point. Leave it out for something far away (a horizon at a fixed elevation). |
+| point `angle` | Slope of an inclined edge in the window view, instead of a second point. |
 
-The `sun` integration must be set up (it is part of `default_config`).
+The sensor is `unknown` while `sun.sun` has no position. The `sun` integration
+must be set up (it is part of `default_config`).
+
+### Measuring your window
+
+You need the azimuth of every opening boundary, and one or two points on the edge
+of every obstacle. There are two ways to get them.
+
+**Measure at the window.** With a compass and an inclinometer (a phone app can do
+both, a theodolite app or a clinometer is more precise), stand at the window's
+point and sight along each edge:
+
+- the azimuth of each opening boundary: the wall, where the balcony ends, where
+  the neighbour's house starts
+- for each edge, the azimuth and elevation of one point on it, or of two points
+  if it's inclined
+
+Use true north, not magnetic north: correct the compass reading by the magnetic
+declination for your location, or use a phone app that does it for you. For the
+gable edge of your own roof, the roof pitch gives you the `angle` directly.
+
+**Let the sun measure it.** Over the year, note the sun's position whenever it
+starts or stops shining in. Each reading is a point on the edge that blocked it:
+read `azimuth` and `elevation` from the attributes of `sun.sun` (Developer tools >
+States), or from the history of the two attributes. Readings in different seasons
+give you different points on the same edge, which is what an inclined line needs.
+This needs no equipment and measures exactly what the sensor needs, but it takes
+a year to cover every edge.
+
+You can combine both: measure at the window to start, and correct points from the
+sun's readings later.
+
+**Take the worst case.** A real window isn't a point: the first rays of the sun
+come in at a different corner of the window than the one where the last rays
+leave. Experience shows it's best to always take the worst case: the position
+where the sun first reaches any part of the window, and the one where it leaves
+the last part. Measuring at the window, sight from the corner that sees the most
+sky past each edge.
+
+### Plants and gardens
+
+Nothing in the geometry needs a window. For a plant, let the openings go all the
+way round, from 0° to 360°:
+
+```yaml
+binary_sensor:
+  - platform: sun_exposure
+    name: Rose
+    orientation: 0                            # no window: any value works here
+    openings:
+      - azimuth: 0                            # houses to the north
+        above:
+          - { elevation: 10 }
+      - azimuth: 45                           # hedge running north-south, to the east
+        above:
+          - { azimuth: 45, elevation: 20 }
+          - { azimuth: 135, elevation: 20 }
+      - azimuth: 135                          # open fields to the south
+        above:
+          - { elevation: 5 }
+      - azimuth: 225                          # garden shed roof
+        above:
+          - { azimuth: 225, elevation: 30 }
+          - { azimuth: 260, elevation: 18 }
+      - azimuth: 260                          # trees to the west
+        above:
+          - { elevation: 12 }
+      - azimuth: 360                          # end: full circle
+```
+
+- Start at 0 and end at 360: an opening can't wrap past north.
+- Use a horizon for things far away, and **two points for every straight edge**,
+  horizontal ones included. The hedge above is horizontal; its two points at the
+  same elevation make it highest due east, where it's closest to the plant.
+- Don't use one point with `azimuth` or an `angle`: both describe an edge relative
+  to the window wall, the plane perpendicular to `orientation`. With only horizons
+  and two-point edges, `orientation` doesn't matter, but it's still required.
+
+For a plant, the number you usually want is the hours of direct sun per day. Home
+Assistant's `history_stats` integration counts them from the sensor:
+
+```yaml
+sensor:
+  - platform: history_stats
+    name: Rose sun today
+    entity_id: binary_sensor.rose
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+```
+
+## The math
+
+For each opening, the sensor computes the elevation of the `above` and `below`
+limits at the sun's current azimuth, and turns on if the sun is between them.
+Below, **α** is the azimuth measured from straight out of the window
+(azimuth − `orientation`), and **ε** is an elevation as `sun.sun` reports it.
+
+### Profile angle
+
+The **profile angle ε′** is the sun's elevation as it appears in a side view of
+the window. Take the line from the window to the sun, project it onto the
+vertical plane perpendicular to the window wall, and measure that line's angle
+above the horizontal:
+
+$$\tan\varepsilon' = \frac{\tan\varepsilon}{\cos\alpha}$$
+
+Straight out of the window ($\alpha = 0$) it equals the elevation; towards the
+sides it's larger. A horizontal edge parallel to the window, such as a balcony,
+has the same profile angle in every direction, so the sun passes under it
+exactly when the sun's profile angle is smaller. In building shading design, the
+same angle is also called the vertical shadow angle.
+
+### Horizon and horizontal line
+
+- **Horizon** (one point without `azimuth`): the limit is the point's elevation,
+  the same in every direction.
+- **Horizontal line** (one point with `azimuth`): the limit keeps the point's
+  profile angle $\varepsilon'$. At azimuth $\alpha$ its elevation is
+  $\tan\varepsilon = \cos\alpha \cdot \tan\varepsilon'$.
+
+### Inclined line
+
+![3D construction: the window, a horizontal plane at window height, and a vertical plane parallel to the window wall at distance p. An inclined edge in that plane slopes at angle γ. Straight out, the edge is at height h₀ and elevation ε₀. At azimuth α, the point on the edge is a distance l along the plane, at height h′; seen from the window it has the true elevation ε over the horizontal distance r, and seen from the side the profile angle ε′ over the distance p.](docs/math.svg)
+
+Assume the edge lies in a vertical plane parallel to the window wall, at
+distance $p$. The edge slopes at angle $\gamma$ within that plane.
+
+1. A point on the edge seen at azimuth $\alpha$ lies a distance
+   $l = p \cdot \tan\alpha$ along the plane.
+2. Over that distance, the edge drops by
+   $h_\gamma = l \cdot \tan\gamma = p \cdot \tan\gamma \cdot \tan\alpha$.
+3. Straight out, the edge is at height $h_0 = p \cdot \tan\varepsilon_0$. At the
+   point, it is at height $h' = p \cdot \tan\varepsilon'$, because seen from the
+   side its height is measured over the distance $p$. With
+   $h_0 = h' + h_\gamma$, dividing by $p$ gives
+
+   $$\tan\varepsilon' = \tan\varepsilon_0 - \tan\gamma \cdot \tan\alpha$$
+
+   $p$ cancels out: you never need to know how far away the edge is.
+4. Two points $(\alpha_1, \varepsilon_1')$ and $(\alpha_2, \varepsilon_2')$ on the
+   edge must give the same $\varepsilon_0$, which gives the slope and the height
+   straight out:
+
+   $$\tan\gamma = \frac{\tan\varepsilon_1' - \tan\varepsilon_2'}{\tan\alpha_2 - \tan\alpha_1}
+   \qquad
+   \tan\varepsilon_0 = \tan\varepsilon_1' + \tan\gamma \cdot \tan\alpha_1$$
+
+   With `angle`, $\gamma$ is given directly, and one point is enough.
+5. The measured points are elevations, not profile angles. The point's true
+   elevation is measured over the horizontal distance $r = p / \cos\alpha$, so
+   $\tan\varepsilon = h' / r$ and $\tan\varepsilon' = h' / p$. That's the
+   conversion from the profile angle section, used in both directions: measured
+   points are converted to profile angles first, and the limit's profile angle
+   is converted back to an elevation to compare with the sun.
+
+A horizontal line is the special case $\gamma = 0$. The plane at distance
+$p = 1$ is the [view out of the window](#3-the-view-out-of-the-window-edges-as-lines):
+there, $x = \tan\alpha$ and $y = \tan\varepsilon'$, so step 3 is a straight line
+with slope $-\tan\gamma$. An edge that isn't parallel to the wall also appears as a
+straight line there, so two points still describe it exactly, but $\gamma$ is then
+its slope as seen from the window, not its real pitch.
+
+### How the code computes it: great circles
+
+The derivation explains what you see through the window, but its formulas
+contain $\tan\alpha$ and $1/\cos\alpha$, which break down at 90° from the
+orientation, looking along the wall. The code uses an equivalent form without
+them.
+
+A straight edge and the window lie in one plane, and that plane cuts the sky in a
+great circle. In window coordinates ($x$ along the wall towards larger azimuths,
+$y$ straight out, $z$ up), the direction to azimuth $\alpha$ and elevation
+$\varepsilon$ is the unit vector
+
+$$\vec d(\alpha, \varepsilon) = (\cos\varepsilon \sin\alpha,\ \cos\varepsilon \cos\alpha,\ \sin\varepsilon)$$
+
+The plane's normal is the cross product of two directions in it:
+
+- two points: $\vec n = \vec d_1 \times \vec d_2$
+- one point and an `angle`: $\vec n = \vec d_1 \times (1, 0, -\tan\gamma)$, the
+  second vector being the edge's direction, parallel to the wall
+- horizontal line: $\vec n = \vec d_1 \times (1, 0, 0)$, the same with $\gamma = 0$
+
+A direction lies on the edge when $\vec d \cdot \vec n = 0$, which gives the
+edge's elevation at any azimuth:
+
+$$\tan\varepsilon = -\frac{n_x \sin\alpha + n_y \cos\alpha}{n_z}$$
+
+Wherever both are defined, this is the same edge as in step 3, but it works in
+every direction. It also shows why two points don't depend on the orientation:
+turning the coordinates about the vertical axis doesn't change the plane. Only
+$n_z = 0$ is impossible: a vertical plane, an edge that would look vertical from
+the window, such as two points at the same azimuth. The configuration check
+rejects it.
+
+In `exposure.py`, `direction` and `cross` build the vectors, `HLine` and `Line`
+set the normal, and `StraightEdge.getElevationAtAzimuth` applies the last
+formula.
 
 ## Development
 
@@ -53,3 +359,13 @@ uv venv && uv pip install -r requirements_dev.txt   # done by link-integration.s
 
 The geometry lives in `custom_components/sun_exposure/exposure.py` and has no
 Home Assistant dependencies.
+
+`docs/window-view.svg` and `docs/sky-chart.svg` are generated from the example
+window in `tests/const.py` using that geometry, and `docs/math.svg` from a fixed
+construction. After changing the example or the geometry, regenerate them:
+
+```bash
+.venv/bin/python docs/make_figures.py
+```
+
+The plan and side views are drawn by hand.

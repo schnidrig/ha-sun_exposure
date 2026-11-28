@@ -9,11 +9,21 @@ must be above the `above` limit and below the `below` limit (either may be
 missing). A limit is given by points:
 
 - one point without azimuth: follows the horizon at that elevation (Horizon)
-- one point with azimuth: a horizontal line through that point (HLine),
-  e.g. a balcony
-- two points: a line through both points (Line), e.g. an oblique roof edge;
-  if the first point has an `angle`, that angle is used instead of the second
-  point
+- one point with azimuth: a horizontal edge parallel to the window wall
+  through that point (HLine), e.g. a balcony
+- two points, or one point with an `angle`: a straight edge (Line), e.g. a
+  roof edge. With an angle, the second point is not needed (and ignored).
+
+Seen from the window, every straight edge lies on a great circle of the sky:
+the intersection of the sky with the plane through the window and the edge.
+HLine and Line store that plane's normal vector and compute the edge's
+elevation at any azimuth from it, so they work in every direction.
+
+`orientation` matters only for HLine (the edge runs parallel to the window
+wall) and for `angle` (the slope of the edge in the view through the window,
+a projection onto the window plane where x = tan(azimuth - orientation) and
+y = tan(profile angle); positive falls towards larger azimuths). Two points
+describe an edge independently of the orientation.
 """
 
 from __future__ import annotations
@@ -27,6 +37,29 @@ from typing import Any
 _LOGGER = logging.getLogger(__name__)
 
 type Point = Mapping[str, float]
+type Vector = tuple[float, float, float]
+
+# Along the window wall, towards larger azimuths (window coordinates)
+ALONG_WALL: Vector = (1.0, 0.0, 0.0)
+
+
+def direction(delta: float, elevation: float) -> Vector:
+    """Unit vector towards an azimuth (relative to straight out) and elevation.
+
+    Window coordinates: x along the wall towards larger azimuths, y straight
+    out of the window, z up. Angles in degrees.
+    """
+    d, e = math.radians(delta), math.radians(elevation)
+    return (math.cos(e) * math.sin(d), math.cos(e) * math.cos(d), math.sin(e))
+
+
+def cross(a: Vector, b: Vector) -> Vector:
+    """Cross product."""
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
 
 
 class SunExposureLimit(ABC):
@@ -43,25 +76,6 @@ class SunExposureLimit(ABC):
     def getElevationAtAzimuth(self, azimuth: float) -> float:
         """Calculate the elevation of the limit at given azimuth."""
 
-    def _calculateProfileAngle(self, elevation: float, azimuth: float) -> float:
-        """Calculate profile angle for a hline."""
-        return math.degrees(
-            math.atan(
-                math.tan(math.radians(elevation))
-                / math.cos(math.radians(azimuth - self._orientation))
-            )
-        )
-
-    def _getElevationAtAzimuth(self, azimuth: float, profileAngle: float) -> float:
-        """Calculate the elevation of a hline limit at given azimuth/profile angle."""
-        _LOGGER.debug("%s;%s", azimuth, profileAngle)
-        return math.degrees(
-            math.atan(
-                math.cos(math.radians(azimuth - self._orientation))
-                * math.tan(math.radians(profileAngle))
-            )
-        )
-
 
 class Horizon(SunExposureLimit):
     """Limit following horizon on specific elevation."""
@@ -76,8 +90,37 @@ class Horizon(SunExposureLimit):
         return self.elevation
 
 
-class HLine(SunExposureLimit):
-    """Limit following a horizontal line.
+class StraightEdge(SunExposureLimit):
+    """A straight edge, i.e. a great circle through the window's sky.
+
+    Subclasses set the normal of the plane through the window and the edge.
+    """
+
+    def _set_plane(self, normal: Vector) -> None:
+        length = math.sqrt(sum(c * c for c in normal))
+        if length < 1e-9:
+            raise ValueError("the points don't define an edge (same direction)")
+        if abs(normal[2]) < 1e-9 * length:
+            raise ValueError(
+                "the edge would look vertical from the window"
+                " (e.g. two points at the same azimuth)"
+            )
+        self.normal: Vector = normal
+        _LOGGER.debug("edge plane normal: %s", normal)
+
+    def getElevationAtAzimuth(self, azimuth: float) -> float:
+        """Return the elevation of the edge at the given azimuth.
+
+        The direction (cos e sin d, cos e cos d, sin e) lies in the edge's
+        plane when its dot product with the normal is zero.
+        """
+        d = math.radians(azimuth - self._orientation)
+        nx, ny, nz = self.normal
+        return math.degrees(math.atan(-(nx * math.sin(d) + ny * math.cos(d)) / nz))
+
+
+class HLine(StraightEdge):
+    """A horizontal edge parallel to the window wall.
 
     E. g. a balcony partially shading a window.
     """
@@ -90,16 +133,12 @@ class HLine(SunExposureLimit):
         - azimuth: azimuth of the same point on the horizontal line
         """
         super().__init__(orientation)
-        self.profileAngle = self._calculateProfileAngle(elevation, azimuth)
-        _LOGGER.debug("profileAngle: %s", self.profileAngle)
-
-    def getElevationAtAzimuth(self, azimuth: float) -> float:
-        """Return the elevation of the line at the given azimuth."""
-        return self._getElevationAtAzimuth(azimuth, self.profileAngle)
+        point = direction(azimuth - orientation, elevation)
+        self._set_plane(cross(point, ALONG_WALL))
 
 
-class Line(SunExposureLimit):
-    """Limit following a line.
+class Line(StraightEdge):
+    """A straight edge through two points, or one point and a slope.
 
     E. g. an oblique roof partially shading a window.
     """
@@ -108,39 +147,20 @@ class Line(SunExposureLimit):
         """Initialize.
 
         - orientation: azimuth perpendicular to window
-        - line: two points on the line e.g.
-            - [{ azimuth: 170, elevation: 6}, { azimuth: 210, elevation: 14}]
+        - line: two points on the line, e.g.
+            [{ azimuth: 195, elevation: 64}, { azimuth: 245, elevation: 38}]
+          or one point with the slope in the window view, e.g.
+            [{ azimuth: 195, elevation: 64, angle: 40}]
         """
         super().__init__(orientation)
-        a1 = math.radians(line[0]["azimuth"] - self._orientation)
-        e1 = math.radians(
-            self._calculateProfileAngle(line[0]["elevation"], line[0]["azimuth"])
-        )
+        first = direction(line[0]["azimuth"] - orientation, line[0]["elevation"])
         angle = line[0].get("angle")
         if angle is not None:
-            self.tan_gamma = math.tan(math.radians(angle))
+            # The edge runs parallel to the window wall, sloping by `angle`
+            other: Vector = (1.0, 0.0, -math.tan(math.radians(angle)))
         else:
-            a2 = math.radians(line[1]["azimuth"] - self._orientation)
-            e2 = math.radians(
-                self._calculateProfileAngle(line[1]["elevation"], line[1]["azimuth"])
-            )
-            self.tan_gamma = (math.tan(e1) - math.tan(e2)) / (
-                math.tan(a2) - math.tan(a1)
-            )
-        self.tan_e0 = math.tan(e1) + self.tan_gamma * math.tan(a1)
-        _LOGGER.debug(
-            "Gamma: %s; E0:%s",
-            math.degrees(math.atan(self.tan_gamma)),
-            math.degrees(math.atan(self.tan_e0)),
-        )
-
-    def getElevationAtAzimuth(self, azimuth: float) -> float:
-        """Return the elevation of the line at the given azimuth."""
-        e = math.atan(
-            self.tan_e0
-            - self.tan_gamma * math.tan(math.radians(azimuth - self._orientation))
-        )
-        return self._getElevationAtAzimuth(azimuth, math.degrees(e))
+            other = direction(line[1]["azimuth"] - orientation, line[1]["elevation"])
+        self._set_plane(cross(first, other))
 
 
 class SunExposure:
@@ -161,8 +181,11 @@ class SunExposure:
                 if opening_config.get(limit) is None:
                     # stop marker, no more sections
                     opening[limit] = None
-                elif len(opening_config[limit]) == 2:
-                    # two points define a line
+                elif (
+                    len(opening_config[limit]) == 2
+                    or opening_config[limit][0].get("angle") is not None
+                ):
+                    # two points, or a point and an angle, define a line
                     opening[limit] = Line(self.orientation, opening_config[limit])
                 elif opening_config[limit][0].get("azimuth") is None:
                     # no azimuth: follow the horizon at a specific elevation

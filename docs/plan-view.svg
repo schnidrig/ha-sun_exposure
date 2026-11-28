@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 480" width="680" height="480" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <title>Plan view: window orientation, openings and obstacles</title>
+  <style>
+    .bg{fill:#ffffff}.fg{fill:#1f2328}.muted{fill:#59636e}
+    .house{fill:#eff2f5;stroke:#818b98;stroke-width:1.5}
+    .wall{stroke:#818b98;stroke-width:6}
+    .wallx{stroke:#59636e;stroke-width:8;stroke-linecap:square}
+    .glass{stroke:#0969da;stroke-width:6}
+    .glasst{fill:#0969da}
+    .ray{stroke:#59636e;stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+    .s1{fill:#f2b600;fill-opacity:.24}.s2{fill:#f2b600;fill-opacity:.12}.s3{fill:#f2b600;fill-opacity:.24}
+    .obst{fill:#e6dbd1;stroke:#8c6a4f;stroke-width:1.5}
+    .obstt{fill:#7a5a40}
+    .balc{fill:#c9ced4;fill-opacity:.5;stroke:#818b98;stroke-width:1.5;stroke-dasharray:4 3}
+    .roof{stroke:#c4704b;stroke-width:3;stroke-dasharray:8 4;fill:none}
+    .rooft{fill:#a8552f}
+    .tree{fill:#4c8a46;stroke:#2f5e2b}
+    .treet{fill:#2f6b2a}
+    .arrow{stroke:#0969da;stroke-width:3;fill:none}
+    .arrowhead{fill:#0969da}
+    .cmp{stroke:#59636e;stroke-width:1.5;fill:none}.cmph{fill:#59636e}
+    .mono{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px}
+    @media (prefers-color-scheme: dark){
+      .bg{fill:#0d1117}.fg{fill:#e6edf3}.muted{fill:#9198a1}
+      .house{fill:#151b23;stroke:#9198a1}
+      .wall{stroke:#9198a1}.wallx{stroke:#9198a1}
+      .glass{stroke:#4493f8}.glasst{fill:#4493f8}
+      .ray{stroke:#9198a1}
+      .s1{fill:#f2cc60;fill-opacity:.2}.s2{fill:#f2cc60;fill-opacity:.1}.s3{fill:#f2cc60;fill-opacity:.2}
+      .obst{fill:#3b3128;stroke:#c69c72}.obstt{fill:#d8b48e}
+      .balc{fill:#59636e;stroke:#9198a1}
+      .roof{stroke:#e0895f}.rooft{fill:#e0895f}
+      .tree{fill:#2f5e2b;stroke:#4c8a46}.treet{fill:#7cc26f}
+      .arrow{stroke:#4493f8}.arrowhead{fill:#4493f8}
+      .cmp{stroke:#9198a1}.cmph{fill:#9198a1}
+    }
+  </style>
+  <rect class="bg" width="680" height="480"/>
+
+  <!-- Openings (window at O = 340,120; azimuth a -> direction (sin a, -cos a)) -->
+  <path class="s1" d="M340 120 L599.8 270 A300 300 0 0 1 287.9 415.4 Z"/>
+  <path class="s2" d="M340 120 L287.9 415.4 A300 300 0 0 1 213.2 391.9 Z"/>
+  <path class="s3" d="M340 120 L213.2 391.9 A300 300 0 0 1 80.2 270 Z"/>
+
+  <!-- Forest, far away (directions 120° to 205°) -->
+  <g class="tree">
+    <circle cx="599.6" cy="315.6" r="8"/><circle cx="573.8" cy="345.8" r="8"/>
+    <circle cx="544.5" cy="372.6" r="8"/><circle cx="512.2" cy="395.6" r="8"/>
+    <circle cx="477.4" cy="414.6" r="8"/><circle cx="440.4" cy="429.1" r="8"/>
+    <circle cx="402" cy="439" r="8"/><circle cx="362.7" cy="444.2" r="8"/>
+    <circle cx="323" cy="444.6" r="8"/><circle cx="283.6" cy="440.1" r="8"/>
+    <circle cx="245" cy="430.8" r="8"/><circle cx="207.8" cy="416.9" r="8"/>
+  </g>
+  <text class="treet" x="672" y="456" text-anchor="end" font-weight="600">forest, far away</text>
+
+  <!-- Neighbour's house (from 205°) -->
+  <path class="obst" d="M251.3 310.3 L158.1 225 L131.3 254.7 L224.5 340 Z"/>
+  <text class="obstt" x="112" y="352" text-anchor="middle" font-weight="600">neighbour's</text>
+  <text class="obstt" x="112" y="368" text-anchor="middle" font-weight="600">house</text>
+
+  <!-- Opening boundaries -->
+  <line class="ray" x1="340" y1="120" x2="599.8" y2="270"/>
+  <line class="ray" x1="340" y1="120" x2="287.9" y2="415.4"/>
+  <line class="ray" x1="340" y1="120" x2="213.2" y2="391.9"/>
+  <line class="ray" x1="340" y1="120" x2="80.2" y2="270"/>
+  <text class="mono fg" x="606" y="268">120°</text>
+  <text class="mono fg" x="296" y="418">190°</text>
+  <text class="mono fg" x="204" y="390" text-anchor="end">205°</text>
+  <text class="mono fg" x="74" y="268" text-anchor="end">240°</text>
+
+  <!-- Opening labels -->
+  <text class="fg" x="430" y="300" text-anchor="middle" font-weight="600">opening 1</text>
+  <text class="muted" x="430" y="317" text-anchor="middle">120° to 190°</text>
+  <text class="fg" x="259" y="366" text-anchor="middle" font-weight="600" font-size="11">opening 2</text>
+  <text class="muted" x="259" y="380" text-anchor="middle" font-size="11">190°–205°</text>
+  <text class="fg" x="226" y="228" text-anchor="middle" font-weight="600">opening 3</text>
+  <text class="muted" x="226" y="245" text-anchor="middle">205° to 240°</text>
+
+  <!-- Own roof edge above, parallel to the wall (gable roof) -->
+  <path class="roof" d="M144 142 L331 142"/>
+  <text class="rooft" x="132" y="146" text-anchor="end" font-size="12" font-weight="600">own roof edge</text>
+  <text class="rooft" x="132" y="161" text-anchor="end" font-size="11">above the window,</text>
+  <text class="rooft" x="132" y="175" text-anchor="end" font-size="11">gable roof sloping</text>
+  <text class="rooft" x="132" y="189" text-anchor="end" font-size="11">down to the west</text>
+
+  <!-- Balcony one floor up, ending at the 190° line -->
+  <rect class="balc" x="331" y="120" width="209" height="50"/>
+  <text class="muted" x="440" y="150" text-anchor="middle">balcony (one floor up)</text>
+
+  <!-- Walls that block everything -->
+  <line class="wallx" x1="540" y1="122" x2="540" y2="236"/>
+  <text class="muted" x="548" y="228">wall</text>
+  <line class="wallx" x1="140" y1="122" x2="140" y2="236"/>
+  <text class="muted" x="132" y="228" text-anchor="end">wall</text>
+
+  <!-- House and window -->
+  <rect class="house" x="-2" y="-2" width="684" height="122"/>
+  <line class="wall" x1="0" y1="120" x2="300" y2="120"/>
+  <line class="wall" x1="380" y1="120" x2="680" y2="120"/>
+  <line class="glass" x1="300" y1="120" x2="380" y2="120"/>
+  <text class="fg" x="20" y="34" font-weight="600" font-size="15">Plan view from above</text>
+  <text class="muted" x="20" y="54">north is up; the window is in the south wall</text>
+  <text class="glasst" x="340" y="104" text-anchor="middle" font-weight="600">window</text>
+
+  <!-- Orientation -->
+  <line class="arrow" x1="340" y1="126" x2="340" y2="222"/>
+  <path class="arrowhead" d="M333 220 L340 236 L347 220 Z"/>
+  <text class="glasst mono" x="348" y="214">orientation:</text>
+  <text class="glasst mono" x="348" y="230">180</text>
+
+  <!-- Compass -->
+  <g transform="translate(600 60)">
+    <line class="cmp" x1="0" y1="-22" x2="0" y2="22"/>
+    <line class="cmp" x1="-22" y1="0" x2="22" y2="0"/>
+    <path class="cmph" d="M-5 -14 L0 -26 L5 -14 Z"/>
+    <text class="fg" x="0" y="-31" text-anchor="middle" font-size="12" font-weight="600">N 0°</text>
+    <text class="muted" x="27" y="4" font-size="12">E 90°</text>
+    <text class="muted" x="0" y="38" text-anchor="middle" font-size="12">S 180°</text>
+    <text class="muted" x="-27" y="4" text-anchor="end" font-size="12">W 270°</text>
+  </g>
+</svg>

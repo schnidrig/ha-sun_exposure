@@ -1,0 +1,813 @@
+"""Generate docs/window-view.svg, docs/sky-chart.svg and docs/math.svg.
+
+The first two are computed from the example window in tests/const.py with the
+integration's own geometry, so they always show what the sensor really does.
+Run from the repo root after changing the example or the geometry:
+
+    .venv/bin/python docs/make_figures.py
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+import math
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from custom_components.sun_exposure.exposure import (  # noqa: E402
+    Horizon,
+    SunExposure,
+    SunExposureLimit,
+)
+from tests.const import LIVING_ROOM  # noqa: E402
+
+LATITUDE = 47.0  # for the sun paths only
+FONT = "system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+
+COMMON_STYLE = """
+.bg{fill:#ffffff}.fg{fill:#1f2328}.muted{fill:#59636e}
+.sect{stroke:#59636e;stroke-width:1.5;stroke-dasharray:6 4}
+.badge{fill:#8c6a4f}.badget{fill:#ffffff;font-weight:700;font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+@media (prefers-color-scheme: dark){
+  .bg{fill:#0d1117}.fg{fill:#e6edf3}.muted{fill:#9198a1}
+  .sect{stroke:#9198a1}
+  .badge{fill:#c69c72}.badget{fill:#0d1117}
+}
+"""
+
+# Shared key: badge number -> (config, meaning)
+KEY = [
+    ("above: [{ elevation: 3 }]", "forest far away: the horizon at 3°"),
+    (
+        "below: [{ azimuth: 180, elevation: 50 }]",
+        "balcony edge: a horizontal line through one point",
+    ),
+    (
+        "below: [{ azimuth: 190, elevation: 62 }, { azimuth: 235, elevation: 40 }]",
+        "own roof edge: an inclined line through two points"
+        " (or one point with angle: 19.6)",
+    ),
+    (
+        "above: [{ azimuth: 205, elevation: 12 }, { azimuth: 235, elevation: 20 }]",
+        "neighbour's roof edge: inclined the other way"
+        " (or one point with angle: -22.6)",
+    ),
+]
+
+
+def frange(a: float, b: float, step: float) -> list[float]:
+    """Inclusive float range."""
+    n = round((b - a) / step)
+    return [a + i * step for i in range(n + 1)]
+
+
+def text(px: float, py: float, s: str, cls: str = "fg", **attrs: str) -> str:
+    """SVG text element; attribute names use _ for -."""
+    extra = "".join(f' {k.replace("_", "-")}="{v}"' for k, v in attrs.items())
+    return f'<text class="{cls}" x="{px:.1f}" y="{py:.1f}"{extra}>{s}</text>'
+
+
+def badge(px: float, py: float, n: int) -> list[str]:
+    """Numbered marker."""
+    return [
+        f'<circle class="badge" cx="{px:.1f}" cy="{py:.1f}" r="10"/>',
+        text(px, py + 4, str(n), "badget", text_anchor="middle"),
+    ]
+
+
+def key_rows(x0: float, y0: float) -> list[str]:
+    """The numbered key below a figure."""
+    parts = []
+    for n, (conf, meaning) in enumerate(KEY, 1):
+        row = y0 + (n - 1) * 34
+        parts += badge(x0, row, n)
+        parts.append(text(x0 + 18, row - 2, conf, "mono fg"))
+        parts.append(text(x0 + 18, row + 13, meaning, "muted", font_size="12"))
+    return parts
+
+
+def svg(width: int, height: int, title: str, style: str, parts: list[str]) -> str:
+    """Wrap parts in an svg element."""
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'width="{width}" height="{height}" font-family="{FONT}" font-size="13">\n'
+        f"<title>{title}</title>\n<style>{COMMON_STYLE}{style}</style>\n"
+        f'<rect class="bg" width="{width}" height="{height}"/>\n'
+        + "\n".join(parts)
+        + "\n</svg>\n"
+    )
+
+
+def pts(points: Iterable[tuple[float, float]]) -> str:
+    """SVG points attribute."""
+    return " ".join(f"{px:.1f},{py:.1f}" for px, py in points)
+
+
+def sun_path(declination: float) -> list[tuple[float, float]]:
+    """(azimuth, elevation) of the sun over a day, above the horizon."""
+    lat, dec = math.radians(LATITUDE), math.radians(declination)
+    out = []
+    for h in frange(-180, 180, 0.5):
+        ha = math.radians(h)
+        el = math.asin(
+            math.sin(lat) * math.sin(dec) + math.cos(lat) * math.cos(dec) * math.cos(ha)
+        )
+        az = math.atan2(
+            math.sin(ha), math.cos(ha) * math.sin(lat) - math.tan(dec) * math.cos(lat)
+        )
+        out.append((math.degrees(az) + 180, math.degrees(el)))
+    return [(a, e) for a, e in out if e >= 0]
+
+
+def runs(points, keep) -> list[list[tuple[float, float]]]:
+    """Split points into consecutive runs where keep(point) is true."""
+    out, cur = [], []
+    for p in points:
+        if keep(p):
+            cur.append(p)
+        elif cur:
+            out.append(cur)
+            cur = []
+    if cur:
+        out.append(cur)
+    return out
+
+
+def limits(exposure: SunExposure) -> dict[str, SunExposureLimit]:
+    """The example's four limits, by name."""
+    o = exposure.openings
+    return {
+        "forest": o[120]["above"],
+        "balcony": o[120]["below"],
+        "roof": o[190]["below"],
+        "neighbour": o[205]["above"],
+    }
+
+
+# --------------------------------------------------------------------------
+# View through the window
+
+
+def window_view(exposure: SunExposure) -> str:
+    """What you see looking out of the window, edges as they appear."""
+    orientation = exposure.orientation
+    bounds = sorted(exposure.openings)
+    lim = limits(exposure)
+    width, height = 760, 620
+    x0, x1, base = 70, 720, 410  # plot left/right, y of the horizon (elevation 0)
+    span = 66  # degrees left/right of straight out
+    umax = math.tan(math.radians(span))
+    k = (x1 - x0) / (2 * umax)
+    top = 96
+
+    def u(az: float) -> float:
+        return x0 + (math.tan(math.radians(az - orientation)) + umax) * k
+
+    def v(az: float, el: float) -> float:
+        # tan(profile angle): straight edges stay straight in this view
+        d = math.radians(az - orientation)
+        return base - math.tan(math.radians(el)) / math.cos(d) * k
+
+    def clip(py: float) -> float:
+        return min(max(py, top), base)
+
+    def edge(limit: SunExposureLimit, a: float, b: float) -> list[tuple[float, float]]:
+        step = 0.25 if isinstance(limit, Horizon) else (b - a)
+        return [
+            (u(az), clip(v(az, limit.getElevationAtAzimuth(az))))
+            for az in frange(a, b, step)
+        ]
+
+    left, right = orientation - span, orientation + span
+    parts = [
+        f'<rect class="sky" x="{x0}" y="{top}" width="{x1 - x0}" '
+        f'height="{base - top}"/>'
+    ]
+
+    # Balcony (opening 1): everything above its edge
+    b = edge(lim["balcony"], left, bounds[1])
+    parts.append(
+        f'<polygon class="balcony" points="{pts([(x0, top), *b, (b[-1][0], top)])}"/>'
+    )
+    # Own roof (from opening 2): everything above the inclined edge
+    r = edge(lim["roof"], bounds[1], right)
+    parts.append(
+        f'<polygon class="roof" points="{pts([(r[0][0], top), *r, (x1, top)])}"/>'
+    )
+    # Neighbour's house (from opening 3)
+    n = edge(lim["neighbour"], bounds[2], right)
+    parts.append(
+        f'<polygon class="house" points="{pts([(n[0][0], base), *n, (x1, base)])}"/>'
+    )
+    # Forest on the horizon
+    f = edge(lim["forest"], left, right)
+    parts.append(
+        f'<polygon class="forest" points="{pts([(x0, base), *f, (x1, base)])}"/>'
+    )
+    # Walls on both sides
+    parts.append(
+        f'<rect class="wall" x="{x0}" y="{top}" width="{u(bounds[0]) - x0:.1f}" '
+        f'height="{base - top}"/>'
+    )
+    parts.append(
+        f'<rect class="wall" x="{u(bounds[-1]):.1f}" y="{top}" '
+        f'width="{x1 - u(bounds[-1]):.1f}" height="{base - top}"/>'
+    )
+    parts.append(
+        f'<rect class="frame" x="{x0}" y="{top}" width="{x1 - x0}" '
+        f'height="{base - top}"/>'
+    )
+
+    # Scales: elevation straight out (left), azimuth ticks (bottom)
+    mid_x = u(orientation)
+    parts.append(
+        f'<line class="out" x1="{mid_x:.1f}" y1="{top}" x2="{mid_x:.1f}" y2="{base}"/>'
+    )
+    for el in frange(0, 60, 10):
+        ty = base - math.tan(math.radians(el)) * k
+        parts.append(
+            f'<line class="tick" x1="{x0 - 6}" y1="{ty:.1f}" x2="{x0}" y2="{ty:.1f}"/>'
+        )
+        parts.append(text(x0 - 9, ty + 4, f"{el:.0f}°", "muted", text_anchor="end"))
+    parts.append(
+        text(
+            16,
+            (top + base) / 2,
+            "elevation, straight out",
+            "muted",
+            text_anchor="middle",
+            transform=f"rotate(-90 16 {(top + base) / 2})",
+        )
+    )
+    for az in frange(left + 6, right - 6, 10):
+        parts.append(
+            f'<line class="tick" x1="{u(az):.1f}" y1="{base}" '
+            f'x2="{u(az):.1f}" y2="{base + 5}"/>'
+        )
+
+    # Opening boundaries
+    for i, az in enumerate(bounds):
+        parts.append(
+            f'<line class="sect" x1="{u(az):.1f}" y1="{top - 6}" '
+            f'x2="{u(az):.1f}" y2="{base + 8}"/>'
+        )
+        parts.append(
+            text(u(az), base + 22, f"{az:.0f}°", "mono fg", text_anchor="middle")
+        )
+        if i + 1 < len(bounds):
+            mid = (u(az) + u(bounds[i + 1])) / 2
+            row = top - 12 - 18 * (i % 2)
+            parts.append(
+                text(
+                    mid,
+                    row,
+                    f"opening {i + 1}",
+                    "fg",
+                    text_anchor="middle",
+                    font_weight="600",
+                )
+            )
+
+    # Obstacle names
+    def at(limit: str, az: float) -> tuple[float, float]:
+        return u(az), clip(v(az, lim[limit].getElevationAtAzimuth(az)))
+
+    parts.append(
+        text((x0 + u(bounds[0])) / 2, 230, "wall", "wallt", text_anchor="middle")
+    )
+    parts.append(
+        text((u(bounds[-1]) + x1) / 2, 230, "wall", "wallt", text_anchor="middle")
+    )
+    parts.append(text(u(150), b[0][1] - 14, "balcony", "obstt", text_anchor="middle"))
+    parts.append(text(u(218), top + 24, "own roof", "obstt", text_anchor="middle"))
+    parts.append(
+        text(
+            u(224),
+            at("neighbour", 224)[1] - 12,
+            "neighbour's house",
+            "obstt",
+            text_anchor="middle",
+        )
+    )
+    parts.append(
+        text(u(145), f[0][1] - 26, "forest (far away)", "obstt", text_anchor="middle")
+    )
+
+    # Badges on the edges
+
+    parts += badge(*at("forest", 165), 1)
+    parts += badge(*at("balcony", 172), 2)
+    parts += badge(*at("roof", 225), 3)
+    parts += badge(*at("neighbour", 211), 4)
+
+    parts.append(
+        text(16, 24, "View out of the window", "fg", font_weight="600", font_size="15")
+    )
+    parts.append(
+        text(
+            16,
+            44,
+            "as if photographed straight out through the glass: horizontal "
+            "edges stay horizontal, sloping ones stay straight",
+            "muted",
+        )
+    )
+    parts.append(
+        text(
+            (x0 + x1) / 2,
+            base + 42,
+            "← east (left)           straight out: 180°           west (right) →",
+            "muted",
+            text_anchor="middle",
+        )
+    )
+    parts += key_rows(x0 + 10, base + 76)
+
+    style = """
+.sky{fill:#ddf4ff}.frame{fill:none;stroke:#818b98;stroke-width:1.5}
+.out{stroke:#0969da;stroke-width:1;stroke-dasharray:2 4}
+.tick{stroke:#818b98;stroke-width:1}
+.wall{fill:#afb8c1}.wallt{fill:#424a53;font-weight:600}
+.balcony{fill:#c9ced4;stroke:#818b98;stroke-width:1.5}
+.roof{fill:#c4704b;stroke:#8e4b2e;stroke-width:1.5}
+.house{fill:#e6dbd1;stroke:#8c6a4f;stroke-width:1.5}
+.forest{fill:#4c8a46;stroke:#2f5e2b;stroke-width:1}
+.obstt{fill:#1f2328;font-weight:600}.forestt{fill:#ffffff;font-size:11px}
+@media (prefers-color-scheme: dark){
+  .sky{fill:#0c2d6b}.frame{stroke:#656c76}
+  .out{stroke:#4493f8}.tick{stroke:#656c76}
+  .wall{fill:#3d444d}.wallt{fill:#d1d9e0}
+  .balcony{fill:#59636e;stroke:#9198a1}
+  .roof{fill:#8e4b2e;stroke:#c4704b}
+  .house{fill:#3b3128;stroke:#c69c72}
+  .forest{fill:#2f5e2b;stroke:#4c8a46}
+  .obstt{fill:#e6edf3}
+}
+"""
+    return svg(
+        width, height, "View out of the window: obstacles and openings", style, parts
+    )
+
+
+# --------------------------------------------------------------------------
+# Sky chart: azimuth x elevation
+
+
+def sky_chart(exposure: SunExposure) -> str:
+    """Limits, sunlit areas and sun paths on an azimuth/elevation chart."""
+    bounds = sorted(exposure.openings)
+    lim = limits(exposure)
+    az_min, az_max, el_max = 105.0, 255.0, 70.0
+    width, height = 760, 610
+    x0, x1, y0, y1 = 64, 736, 410, 108
+
+    def x(az: float) -> float:
+        return x0 + (az - az_min) / (az_max - az_min) * (x1 - x0)
+
+    def y(el: float) -> float:
+        return y0 - min(max(el, 0.0), el_max) / el_max * (y0 - y1)
+
+    def line(points: Iterable[tuple[float, float]], cls: str) -> str:
+        return (
+            f'<polyline class="{cls}" points="{pts((x(a), y(e)) for a, e in points)}"/>'
+        )
+
+    parts: list[str] = []
+    for el in frange(0, el_max, 10):
+        parts.append(
+            f'<line class="grid" x1="{x0}" y1="{y(el)}" x2="{x1}" y2="{y(el)}"/>'
+        )
+        parts.append(text(x0 - 8, y(el) + 4, f"{el:.0f}°", "muted", text_anchor="end"))
+    for az in frange(110, 250, 10):
+        parts.append(
+            f'<line class="grid" x1="{x(az)}" y1="{y0}" x2="{x(az)}" y2="{y1}"/>'
+        )
+        if az % 30 == 0:
+            parts.append(
+                text(x(az), y0 + 18, f"{az:.0f}°", "muted", text_anchor="middle")
+            )
+    parts.append(f'<line class="axis" x1="{x0}" y1="{y0}" x2="{x1}" y2="{y0}"/>')
+    parts.append(
+        text(
+            (x0 + x1) / 2,
+            y0 + 38,
+            "azimuth (E 90° · S 180° · W 270°)",
+            "muted",
+            text_anchor="middle",
+        )
+    )
+    parts.append(
+        text(
+            18,
+            (y0 + y1) / 2,
+            "elevation",
+            "muted",
+            text_anchor="middle",
+            transform=f"rotate(-90 18 {(y0 + y1) / 2})",
+        )
+    )
+
+    for a, b in ((az_min, bounds[0]), (bounds[-1], az_max)):
+        parts.append(
+            f'<rect class="never" x="{x(a)}" y="{y1}" width="{x(b) - x(a)}" '
+            f'height="{y0 - y1}"/>'
+        )
+
+    for start, end in zip(bounds, bounds[1:], strict=False):
+        above = exposure.openings[start]["above"]
+        below = exposure.openings[start]["below"]
+        azs = frange(start, end, 0.5)
+        lo = [above.getElevationAtAzimuth(a) if above else 0.0 for a in azs]
+        hi = [below.getElevationAtAzimuth(a) if below else el_max for a in azs]
+        poly = list(zip(azs, lo, strict=True)) + list(zip(azs, hi, strict=True))[::-1]
+        parts.append(
+            f'<polygon class="lit" points="{pts((x(a), y(e)) for a, e in poly)}"/>'
+        )
+        for limit in (above, below):
+            if limit:
+                parts.append(
+                    line([(a, limit.getElevationAtAzimuth(a)) for a in azs], "limit")
+                )
+
+    for i, az in enumerate(bounds):
+        parts.append(
+            f'<line class="sect" x1="{x(az)}" y1="{y0}" x2="{x(az)}" y2="{y1 - 8}"/>'
+        )
+        parts.append(
+            text(x(az), y1 - 14, f"{az:.0f}°", "mono fg", text_anchor="middle")
+        )
+        if i + 1 < len(bounds):
+            mid = (az + bounds[i + 1]) / 2
+            parts.append(
+                text(
+                    x(mid),
+                    y1 - 30 - 18 * (i % 2),
+                    f"opening {i + 1}",
+                    "fg",
+                    text_anchor="middle",
+                    font_weight="600",
+                )
+            )
+    parts.append(
+        text(
+            (x(az_min) + x(bounds[0])) / 2,
+            y1 + 16,
+            "wall",
+            "muted",
+            text_anchor="middle",
+        )
+    )
+    parts.append(
+        text(
+            (x(bounds[-1]) + x(az_max)) / 2,
+            y1 + 16,
+            "wall",
+            "muted",
+            text_anchor="middle",
+        )
+    )
+
+    sunlit: Callable[[tuple[float, float]], bool] = lambda p: exposure.isSunlit(*p)  # noqa: E731
+    for decl, label, label_az, dy in (
+        (23.44, "21 June", 150, -10),
+        (0.0, "21 March / September", 142, 20),
+        (-23.44, "21 December", 180, 20),
+    ):
+        path = [(a, e) for a, e in sun_path(decl) if az_min <= a <= az_max]
+        parts.append(line(path, "path"))
+        for run in runs(path, sunlit):
+            parts.append(line(run, "pathlit"))
+        el = min(path, key=lambda p: abs(p[0] - label_az))[1]
+        parts.append(
+            text(
+                x(label_az),
+                y(el) + dy,
+                label,
+                "patht",
+                text_anchor="middle",
+                font_weight="600",
+            )
+        )
+
+    for az, el in ((180, 50), (190, 62), (235, 40), (205, 12), (235, 20)):
+        parts.append(f'<circle class="pt" cx="{x(az):.1f}" cy="{y(el):.1f}" r="4"/>')
+    for n, (name, az) in enumerate(
+        (("forest", 140), ("balcony", 150), ("roof", 222), ("neighbour", 220)), 1
+    ):
+        parts += badge(x(az), y(lim[name].getElevationAtAzimuth(az)), n)
+
+    parts.append(
+        text(
+            16,
+            24,
+            "Sky chart: azimuth × elevation, as sun.sun reports them",
+            "fg",
+            font_weight="600",
+            font_size="15",
+        )
+    )
+    parts.append(
+        text(
+            16,
+            44,
+            f"shaded: sensor on · orange: sun paths at {LATITUDE:.0f}° N,"
+            " thick while the sensor is on",
+            "muted",
+        )
+    )
+    parts += key_rows(x0 + 2, y0 + 66)
+
+    style = """
+.grid{stroke:#d1d9e0;stroke-width:1}.axis{stroke:#818b98;stroke-width:1.5}
+.never{fill:#818b98;fill-opacity:.14}
+.lit{fill:#f2b600;fill-opacity:.32}
+.limit{stroke:#8c6a4f;stroke-width:2.5;fill:none}.pt{fill:#8c6a4f}
+.path{stroke:#e8590c;stroke-width:1.5;fill:none;stroke-dasharray:5 4}
+.pathlit{stroke:#e8590c;stroke-width:4;fill:none;stroke-linecap:round}
+.patht{fill:#c4470a}
+@media (prefers-color-scheme: dark){
+  .grid{stroke:#262c36}.axis{stroke:#656c76}
+  .never{fill:#9198a1;fill-opacity:.12}
+  .lit{fill:#f2cc60;fill-opacity:.24}
+  .limit{stroke:#c69c72}.pt{fill:#c69c72}
+  .path,.pathlit{stroke:#ff8c42}.patht{fill:#ff9d5c}
+}
+"""
+    return svg(width, height, "Sky chart: sunlit areas and sun paths", style, parts)
+
+
+# --------------------------------------------------------------------------
+# The math: an inclined edge in a plane parallel to the window wall
+
+
+def math_figure() -> str:
+    """3D construction behind the inclined line (Line in exposure.py)."""
+    width, height = 900, 600
+    k = 54.0
+    origin = (110.0, 470.0)
+    # 3D axes: n out of the window, s along the wall, z up
+    axis_n, axis_s, axis_z = (0.55 * k, -0.42 * k), (0.95 * k, 0.32 * k), (0.0, -k)
+    p, lat, h0, gamma = 4.0, 5.0, 4.3, 26.0
+    h_gamma = math.tan(math.radians(gamma)) * lat
+    h1 = h0 - h_gamma  # h'
+
+    type P3 = tuple[float, float, float]
+
+    def pr(q: P3) -> tuple[float, float]:
+        n, s_, z = q
+        return (
+            origin[0] + n * axis_n[0] + s_ * axis_s[0] + z * axis_z[0],
+            origin[1] + n * axis_n[1] + s_ * axis_s[1] + z * axis_z[1],
+        )
+
+    def add(a: P3, b: P3, f: float = 1.0) -> P3:
+        return (a[0] + f * b[0], a[1] + f * b[1], a[2] + f * b[2])
+
+    def sub(a: P3, b: P3) -> P3:
+        return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+    def unit(a: P3) -> P3:
+        m = math.sqrt(a[0] ** 2 + a[1] ** 2 + a[2] ** 2)
+        return (a[0] / m, a[1] / m, a[2] / m)
+
+    W: P3 = (0, 0, 0)  # window  # noqa: N806
+    F0: P3 = (p, 0, 0)  # foot straight out  # noqa: N806
+    F: P3 = (p, lat, 0)  # foot of the measured point  # noqa: N806
+    L: P3 = (0, lat, 0)  # window, shifted along the wall (side view)  # noqa: N806
+    S0: P3 = (p, 0, h0)  # edge straight out  # noqa: N806
+    P: P3 = (p, lat, h1)  # point on the edge at azimuth alpha  # noqa: N806
+    Q: P3 = (p, 0, h1)  # height h' straight out  # noqa: N806
+
+    def seg(a: P3, b: P3, cls: str) -> str:
+        (x1, y1), (x2, y2) = pr(a), pr(b)
+        xy = f'x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}"'
+        return f'<line class="{cls}" {xy}/>'
+
+    def poly(points: list[P3], cls: str) -> str:
+        return f'<polygon class="{cls}" points="{pts(pr(q) for q in points)}"/>'
+
+    def arc(
+        v: P3,
+        a: P3,
+        b: P3,
+        r: float,
+        label: str,
+        cls: str,
+        lr: float = 1.45,
+        dx: float = 0,
+        dy: float = 0,
+    ) -> list[str]:
+        ua, ub = unit(sub(a, v)), unit(sub(b, v))
+        line = []
+        for t in frange(0, 1, 0.05):
+            d = unit(add((ua[0] * (1 - t), ua[1] * (1 - t), ua[2] * (1 - t)), ub, t))
+            line.append(pr(add(v, d, r)))
+        mid = unit(add(ua, ub))
+        lx, ly = pr(add(v, mid, r * lr))
+        return [
+            f'<polyline class="arc {cls}" points="{pts(line)}"/>',
+            text(lx + dx, ly + 5 + dy, label, f"angle {cls}", text_anchor="middle"),
+        ]
+
+    def label(
+        q: P3,
+        s_: str,
+        cls: str = "len",
+        dx: float = 0,
+        dy: float = 0,
+        anchor: str = "middle",
+    ) -> str:
+        x, y = pr(q)
+        return text(x + dx, y + dy, s_, cls, text_anchor=anchor)
+
+    def mid(a: P3, b: P3) -> P3:
+        return add(a, sub(b, a), 0.5)
+
+    parts: list[str] = []
+    # Planes
+    parts.append(poly([W, F0, F, L], "hplane"))
+    parts.append(poly([F0, F, P, S0], "vplane"))
+    # Window frame in the wall (n = 0)
+    parts.append(
+        poly(
+            [(0, -0.55, -0.7), (0, 0.55, -0.7), (0, 0.55, 0.7), (0, -0.55, 0.7)],
+            "frame",
+        )
+    )
+    # The edge, a bit longer than the construction
+    e = sub(P, S0)
+    parts.append(seg(add(S0, e, -0.15), add(P, e, 0.3), "edge"))
+    # Dimension line for h0, offset to the left of the vertical straight out
+    d0, d1 = add(F0, (0, -0.55, 0)), add(S0, (0, -0.55, 0))
+    parts.append(seg(d0, d1, "dim"))
+    for q in (d0, d1):
+        parts.append(seg(add(q, (0, -0.12, 0)), add(q, (0, 0.12, 0)), "dim"))
+    # Construction lines
+    parts += [
+        seg(W, F0, "base"),
+        seg(F0, F, "base"),
+        seg(W, F, "base"),
+        seg(W, L, "aux"),
+        seg(L, F, "aux"),
+        seg(F0, Q, "height"),
+        seg(Q, S0, "hgamma"),
+        seg(F, P, "height"),
+        seg(Q, P, "aux"),
+        seg(W, S0, "sight"),
+        seg(W, P, "sight"),
+        seg(L, P, "sight2"),
+    ]
+    # Angles
+    parts += arc(W, F0, F, 1.25, "α", "a-alpha", lr=1.5)
+    parts += arc(W, F0, S0, 1.1, "ε₀", "a-eps0", lr=1.5, dx=-4)
+    parts += arc(W, F, P, 2.1, "ε", "a-eps", lr=1.28)
+    parts += arc(L, F, P, 1.15, "ε′", "a-epsp", lr=1.55)
+    parts += arc(P, Q, S0, 1.0, "γ", "a-gamma", lr=1.5)
+    # Points
+    for q in (W, F0, F, S0, P, Q, L):
+        x, y = pr(q)
+        parts.append(f'<circle class="dot" cx="{x:.1f}" cy="{y:.1f}" r="3"/>')
+    # Lengths
+    parts += [
+        label(mid(W, F0), "p", dx=-10, dy=-6),
+        label(mid(F0, F), "l", dx=6, dy=-8),
+        label(mid(W, F), "r", dx=4, dy=18),
+        label(mid(L, F), "p", dx=8, dy=18),
+        label(mid(W, L), "l", dx=-4, dy=18),
+        label(mid(F0, Q), "h′", dx=14, dy=4),
+        label(mid(Q, S0), "h", dx=10, dy=4),
+        text(pr(mid(Q, S0))[0] + 14, pr(mid(Q, S0))[1] + 8, "γ", "len sub"),
+        label(mid(d0, d1), "h₀", dx=-12, dy=4, anchor="end"),
+        label(mid(F, P), "h′", dx=14, dy=4),
+    ]
+    # Point names
+    parts += [
+        label(W, "window", "pt", dx=-12, dy=26, anchor="end"),
+        label(L, "window, seen", "pt", dx=-10, dy=22, anchor="end"),
+        label(L, "from the side", "pt", dx=-10, dy=38, anchor="end"),
+        label(add(P, e, 0.3), "the edge", "edget", dx=10, dy=4, anchor="start"),
+    ]
+    vx, vy = pr(add(mid(F0, P), (0, -0.2, 1.8)))
+    parts.append(text(vx, vy, "vertical plane,", "planet", text_anchor="middle"))
+    parts.append(
+        text(vx, vy + 15, "parallel to the wall", "planet", text_anchor="middle")
+    )
+    hx, hy = pr(add(mid(W, F), (-0.9, 0.9, 0)))
+    parts.append(text(hx, hy, "horizontal plane", "planet", text_anchor="middle"))
+    parts.append(text(hx, hy + 15, "at window height", "planet", text_anchor="middle"))
+
+    # Legend
+    lx, ly = 600, 110
+    legend = [
+        ("α", "a-alpha", "azimuth from straight out: azimuth − orientation"),
+        ("γ", "a-gamma", "slope of the edge in its plane"),
+        ("ε₀", "a-eps0", "elevation of the edge straight out"),
+        ("ε′", "a-epsp", "profile angle: elevation seen from the side"),
+        ("ε", "a-eps", "true elevation (what sun.sun reports)"),
+    ]
+    parts.append(text(lx, ly - 26, "Angles", "fg", font_weight="600"))
+    for i, (sym, cls, desc) in enumerate(legend):
+        y = ly + i * 42
+        parts.append(text(lx, y, sym, f"angle {cls}", font_size="16"))
+        words = desc.split(": ") if ": " in desc else [desc]
+        parts.append(text(lx + 30, y, words[0], "fg"))
+        if len(words) > 1:
+            parts.append(text(lx + 30, y + 16, words[1], "muted", font_size="12"))
+        elif "(" in desc:
+            pass
+    parts.append(text(lx, ly + 5 * 42 + 4, "Lengths", "fg", font_weight="600"))
+    lens = [
+        ("p", "distance from the window to the plane"),
+        ("l", "distance along the plane: l = p · tan α"),
+        ("r", "horizontal distance: r = p / cos α"),
+    ]
+    for i, (sym, desc) in enumerate(lens):
+        y = ly + 5 * 42 + 30 + i * 24
+        parts.append(text(lx, y, sym, "len", font_size="15"))
+        parts.append(text(lx + 30, y, desc, "fg", font_size="12"))
+
+    parts.append(
+        text(
+            16,
+            24,
+            "The math: an inclined edge, seen from the window",
+            "fg",
+            font_weight="600",
+            font_size="15",
+        )
+    )
+    parts.append(
+        text(
+            16,
+            44,
+            "the edge lies in a vertical plane parallel to the window "
+            "wall; p cancels out of every formula",
+            "muted",
+        )
+    )
+
+    style = """
+.hplane{fill:#818b98;fill-opacity:.10;stroke:#818b98;stroke-width:1}
+.vplane{fill:#c4704b;fill-opacity:.12;stroke:#c4704b;stroke-width:1;stroke-opacity:.6}
+.frame{fill:#ddf4ff;stroke:#0969da;stroke-width:2}
+.edge{stroke:#a8552f;stroke-width:4;stroke-linecap:round}
+.edget{fill:#a8552f;font-weight:600}
+.base{stroke:#424a53;stroke-width:1.5}
+.aux{stroke:#818b98;stroke-width:1.2;stroke-dasharray:4 4}
+.height{stroke:#424a53;stroke-width:1.5}
+.hgamma{stroke:#a8552f;stroke-width:2}
+.sight{stroke:#0969da;stroke-width:1.5}
+.sight2{stroke:#8250df;stroke-width:1.5;stroke-dasharray:6 3}
+.dot{fill:#1f2328}
+.arc{fill:none;stroke-width:2}
+.a-alpha{stroke:#1a7f37;fill:#1a7f37}.a-gamma{stroke:#a8552f;fill:#a8552f}
+.a-eps0{stroke:#0969da;fill:#0969da}.a-eps{stroke:#0550ae;fill:#0550ae}
+.a-epsp{stroke:#8250df;fill:#8250df}
+.arc.a-alpha,.arc.a-gamma,.arc.a-eps0,.arc.a-eps,.arc.a-epsp{fill:none}
+.angle{stroke:none;font-weight:700;font-size:15px}
+.len{fill:#1f2328;font-style:italic;font-size:14px}
+.sub{font-size:10px}
+.dim{stroke:#59636e;stroke-width:1}
+.pt{fill:#0969da;font-weight:600}
+.planet{fill:#59636e;font-size:12px;font-style:italic}
+@media (prefers-color-scheme: dark){
+  .hplane{fill:#9198a1;fill-opacity:.10;stroke:#656c76}
+  .vplane{fill:#e0895f;fill-opacity:.12;stroke:#e0895f}
+  .frame{fill:#0c2d6b;stroke:#4493f8}
+  .edge{stroke:#e0895f}.edget{fill:#e0895f}
+  .base,.height{stroke:#d1d9e0}.aux{stroke:#656c76}
+  .hgamma{stroke:#e0895f}
+  .sight{stroke:#4493f8}.sight2{stroke:#a371f7}
+  .dot{fill:#e6edf3}
+  .a-alpha{stroke:#3fb950;fill:#3fb950}.a-gamma{stroke:#e0895f;fill:#e0895f}
+  .a-eps0{stroke:#4493f8;fill:#4493f8}.a-eps{stroke:#79c0ff;fill:#79c0ff}
+  .a-epsp{stroke:#a371f7;fill:#a371f7}
+  .arc.a-alpha,.arc.a-gamma,.arc.a-eps0,.arc.a-eps,.arc.a-epsp{fill:none}
+  .len{fill:#e6edf3}.dim{stroke:#9198a1}
+  .pt{fill:#4493f8}.planet{fill:#9198a1}
+}
+"""
+    return svg(
+        width, height, "The math: an inclined edge seen from the window", style, parts
+    )
+
+
+def main() -> None:
+    """Write both figures."""
+    exposure = SunExposure(LIVING_ROOM)
+    docs = Path(__file__).parent
+    for name, content in (
+        ("window-view.svg", window_view(exposure)),
+        ("sky-chart.svg", sky_chart(exposure)),
+        ("math.svg", math_figure()),
+    ):
+        (docs / name).write_text(content)
+        print(f"wrote docs/{name}")
+
+
+if __name__ == "__main__":
+    main()

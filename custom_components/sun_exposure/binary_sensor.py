@@ -48,13 +48,18 @@ POINT_SCHEMA = vol.Schema(
 
 
 def _validate_limit(points: list[dict[str, float]]) -> list[dict[str, float]]:
-    """A two-point line needs azimuths (the second one unless `angle` is given)."""
-    if len(points) == 2:
-        if CONF_AZIMUTH not in points[0]:
-            raise vol.Invalid("the first point of a two-point limit needs an azimuth")
-        if CONF_ANGLE not in points[0] and CONF_AZIMUTH not in points[1]:
+    """Check that an inclined line has the azimuths it needs.
+
+    A line is two points, or one point with an `angle`. Its first point needs
+    an azimuth; the second one too, unless the first has an angle.
+    """
+    first = points[0]
+    if len(points) == 2 or CONF_ANGLE in first:
+        if CONF_AZIMUTH not in first:
+            raise vol.Invalid("the first point of an inclined line needs an azimuth")
+        if CONF_ANGLE not in first and CONF_AZIMUTH not in points[1]:
             raise vol.Invalid(
-                "the second point of a two-point limit needs an azimuth"
+                "the second point of an inclined line needs an azimuth"
                 " (or give an angle on the first point)"
             )
     return points
@@ -73,15 +78,28 @@ OPENING_SCHEMA = vol.Schema(
     }
 )
 
-PLATFORM_SCHEMA = BINARY_SENSOR_PLATFORM_SCHEMA.extend(
-    {
-        vol.Required(CONF_NAME): cv.string,
-        vol.Required(CONF_ORIENTATION): vol.Coerce(float),
-        # The last opening only marks where the previous one ends.
-        vol.Required(CONF_OPENINGS): vol.All(
-            cv.ensure_list, [OPENING_SCHEMA], vol.Length(min=2)
-        ),
-    }
+
+def _validate_geometry(config: dict[str, Any]) -> dict[str, Any]:
+    """Reject edges that can't exist, e.g. two points at the same azimuth."""
+    try:
+        SunExposure(config)
+    except ValueError as err:
+        raise vol.Invalid(f"{config[CONF_NAME]}: {err}") from err
+    return config
+
+
+PLATFORM_SCHEMA = vol.All(
+    BINARY_SENSOR_PLATFORM_SCHEMA.extend(
+        {
+            vol.Required(CONF_NAME): cv.string,
+            vol.Required(CONF_ORIENTATION): vol.Coerce(float),
+            # The last opening only marks where the previous one ends.
+            vol.Required(CONF_OPENINGS): vol.All(
+                cv.ensure_list, [OPENING_SCHEMA], vol.Length(min=2)
+            ),
+        }
+    ),
+    _validate_geometry,
 )
 
 
