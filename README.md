@@ -258,6 +258,9 @@ sensor:
     end: "{{ now() }}"
 ```
 
+It adds up every sunny period of the day: 2 h in the morning and 3 h in the
+afternoon count as 5 h, even if a tree shades the rose in between.
+
 ## The math
 
 For each opening, the sensor computes the elevation of the `above` and `below`
