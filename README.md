@@ -454,7 +454,8 @@ triggers:
     at: sensor.living_room_next_sunlit
 ```
 
-The window's sensor (`binary_sensor.<name>`) also lists today's and tomorrow's
+The window's sensor (`binary_sensor.<name>`) also has the window's
+`orientation` as an attribute, and lists today's and tomorrow's
 periods in its attributes `periods_today` and `periods_tomorrow`, as a list of
 `start` and `end` times, for templates:
 
@@ -482,11 +483,16 @@ area (its room), and the areas a floor, under **Settings → Areas, labels &
 zones**. A floor doesn't have to be a storey: a *Garden* floor works too.
 
 - **By floor**, if any window's area has a floor: one group per floor, lowest
-  first, with the windows of each room together.
+  first.
 - **By area**, if the areas have no floors: one group per area.
 - Not grouped, if no window has an area.
 
 Windows without an area or floor come last, under *Other*.
+
+Within each group, the windows follow the sun round the house, by their
+`orientation`: north, east, south, then west (in the southern hemisphere
+south, east, north, then west). Windows facing the same way are sorted by
+name. After changing a window's orientation, reload the dashboard.
 
 Tap a picture or a value to open its details. The dashboard is generated from
 your windows: when you add, rename or delete one, change its area or floor,
@@ -504,6 +510,8 @@ strategy:
   type: custom:sun-exposure
   columns: 4         # default 3
   group_by: area     # floor, area or none; by default as described above
+  order: name        # sun (the default) or name; by name, each room's
+                     # windows are together within a floor
 ```
 
 ### Preview: the view out of the window

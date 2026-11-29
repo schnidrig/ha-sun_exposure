@@ -38,6 +38,7 @@ async def test_follows_the_forecast(
     assert state.state == STATE_ON  # a sunny winter morning (see conftest)
     assert state.attributes["device_class"] == "light"
     assert state.attributes["friendly_name"] == "Living Room"
+    assert state.attributes["orientation"] == 180
 
     [entry] = hass.config_entries.async_entries("sun_exposure")
     start, end = entry.runtime_data.snapshot.current

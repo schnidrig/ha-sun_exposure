@@ -47,7 +47,7 @@ from homeassistant.helpers.entity_platform import (
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 import homeassistant.util.dt as dt_util
 
-from .const import CONF_DESCRIPTION, DOMAIN
+from .const import CONF_DESCRIPTION, CONF_ORIENTATION, DOMAIN
 from .coordinator import SunExposureForecast
 from .entity import window_device
 from .forecast import Period
@@ -136,6 +136,8 @@ class SunExposureSensor(BinarySensorEntity):
     Attributes, none of them recorded in the history (they don't change with
     the state, and would only fill the database):
     - description: the window's description, if any
+    - orientation: the azimuth straight out of the window, e.g. for sorting
+      the windows the way the sun goes round (the overview dashboard does)
     - periods_today, periods_tomorrow: the sunlit periods from the forecast,
       as a list of {start, end} (local times), e.g. for templates
     """
@@ -145,7 +147,12 @@ class SunExposureSensor(BinarySensorEntity):
     # The window's main entity: named just like its device
     _attr_name = None
     _unrecorded_attributes = frozenset(
-        {CONF_DESCRIPTION, ATTR_PERIODS_TODAY, ATTR_PERIODS_TOMORROW}
+        {
+            CONF_DESCRIPTION,
+            CONF_ORIENTATION,
+            ATTR_PERIODS_TODAY,
+            ATTR_PERIODS_TOMORROW,
+        }
     )
 
     def __init__(
@@ -163,6 +170,7 @@ class SunExposureSensor(BinarySensorEntity):
         self._attr_unique_id = "sun_exposure_" + config[CONF_NAME]
         self.forecast = forecast
         self._description = config.get(CONF_DESCRIPTION)
+        self._orientation = config[CONF_ORIENTATION]
 
     @property
     def is_on(self) -> bool:
@@ -171,9 +179,10 @@ class SunExposureSensor(BinarySensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """The description and today's and tomorrow's sunlit periods."""
+        """The orientation, description and today's and tomorrow's periods."""
         snapshot = self.forecast.snapshot
         attributes: dict[str, Any] = {
+            CONF_ORIENTATION: self._orientation,
             ATTR_PERIODS_TODAY: _periods(snapshot.today),
             ATTR_PERIODS_TOMORROW: _periods(snapshot.tomorrow),
         }
