@@ -9,7 +9,8 @@ in, and the sun's current position:
 - image.<name>_wide_view: a wide-angle (fisheye) view of everything in front
   of the wall; a sky chart for openings that reach behind it (a plant's)
 
-Both mark the sun at each full hour on its path.
+Both mark the sun at each full hour on its path. The title is just the
+window's name, with the time of the picture in small print.
 
 The picture is drawn when it's requested, in an executor thread. It changes
 whenever the forecast changes (a sunlit period starts or ends, midnight) and
@@ -32,6 +33,7 @@ from homeassistant.helpers.sun import get_astral_observer
 import homeassistant.util.dt as dt_util
 
 from .coordinator import SunExposureForecast, daylight, sun_position
+from .entity import window_device
 from .preview import HourMark, Sun, render
 
 # How often the sun moves in the picture (it moves about 2.5° in 10 minutes)
@@ -84,6 +86,7 @@ class SunExposureView(ImageEntity):
 
     _attr_content_type = "image/svg+xml"
     _attr_icon = "mdi:window-closed-variant"
+    _attr_has_entity_name = True
 
     def __init__(
         self, hass: HomeAssistant, forecast: SunExposureForecast, *, wide: bool
@@ -93,7 +96,8 @@ class SunExposureView(ImageEntity):
         self.forecast = forecast
         self.wide = wide
         kind = "wide view" if wide else "view"
-        self._attr_name = f"{forecast.name} {kind}"
+        self._attr_name = "Wide view" if wide else "View"
+        self._attr_device_info = window_device(forecast.name)
         self._attr_unique_id = f"sun_exposure_{forecast.name}_{kind.replace(' ', '_')}"
         self._attr_image_last_updated = dt_util.utcnow()
         self._rendered: tuple[datetime, bytes] | None = None
@@ -133,10 +137,6 @@ class SunExposureView(ImageEntity):
     ) -> bytes:
         """Render the SVG (in an executor)."""
         path, hours, sun = sun_today(observer, time_zone, now)
-        caption = (
-            f"{dt_util.as_local(now):%Y-%m-%d %H:%M},"
-            f" sun at azimuth {sun[0]:.0f}°, elevation {sun[1]:.0f}°"
-        )
         return render(
             self.forecast.exposure,
             self.forecast.name,
@@ -144,5 +144,6 @@ class SunExposureView(ImageEntity):
             path=path,
             hours=hours,
             sun=sun,
-            caption=caption,
+            caption=f"{dt_util.as_local(now):%Y-%m-%d %H:%M}",
+            compact=True,
         ).encode()

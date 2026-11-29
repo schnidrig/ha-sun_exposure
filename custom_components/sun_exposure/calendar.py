@@ -21,6 +21,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 import homeassistant.util.dt as dt_util
 
 from .coordinator import SunExposureForecast
+from .entity import window_device
 from .forecast import Period
 
 
@@ -37,13 +38,15 @@ class SunExposureCalendar(CalendarEntity):
     """The sunlit periods of one window, as calendar events."""
 
     _attr_should_poll = False
+    _attr_has_entity_name = True
+    _attr_name = "Sun"
     _attr_entity_registry_enabled_default = False
     _attr_icon = "mdi:sun-clock"
 
     def __init__(self, forecast: SunExposureForecast) -> None:
         """Initialize for a window's forecast."""
         self.forecast = forecast
-        self._attr_name = f"{forecast.name} sun"
+        self._attr_device_info = window_device(forecast.name)
         self._attr_unique_id = f"sun_exposure_{forecast.name}_calendar"
 
     @property

@@ -49,6 +49,7 @@ import homeassistant.util.dt as dt_util
 
 from .const import CONF_DESCRIPTION, DOMAIN
 from .coordinator import SunExposureForecast
+from .entity import window_device
 from .forecast import Period
 from .schema import WINDOW_FIELDS, validate_geometry
 
@@ -140,6 +141,9 @@ class SunExposureSensor(BinarySensorEntity):
     """
 
     _attr_should_poll = False
+    _attr_has_entity_name = True
+    # The window's main entity: named just like its device
+    _attr_name = None
     _unrecorded_attributes = frozenset(
         {CONF_DESCRIPTION, ATTR_PERIODS_TODAY, ATTR_PERIODS_TOMORROW}
     )
@@ -152,8 +156,8 @@ class SunExposureSensor(BinarySensorEntity):
             key="sun_exposure_sensor",
             translation_key="sun_exposure_sensor",
             device_class=BinarySensorDeviceClass.LIGHT,
-            name=config[CONF_NAME],
         )
+        self._attr_device_info = window_device(config[CONF_NAME])
         # Keep this format: existing entities are registered under it, and
         # changing it would create new entities and lose their history.
         self._attr_unique_id = "sun_exposure_" + config[CONF_NAME]

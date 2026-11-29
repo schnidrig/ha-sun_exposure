@@ -28,13 +28,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import Snapshot, SunExposureForecast
+from .entity import window_device
 
 
 @dataclass(frozen=True, kw_only=True)
 class ForecastSensorDescription(SensorEntityDescription):
     """A sensor with the function that reads its value from the snapshot."""
 
-    name_suffix: str
     value: Callable[[Snapshot], datetime | float | None]
 
 
@@ -45,21 +45,21 @@ def _minutes(duration: timedelta) -> float:
 SENSORS = (
     ForecastSensorDescription(
         key="next_sunlit",
-        name_suffix="next sunlit",
+        name="Next sunlit",
         icon="mdi:weather-sunny-alert",
         device_class=SensorDeviceClass.TIMESTAMP,
         value=lambda s: s.next[0] if s.next else None,
     ),
     ForecastSensorDescription(
         key="sunlit_until",
-        name_suffix="sunlit until",
+        name="Sunlit until",
         icon="mdi:weather-sunset-down",
         device_class=SensorDeviceClass.TIMESTAMP,
         value=lambda s: s.current[1] if s.current else None,
     ),
     ForecastSensorDescription(
         key="sunlit_today",
-        name_suffix="sunlit today",
+        name="Sunlit today",
         icon="mdi:sun-clock-outline",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.MINUTES,
@@ -69,7 +69,7 @@ SENSORS = (
     ),
     ForecastSensorDescription(
         key="sunlit_tomorrow",
-        name_suffix="sunlit tomorrow",
+        name="Sunlit tomorrow",
         icon="mdi:sun-clock-outline",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.MINUTES,
@@ -96,6 +96,7 @@ class ForecastSensor(SensorEntity):
 
     entity_description: ForecastSensorDescription
     _attr_should_poll = False
+    _attr_has_entity_name = True
     _attr_entity_registry_enabled_default = False
 
     def __init__(
@@ -104,7 +105,7 @@ class ForecastSensor(SensorEntity):
         """Initialize for a window's forecast."""
         self.forecast = forecast
         self.entity_description = description
-        self._attr_name = f"{forecast.name} {description.name_suffix}"
+        self._attr_device_info = window_device(forecast.name)
         self._attr_unique_id = f"sun_exposure_{forecast.name}_{description.key}"
 
     @property

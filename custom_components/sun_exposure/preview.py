@@ -830,6 +830,7 @@ def render(
     hours: Sequence[HourMark] = (),
     sun: Sun | None = None,
     caption: str = "",
+    compact: bool = False,
 ) -> str:
     """A preview of a window as SVG: its view with today's sun.
 
@@ -840,25 +841,29 @@ def render(
     - hours: the sun at each full hour, with its label
     - sun: the sun's position now
     - caption: shown under the title, e.g. the time of the picture
+    - compact: only the name as the title and the caption in small print, no
+      legend (for the live images; the README's pictures explain themselves)
     """
     parts: list[str] = []
+    # The compact header has one line less
+    shift = 18 if compact else 0
     picture: WindowView | FisheyeView | SkyChart
     if wide and WindowView.reach(exposure) > MAX_FISHEYE:
         el_max = max([60.0, *(e + 5 for _a, e in path)])
         picture = SkyChart(
-            exposure, top=112, el_max=min(90.0, math.ceil(el_max / 10) * 10)
+            exposure, top=112 - shift, el_max=min(90.0, math.ceil(el_max / 10) * 10)
         )
         parts += picture.scene()
         kind = "Sky chart (azimuth × elevation)"
         bottom = picture.base + 40
     elif wide:
-        picture = FisheyeView(exposure, top=96)
+        picture = FisheyeView(exposure, top=96 - shift)
         parts += picture.scene()
         parts += picture.scales()
         kind = "View out of the window (wide angle)"
         bottom = picture.base + 56
     else:
-        picture = WindowView(exposure, top=112)
+        picture = WindowView(exposure, top=112 - shift)
         parts += picture.scene()
         parts += picture.elevation_lines()
         parts += picture.scales()
@@ -869,6 +874,10 @@ def render(
     if sun is not None:
         parts += picture.sun(sun)
     width = picture.x1 + 30
+    if compact:
+        parts.append(text(16, 24, name, "fg", font_weight="600", font_size="15"))
+        parts.append(text(16, 42, caption, "muted", font_size="12"))
+        return svg(width, bottom + 10, f"{name}: {kind}", "", parts)
     parts.append(
         text(16, 24, f"{name}: {kind}", "fg", font_weight="600", font_size="15")
     )

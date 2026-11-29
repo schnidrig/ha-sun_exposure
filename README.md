@@ -40,6 +40,13 @@ For each window (or plant), Home Assistant gets:
   of the window, like the one above, to check the description against reality
   and to show on a dashboard.
 
+They're grouped in one device per window, named after it. Give the device an
+area (its room) and it shows up there in Home Assistant, and in the overview
+dashboard.
+
+An [overview dashboard](#overview-dashboard) shows the images of all windows,
+without any configuration.
+
 **One sensor on the roof instead of one at every window.** Whether the sun can
 reach a window is geometry, and that's what this integration computes. Whether
 it's actually shining, or hiding behind clouds, is the same for the whole house.
@@ -455,6 +462,34 @@ periods in its attributes `periods_today` and `periods_tomorrow`, as a list of
 {{ state_attr('binary_sensor.living_room', 'periods_tomorrow') | count }} sunny periods tomorrow
 ```
 
+### Overview dashboard
+
+To see all windows at once, go to **Settings → Dashboards → Add dashboard**,
+and pick **Sun Exposure** under *Community dashboards*. You don't need to write
+YAML or install custom cards. The dashboard has two pages:
+
+- **Views:** the [flat view](#preview-the-view-out-of-the-window) of every
+  window and plant, sorted by name. If you've given the windows' devices an
+  area, they're grouped by area, with the area's name above each group;
+  windows without an area come last, under *Other*.
+- **Wide views:** their wide-angle views, and the sky charts.
+
+Tap a picture to open its details. The dashboard is generated from your
+windows: when you add, rename or delete one, or change its area, it follows. Images that you
+disable or hide are left out.
+
+If *Sun Exposure* isn't offered, check that you've added at least one window,
+then reload the page in your browser (in the app, restart it).
+
+To change how many pictures fit side by side (3 by default), edit the
+dashboard's YAML (the raw configuration editor):
+
+```yaml
+strategy:
+  type: custom:sun-exposure
+  columns: 4
+```
+
 ### Preview: the view out of the window
 
 Each window also has two images of its view as described in
@@ -701,6 +736,11 @@ uv venv && uv pip install -r requirements_dev.txt   # done by link-integration.s
 .venv/bin/pytest
 .venv/bin/ruff check .
 ```
+
+The overview dashboard is generated in the browser by
+`custom_components/sun_exposure/frontend/sun-exposure-strategy.js` (plain
+JavaScript, no build step). The tests only check that it's served; check
+changes to it in a browser.
 
 The geometry lives in `custom_components/sun_exposure/exposure.py`, the preview
 pictures in `preview.py`; neither has Home Assistant dependencies.

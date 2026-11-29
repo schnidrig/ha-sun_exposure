@@ -7,6 +7,9 @@ the forecast sensors (sensor.py) and a preview image (image.py). Windows
 configured in YAML are imported into config entries at startup
 (binary_sensor.async_setup_platform), so they get the same.
 
+The integration also provides an overview dashboard of all windows' preview
+images (dashboard.py), set up once, not per window.
+
 Editing a window in the options flow reloads its entry automatically
 (config_flow.SunExposureOptionsFlow is an OptionsFlowWithReload).
 """
@@ -17,9 +20,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_OPENINGS
+from .const import CONF_OPENINGS, DOMAIN
 from .coordinator import SunExposureForecast
+from .dashboard import async_register_strategy
 from .exposure import SunExposure
 
 PLATFORMS: list[Platform] = [
@@ -28,6 +34,16 @@ PLATFORMS: list[Platform] = [
     Platform.IMAGE,
     Platform.SENSOR,
 ]
+
+# No "sun_exposure:" key in configuration.yaml (YAML windows are under
+# binary_sensor)
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up what all windows share: the overview dashboard."""
+    await async_register_strategy(hass)
+    return True
 
 
 async def async_setup_entry(

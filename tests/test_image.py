@@ -47,6 +47,11 @@ async def test_serves_the_view_as_svg(hass: HomeAssistant, hass_client) -> None:
     assert 'class="sun"' in body
     assert 'class="pathlit"' in body
     assert ">12:00</text>" in body  # the sun at noon, marked on its path
+    # Just the name and the time as the header, no legend or sun position
+    assert ">Living Room</text>" in body
+    assert ">2026-12-21 10:00</text>" in body
+    assert "dashed: today's sun path" not in body
+    assert "azimuth 152" not in body
 
     response = await client.get(f"/api/image_proxy/{WIDE}")
     assert response.status == HTTPStatus.OK
