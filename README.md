@@ -466,28 +466,44 @@ periods in its attributes `periods_today` and `periods_tomorrow`, as a list of
 
 To see all windows at once, go to **Settings → Dashboards → Add dashboard**,
 and pick **Sun Exposure** under *Community dashboards*. You don't need to write
-YAML or install custom cards. The dashboard has two pages:
+YAML or install custom cards. The dashboard has three pages:
 
 - **Views:** the [flat view](#preview-the-view-out-of-the-window) of every
-  window and plant, sorted by name. If you've given the windows' devices an
-  area, they're grouped by area, with the area's name above each group;
-  windows without an area come last, under *Other*.
+  window and plant, sorted by name.
 - **Wide views:** their wide-angle views, and the sky charts.
+- **Today:** one row per window: whether the sun shines in now, and from the
+  [forecast sensors](#forecast-sensors-when-until-when-and-how-long) how long
+  it's sunlit today and when the sun comes next, or, while it shines in, until
+  when. The forecast sensors are disabled by default: enable the ones you
+  want to see, and the page shows them.
 
-Tap a picture to open its details. The dashboard is generated from your
-windows: when you add, rename or delete one, or change its area, it follows. Images that you
-disable or hide are left out.
+The pages group the windows by where they are. Give each window's device an
+area (its room), and the areas a floor, under **Settings → Areas, labels &
+zones**. A floor doesn't have to be a storey: a *Garden* floor works too.
+
+- **By floor**, if any window's area has a floor: one group per floor, lowest
+  first, with the windows of each room together.
+- **By area**, if the areas have no floors: one group per area.
+- Not grouped, if no window has an area.
+
+Windows without an area or floor come last, under *Other*.
+
+Tap a picture or a value to open its details. The dashboard is generated from
+your windows: when you add, rename or delete one, change its area or floor,
+or enable or disable its entities, it follows. Entities that you disable or
+hide are left out.
 
 If *Sun Exposure* isn't offered, check that you've added at least one window,
 then reload the page in your browser (in the app, restart it).
 
-To change how many pictures fit side by side (3 by default), edit the
-dashboard's YAML (the raw configuration editor):
+To change how many pictures fit side by side, or how the windows are
+grouped, edit the dashboard's YAML (the raw configuration editor):
 
 ```yaml
 strategy:
   type: custom:sun-exposure
-  columns: 4
+  columns: 4         # default 3
+  group_by: area     # floor, area or none; by default as described above
 ```
 
 ### Preview: the view out of the window

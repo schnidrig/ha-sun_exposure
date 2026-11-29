@@ -1,117 +1,231 @@
 /**
- * Dashboard strategy: an overview of the preview images of all windows.
+ * Dashboard strategy: an overview of all windows.
  *
- * Generates two pages, the flat views and the wide views, with one card per
- * window, from the entity registry. So it follows windows being added,
- * renamed or deleted. Windows whose device has an area are grouped by area. The integration loads this file itself (dashboard.py).
+ * Generates three pages, with one card per window: the flat views, the wide
+ * views, and today's sun (sunlit now, hours today, next and until when). It
+ * reads the entity and device registries, so it follows windows being added,
+ * renamed or deleted, and entities being enabled or disabled. Windows are
+ * grouped by the floor or the area of their device. The integration loads
+ * this file itself (dashboard.py).
  *
  *   strategy:
  *     type: custom:sun-exposure
- *     columns: 3   # optional: the most windows side by side
+ *     columns: 3        # optional: the most windows side by side
+ *     group_by: floor   # optional: floor, area or none; by default floor if
+ *                       # any window's area has one, else area if any has one
  */
 
 const DOMAIN = "sun_exposure";
 const DEFAULT_COLUMNS = 3;
+const GROUP_BY = ["floor", "area", "none"];
+const OTHER = "Other";
+const ADD_WINDOW =
+  "Add a window under **Settings → Devices & services → Helpers → Create " +
+  "helper → Sun Exposure**";
 
-const PAGES = [
-  { title: "Views", path: "views", icon: "mdi:window-closed-variant", wide: false },
-  { title: "Wide views", path: "wide-views", icon: "mdi:panorama-wide-angle", wide: true },
-];
-
-/** The window's name: its device's, as the user may have renamed it. */
-function windowName(entity, hass) {
-  const device = hass.devices?.[entity.device_id];
-  return device?.name_by_user || device?.name || entity.name || entity.original_name || "";
+/**
+ * The role of an entity in its window, from its unique ID (users may rename
+ * entity IDs), or null for the ones no page shows.
+ */
+function role(entity) {
+  const [domain] = entity.entity_id.split(".");
+  const id = entity.unique_id;
+  if (domain === "binary_sensor") return "sensor";
+  if (domain === "image") return id.endsWith("_wide_view") ? "wide" : "view";
+  if (domain === "sensor") {
+    if (id.endsWith("_sunlit_today")) return "today";
+    if (id.endsWith("_next_sunlit")) return "next";
+    if (id.endsWith("_sunlit_until")) return "until";
+  }
+  return null;
 }
 
-/** The window's area: the entity's own, or else its device's. */
-function windowArea(entity, hass) {
-  const id = entity.area_id || hass.devices?.[entity.device_id]?.area_id;
-  return id ? hass.areas?.[id]?.name || null : null;
+/**
+ * The windows, sorted by name: each with its name, area and floor (its
+ * device's, as the user may have changed them) and the entity ID of each
+ * role. Only entities that are enabled and not hidden.
+ */
+function windows(entities, hass) {
+  const found = new Map();
+  for (const entity of entities) {
+    if (entity.platform !== DOMAIN || entity.disabled_by || entity.hidden_by) {
+      continue;
+    }
+    const key = entity.config_entry_id;
+    if (!found.has(key)) {
+      const device = hass.devices?.[entity.device_id];
+      const area = hass.areas?.[device?.area_id || entity.area_id];
+      const floor = area?.floor_id ? hass.floors?.[area.floor_id] : null;
+      found.set(key, {
+        name:
+          device?.name_by_user || device?.name || entity.original_name || "",
+        area: area?.name || null,
+        floor: floor ? { name: floor.name, level: floor.level ?? null } : null,
+      });
+    }
+    const which = role(entity);
+    if (which) found.get(key)[which] = entity.entity_id;
+  }
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The images to show, flat or wide, sorted by window name. */
-function images(entities, hass, wide) {
-  return entities
-    .filter(
-      (entity) =>
-        entity.platform === DOMAIN &&
-        entity.entity_id.startsWith("image.") &&
-        !entity.disabled_by &&
-        !entity.hidden_by &&
-        // By unique ID: users may rename entity IDs
-        entity.unique_id.endsWith("_wide_view") === wide
-    )
-    .map((entity) => ({
-      entity_id: entity.entity_id,
-      name: windowName(entity, hass),
-      area: windowArea(entity, hass),
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
-
-function picture(image) {
+function picture(entity) {
   return {
     type: "picture-entity",
-    entity: image.entity_id,
+    entity,
     // The picture has the window's name and the time in it
     show_name: false,
     show_state: false,
-    grid_options: { columns: 12 },
   };
 }
 
 /**
- * The sections of a page. Without areas, one section per window, so they
- * flow into as many columns as fit. With areas, one section per area, with
- * its name as a heading, as wide as its windows (up to the columns); windows
- * without an area come last.
+ * Today's sun at a window, in one row: sunlit now (named after the window),
+ * and those of the forecast sensors that are enabled (they're disabled by
+ * default): how long today, and when the sun comes next or, while it shines
+ * in, until when; never both.
  */
-function sections(found, columns) {
-  if (!found.some((image) => image.area)) {
-    return found.map((image) => ({ type: "grid", cards: [picture(image)] }));
-  }
-  const areas = new Map();
-  for (const image of found) {
-    const area = image.area || "Other";
-    if (!areas.has(area)) areas.set(area, []);
-    areas.get(area).push(image);
-  }
-  const names = [...areas.keys()].sort((a, b) =>
-    a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b)
-  );
-  return names.map((area) => {
-    const group = areas.get(area);
-    return {
-      type: "grid",
-      column_span: Math.min(group.length, columns),
-      cards: [{ type: "heading", heading: area }, ...group.map(picture)],
-    };
+function sunToday(window) {
+  const tile = (entity, name) => ({ type: "tile", entity, name });
+  const when = (state, card) => ({
+    type: "conditional",
+    conditions: [{ condition: "state", entity: window.sensor, state }],
+    card,
   });
+  const cards = [tile(window.sensor, window.name)];
+  if (window.today) cards.push(tile(window.today, "Sunlit today"));
+  if (window.next) {
+    const next = tile(window.next, "Next sunlit");
+    // Without "Sunlit until", the next sun also while it shines in
+    cards.push(window.until ? when("off", next) : next);
+  }
+  if (window.until) cards.push(when("on", tile(window.until, "Sunlit until")));
+  return { type: "grid", columns: 3, square: false, cards };
 }
 
-function view(page, entities, hass, columns) {
+const PAGES = [
+  {
+    title: "Views",
+    path: "views",
+    icon: "mdi:window-closed-variant",
+    card: (window) => window.view && picture(window.view),
+    empty: `No images to show. ${ADD_WINDOW}, or enable its preview images.`,
+  },
+  {
+    title: "Wide views",
+    path: "wide-views",
+    icon: "mdi:panorama-wide-angle",
+    card: (window) => window.wide && picture(window.wide),
+    empty: `No images to show. ${ADD_WINDOW}, or enable its preview images.`,
+  },
+  {
+    title: "Today",
+    path: "today",
+    icon: "mdi:sun-clock",
+    card: (window) => window.sensor && sunToday(window),
+    rows: true,
+    empty: `No windows to show. ${ADD_WINDOW}.`,
+  },
+];
+
+/** How to group the windows: as configured, or what they have. */
+function groupBy(config, found) {
+  if (GROUP_BY.includes(config.group_by)) return config.group_by;
+  if (found.some((window) => window.floor)) return "floor";
+  if (found.some((window) => window.area)) return "area";
+  return "none";
+}
+
+/** Sort by name, with "Other" last. */
+const byName = (a, b) =>
+  a === OTHER ? 1 : b === OTHER ? -1 : a.localeCompare(b);
+
+/** Group the items by key into a map, in the order of the items. */
+function collect(items, key) {
+  const groups = new Map();
+  for (const item of items) {
+    const k = key(item);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(item);
+  }
+  return groups;
+}
+
+/**
+ * The groups of a page, from (window, card) pairs: each with a heading (or
+ * none) and its cards.
+ *
+ * - none: one group of everything
+ * - area: one group per area
+ * - floor: one group per floor, by level; the windows sorted by area, so
+ *   each room's windows are together
+ *
+ * Windows without an area or floor come last, under "Other".
+ */
+function groups(shown, by) {
+  const cards = (pairs) => pairs.map(([, card]) => card);
+  if (by === "none") return [{ heading: null, cards: cards(shown) }];
+  if (by === "area") {
+    const areas = collect(shown, ([window]) => window.area || OTHER);
+    return [...areas.keys()]
+      .sort(byName)
+      .map((area) => ({ heading: area, cards: cards(areas.get(area)) }));
+  }
+  const floors = collect(shown, ([window]) => window.floor?.name || OTHER);
+  const level = (name) => {
+    const floor = floors.get(name)[0][0].floor;
+    return name === OTHER || floor.level === null ? Infinity : floor.level;
+  };
+  return [...floors.keys()]
+    .sort((a, b) => level(a) - level(b) || byName(a, b))
+    .map((floor) => {
+      const areas = collect(floors.get(floor), ([w]) => w.area || OTHER);
+      return {
+        heading: floor,
+        cards: [...areas.keys()]
+          .sort(byName)
+          .flatMap((area) => cards(areas.get(area))),
+      };
+    });
+}
+
+/**
+ * The sections of a page: one per group, with its heading.
+ *
+ * - Cards: as wide as the group's windows (up to the columns), so small
+ *   groups sit side by side. Without groups, one section per window, so
+ *   they flow into as many columns as fit.
+ * - Rows: as wide as the page, one window per row.
+ */
+function sections(shown, columns, rows, by) {
+  const width = rows ? "full" : 12;
+  const sized = (card) => ({ ...card, grid_options: { columns: width } });
+  if (by === "none" && !rows) {
+    return shown.map(([, card]) => ({ type: "grid", cards: [sized(card)] }));
+  }
+  return groups(shown, by).map((group) => ({
+    type: "grid",
+    column_span: rows ? columns : Math.min(group.cards.length, columns),
+    cards: [
+      ...(group.heading ? [{ type: "heading", heading: group.heading }] : []),
+      ...group.cards.map(sized),
+    ],
+  }));
+}
+
+function view(page, found, columns, by) {
   const base = { title: page.title, path: page.path, icon: page.icon };
-  const found = images(entities, hass, page.wide);
-  if (found.length === 0) {
-    return {
-      ...base,
-      cards: [
-        {
-          type: "markdown",
-          content:
-            "No images to show. Add a window under **Settings → Devices & " +
-            "services → Helpers → Create helper → Sun Exposure**, or enable " +
-            "its preview images.",
-        },
-      ],
-    };
+  const shown = found
+    .map((window) => [window, page.card(window)])
+    .filter(([, card]) => card);
+  if (shown.length === 0) {
+    return { ...base, cards: [{ type: "markdown", content: page.empty }] };
   }
   return {
     ...base,
     type: "sections",
     max_columns: columns,
-    sections: sections(found, columns),
+    sections: sections(shown, columns, page.rows, by),
   };
 }
 
@@ -122,8 +236,10 @@ class SunExposureDashboardStrategy extends HTMLElement {
 
   static async generate(config, hass) {
     const entities = await hass.callWS({ type: "config/entity_registry/list" });
+    const found = windows(entities, hass);
     const columns = config.columns || DEFAULT_COLUMNS;
-    return { views: PAGES.map((page) => view(page, entities, hass, columns)) };
+    const by = groupBy(config, found);
+    return { views: PAGES.map((page) => view(page, found, columns, by)) };
   }
 }
 
@@ -137,7 +253,7 @@ window.customStrategies.push({
   type: "sun-exposure",
   strategyType: "dashboard",
   name: "Sun Exposure",
-  description: "The views out of all your windows, with the sun in them.",
+  description: "All your windows: the views out of them, and today's sun.",
   documentationURL:
     "https://github.com/schnidrig/ha-sun_exposure#overview-dashboard",
 });
