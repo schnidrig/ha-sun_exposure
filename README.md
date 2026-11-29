@@ -23,41 +23,28 @@ because it describes your area rather than your roof, but still very good. See
 [Combining with real sunshine](#combining-with-real-sunshine).
 
 Contents
-- [Sun Exposure for Home Assistant](#sun-exposure-for-home-assistant)
-  - [Mandatory reading](#mandatory-reading)
+  - [Quick start](#quick-start)
   - [Installation](#installation)
   - [Azimuth and elevation](#azimuth-and-elevation)
   - [How it works](#how-it-works)
-    - [1. Openings: where the view changes](#1-openings-where-the-view-changes)
-    - [2. In each opening: `above` and `below`](#2-in-each-opening-above-and-below)
-    - [3. The view out of the window: edges as lines](#3-the-view-out-of-the-window-edges-as-lines)
-    - [4. The result over the year: the sky chart](#4-the-result-over-the-year-the-sky-chart)
   - [Configuration](#configuration)
-    - [In the UI](#in-the-ui)
-    - [From YAML, and the format of a window](#from-yaml-and-the-format-of-a-window)
-    - [Calendar: when the sun will come](#calendar-when-the-sun-will-come)
-    - [Forecast sensors: when, until when, and how long](#forecast-sensors-when-until-when-and-how-long)
-    - [Combining with real sunshine](#combining-with-real-sunshine)
-    - [Measuring your window](#measuring-your-window)
-    - [Plants and gardens](#plants-and-gardens)
   - [The math](#the-math)
-    - [Profile angle](#profile-angle)
-    - [Horizon and horizontal line](#horizon-and-horizontal-line)
-    - [Inclined line](#inclined-line)
-    - [How the code computes it: great circles](#how-the-code-computes-it-great-circles)
   - [Development](#development)
   - [License](#license)
 
 
-## Mandatory reading
-This readme is way longer than absolutely needed. It explains how this integration works in detail for those interested. If you don't care and simply want to get started as fast as possible, then just read the following: 
-- [Installation](#installation)
-- [Openings: where the view changes](#1-openings-where-the-view-changes)
-- [In each opening: above and below](#2-in-each-opening-above-and-below)
-- [The view out of the window: edges as lines](#3-the-view-out-of-the-window-edges-as-lines)
-- [In the UI](#in-the-ui)
-- [Measuring your window](#measuring-your-window)
-- [Combining with real sunshine](#combining-with-real-sunshine) (if that is of interest)
+## Quick start
+
+This README explains in detail how the integration works. To get started, these
+sections are enough:
+
+  - [Installation](#installation)
+  - [Openings: where the view changes](#1-openings-where-the-view-changes)
+  - [In each opening: above and below](#2-in-each-opening-above-and-below)
+  - [The view out of the window: edges as lines](#3-the-view-out-of-the-window-edges-as-lines)
+  - [Configuration in the UI](#in-the-ui)
+  - [The format of a window](#the-format-of-a-window)
+  - [Measuring your window](#measuring-your-window)
 
 ## Installation
 
@@ -197,7 +184,7 @@ the forest: at a constant 3°, it's straight here and curved in the window view.
 Go to **Settings > Devices & Services > Helpers > Create helper > Sun Exposure**,
 and choose **Step by step** or **Enter as YAML**.
 
-*Enter as YAML* takes the whole window at once, in the [format below](#from-yaml-and-the-format-of-a-window),
+*Enter as YAML* takes the whole window at once, in the [format below](#the-format-of-a-window),
 for example copied from an existing configuration. *Step by step* walks through
 the view from left to right, as described above:
 
@@ -211,54 +198,51 @@ Along the way you can add an optional description of the window and a note on
 each opening and point, e.g. where or when you measured it; all of them can have
 several lines.
 
-Each window becomes its own entry with a sensor, and a [calendar](#calendar-when-the-sun-will-come)
-and [forecast sensors](#forecast-sensors-when-until-when-and-how-long) (disabled by default). To change a window later, right click its entry (**Settings > Devices & Services > Helpers**) then choose **Settings > Sun Exposure Options**: there you can edit the orientation, and the
-openings in the same format as YAML below.
+Each window becomes its own entry with a sensor, and a [calendar](#calendar-when-the-sun-will-come) 
+(disabled by default) and [forecast sensors](#forecast-sensors-when-until-when-and-how-long) 
+(disabled by default).
 
-### From YAML, and the format of a window
+To change a window later, open it under **Settings > Devices & services >
+Helpers**, click kebab-menu icon then *Settings* and choose **Sun Exposure options**.
+There you can edit the description, the orientation, and the openings in the
+[format below](#the-format-of-a-window).
 
-Windows configured in YAML, as a `binary_sensor` platform, are **imported** into
-the UI when Home Assistant starts: each becomes an entry, exactly as if it had been
-added in the UI, with its sensor and calendar. Existing sensors keep their entity
-IDs and history. A repair notice then asks you to remove the YAML entries; after
-the import, changes to them have no effect, so edit the windows in the UI.
+### The format of a window
 
-The same format is used when editing a window's openings in the UI. This is the
-window from the pictures:
+*Enter as YAML* takes a window in this format, and a window's options use the same
+format for its openings. This is the window from the pictures:
 
 ```yaml
-binary_sensor:
-  - platform: sun_exposure
-    name: Living Room
-    orientation: 180
-    description: |                            # optional, may be multi-line
-      Front window, facing the street.
-      Measured in 2024 from the sofa.
-    openings:
-      - azimuth: 120                          # opening 1: from the wall ...
-        above:                                # ① forest far away
-          - { elevation: 3 }
-        below:                                # ② balcony edge
-          - { azimuth: 180, elevation: 50 }
-      - azimuth: 190                          # opening 2: the balcony ends
-        note: The balcony ends here           # optional note on an opening
-        above:                                # ① forest
-          - { elevation: 3 }
-        below:                                # ③ own roof edge, two points
-          - { azimuth: 190, elevation: 62, note: measured 21 June }
-          - { azimuth: 235, elevation: 40 }
-      - azimuth: 205                          # opening 3: the neighbour's house
-        above:                                # ④ neighbour's roof edge
-          - { azimuth: 205, elevation: 12 }
-          - { azimuth: 235, elevation: 20 }
-        below:                                # ③ own roof edge, as a point and an angle
-          - { azimuth: 190, elevation: 62, angle: 19.6 }
-      - azimuth: 240                          # end: the other wall
+name: Living Room
+orientation: 180
+description: |                            # optional, may be multi-line
+  Front window, facing the street.
+  Measured in 2024 from the sofa.
+openings:
+  - azimuth: 120                          # opening 1: from the wall ...
+    above:                                # ① forest far away
+      - { elevation: 3 }
+    below:                                # ② balcony edge
+      - { azimuth: 180, elevation: 50 }
+  - azimuth: 190                          # opening 2: the balcony ends
+    note: The balcony ends here           # optional note on an opening
+    above:                                # ① forest
+      - { elevation: 3 }
+    below:                                # ③ own roof edge, two points
+      - { azimuth: 190, elevation: 62, note: measured 21 June }
+      - { azimuth: 235, elevation: 40 }
+  - azimuth: 205                          # opening 3: the neighbour's house
+    above:                                # ④ neighbour's roof edge
+      - { azimuth: 205, elevation: 12 }
+      - { azimuth: 235, elevation: 20 }
+    below:                                # ③ own roof edge, as a point and an angle
+      - { azimuth: 190, elevation: 62, angle: 19.6 }
+  - azimuth: 240                          # end: the other wall
 ```
 
 | Key | Meaning |
 |---|---|
-| `name` | Entity name. The unique ID is `sun_exposure_<name>`, so renaming creates a new entity. |
+| `name` | Name of the window and its entities. It can't be changed in the window's options; rename the entities in Home Assistant instead. |
 | `orientation` | Azimuth perpendicular to the window. |
 | `description` | Optional. Free text about the window, may be multi-line. Shown as an attribute of the sensor. |
 | `openings` | At least two entries, by increasing `azimuth`. The last only marks the end. |
@@ -270,9 +254,6 @@ binary_sensor:
 | point `angle` | Slope of an inclined edge in the window view, instead of a second point. |
 | `note` | Optional, on an opening or a point. Free text, e.g. where or when it was measured; may be multi-line. |
 
-Comments starting with `#` are lost when a window is imported (and in the editor
-field when editing a window), because they aren't part of the data. To keep a
-remark, put it in a `description` or `note`.
 
 The sensor computes the sun's position itself, from Home Assistant's home location
 (Settings > System > General), and switches exactly when the sun starts or stops
@@ -303,7 +284,7 @@ automation:
 ```
 
 Calendars are **disabled by default**. Enable the ones you want under **Settings >
-Devices & services > Helpers**: find `calendar.<name>_sun`, open it, and turn on
+Devices & Services > Helpers**: find `calendar.<name>_sun`, open it, and turn on
 *Enabled* in its settings. A disabled calendar computes nothing.
 
 The calendar is pure geometry: it says when the sun *would* shine in, not whether
@@ -424,32 +405,30 @@ sky past each edge.
 ### Plants and gardens
 
 Nothing in the geometry needs a window. For a plant, the openings can go all the
-way round, for example from 0° to 360°:
+way round, for example from 0° to 360° (entered with *Enter as YAML*):
 
 ```yaml
-binary_sensor:
-  - platform: sun_exposure
-    name: Rose
-    orientation: 0                            # no window: any value works here
-    openings:
-      - azimuth: 0                            # houses to the north
-        above:
-          - { elevation: 10 }
-      - azimuth: 45                           # hedge running north-south, to the east
-        above:
-          - { azimuth: 45, elevation: 20 }
-          - { azimuth: 135, elevation: 20 }
-      - azimuth: 135                          # open fields to the south
-        above:
-          - { elevation: 5 }
-      - azimuth: 225                          # garden shed roof
-        above:
-          - { azimuth: 225, elevation: 30 }
-          - { azimuth: 260, elevation: 18 }
-      - azimuth: 260                          # trees to the west
-        above:
-          - { elevation: 12 }
-      - azimuth: 360                          # end: full circle
+name: Rose
+orientation: 0                            # no window: any value works here
+openings:
+  - azimuth: 0                            # houses to the north
+    above:
+      - { elevation: 10 }
+  - azimuth: 45                           # hedge running north-south, to the east
+    above:
+      - { azimuth: 45, elevation: 20 }
+      - { azimuth: 135, elevation: 20 }
+  - azimuth: 135                          # open fields to the south
+    above:
+      - { elevation: 5 }
+  - azimuth: 225                          # garden shed roof
+    above:
+      - { azimuth: 225, elevation: 30 }
+      - { azimuth: 260, elevation: 18 }
+  - azimuth: 260                          # trees to the west
+    above:
+      - { elevation: 12 }
+  - azimuth: 360                          # end: full circle
 ```
 
 - For a view all the way round, start at 0 and end at 360: an opening can't wrap
@@ -462,9 +441,8 @@ binary_sensor:
   to the window wall, the plane perpendicular to `orientation`. With only horizons
   and two-point edges, `orientation` doesn't matter, but it's still required.
 
-For a plant, the number you usually want is the hours of direct sun per day. For that 
-just use: `sensor.<name>_sunlit_today`. However, if you want the hours so far today, 
-you can use Home Assistant's `history_stats` integration to count the hours from the sensor:
+For a plant, the number you usually want is the hours of direct sun per day:
+`sensor.<name>_sunlit_today`. For the hours so far today, use Home Assistant's `history_stats` integration to count the hours from the sensor:
 
 ```yaml
 sensor:
