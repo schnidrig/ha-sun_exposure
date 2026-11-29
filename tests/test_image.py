@@ -19,6 +19,7 @@ from .const import LIVING_ROOM
 
 WINDOW = WINDOW_SCHEMA({k: v for k, v in LIVING_ROOM.items() if k != "platform"})
 IMAGE = "image.living_room_view"
+WIDE = "image.living_room_wide_view"
 
 
 async def _setup(hass: HomeAssistant) -> None:
@@ -34,7 +35,7 @@ async def _setup(hass: HomeAssistant) -> None:
 
 
 async def test_serves_the_view_as_svg(hass: HomeAssistant, hass_client) -> None:
-    """The image is the window's view, with the sun in it (10:00 in December)."""
+    """Both images show the window's view, with the sun in it (10:00 in December)."""
     await _setup(hass)
     client = await hass_client()
     response = await client.get(f"/api/image_proxy/{IMAGE}")
@@ -45,6 +46,11 @@ async def test_serves_the_view_as_svg(hass: HomeAssistant, hass_client) -> None:
     assert "Living Room: View out of the window" in body
     assert 'class="sun"' in body
     assert 'class="pathlit"' in body
+    assert ">12:00</text>" in body  # the sun at noon, marked on its path
+
+    response = await client.get(f"/api/image_proxy/{WIDE}")
+    assert response.status == HTTPStatus.OK
+    assert "Living Room: View out of the window (wide angle)" in await response.text()
 
 
 async def test_sun_moves_every_interval(

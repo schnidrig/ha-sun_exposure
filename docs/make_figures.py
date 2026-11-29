@@ -2,9 +2,10 @@
 
 window-view.svg and sky-chart.svg are computed from the example window in
 tests/const.py with the integration's own geometry, so they always show what
-the sensor really does. math.svg, azimuth-elevation.svg and great-circle.svg
-are fixed 3D constructions. Run from the repo root after changing the example
-or the geometry:
+the sensor really does. preview.svg is the integration's own preview image
+(image.<name>_view) of that window, on a December morning. math.svg,
+azimuth-elevation.svg and great-circle.svg are fixed 3D constructions. Run
+from the repo root after changing the example or the geometry:
 
     .venv/bin/python docs/make_figures.py
 """
@@ -12,6 +13,7 @@ or the geometry:
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from datetime import UTC, datetime, timedelta
 import math
 from pathlib import Path
 import sys
@@ -19,11 +21,14 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import astral  # noqa: E402
+import astral.sun  # noqa: E402
+
 from custom_components.sun_exposure.exposure import (  # noqa: E402
     Limit,
     SunExposure,
 )
-from custom_components.sun_exposure.preview import WindowView  # noqa: E402
+from custom_components.sun_exposure.preview import WindowView, render  # noqa: E402
 from tests.const import LIVING_ROOM  # noqa: E402
 
 LATITUDE = 47.0  # for the sun paths only
@@ -1205,6 +1210,39 @@ def great_circle_figure() -> str:
     return svg(width, height, "The plane through the window and an edge", style, parts)
 
 
+# --------------------------------------------------------------------------
+# The preview image, as Home Assistant shows it
+
+
+def preview_figure(exposure: SunExposure) -> str:
+    """image.living_room_view at 11:00 on 21 December, at 47° N.
+
+    The time is local solar time (longitude 0, UTC), so 12:00 is noon; the
+    sun shines in under the balcony then.
+    """
+    observer = astral.Observer(latitude=LATITUDE, longitude=0.0)
+
+    def position(when: datetime) -> tuple[float, float]:
+        return astral.sun.azimuth(observer, when), astral.sun.elevation(observer, when)
+
+    day = datetime(2026, 12, 21, tzinfo=UTC)
+    times = [day + timedelta(minutes=5 * i) for i in range(24 * 12 + 1)]
+    path = [p for p in map(position, times) if p[1] > 0]
+    hours = [
+        (f"{h:02d}:00", position(day + timedelta(hours=h)))
+        for h in range(24)
+        if position(day + timedelta(hours=h))[1] > 0
+    ]
+    now = day + timedelta(hours=11)
+    sun = position(now)
+    caption = (
+        f"21 December, 11:00, sun at azimuth {sun[0]:.0f}°, elevation {sun[1]:.0f}°"
+    )
+    return render(
+        exposure, "Living Room", path=path, hours=hours, sun=sun, caption=caption
+    )
+
+
 def main() -> None:
     """Write the generated figures."""
     exposure = SunExposure(LIVING_ROOM)
@@ -1215,6 +1253,7 @@ def main() -> None:
         ("math.svg", math_figure()),
         ("azimuth-elevation.svg", azimuth_elevation_figure()),
         ("great-circle.svg", great_circle_figure()),
+        ("preview.svg", preview_figure(exposure)),
     ):
         (docs / name).write_text(content)
         print(f"wrote docs/{name}")

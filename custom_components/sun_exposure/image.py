@@ -1,10 +1,15 @@
-"""Preview image of a window: the view out of it, with today's sun.
+"""Preview images of a window: the view out of it, with today's sun.
 
-One image entity per window, image.<name>_view. It shows the window's
-obstacles as seen through the glass (preview.py), today's sun path, thick
-while the sun shines in, and the sun's current position. Windows that see
-more than 75° to a side get a wide-angle (fisheye) view; openings beyond 90°,
-like a plant's all around, a sky chart.
+Two image entities per window, both showing the window's obstacles as seen
+through the glass (preview.py), today's sun path, thick while the sun shines
+in, and the sun's current position:
+
+- image.<name>_view: the flat view, where straight edges stay straight,
+  cropped at 66° to either side
+- image.<name>_wide_view: a wide-angle (fisheye) view of everything in front
+  of the wall; a sky chart for openings that reach behind it (a plant's)
+
+Both mark the sun at each full hour on its path.
 
 The picture is drawn when it's requested, in an executor thread. It changes
 whenever the forecast changes (a sunlit period starts or ends, midnight) and
@@ -27,7 +32,7 @@ from homeassistant.helpers.sun import get_astral_observer
 import homeassistant.util.dt as dt_util
 
 from .coordinator import SunExposureForecast, daylight, sun_position
-from .preview import Sun, render
+from .preview import HourMark, Sun, render
 
 # How often the sun moves in the picture (it moves about 2.5° in 10 minutes)
 REFRESH_INTERVAL = timedelta(minutes=10)
@@ -41,23 +46,37 @@ async def async_setup_entry(
     entry: ConfigEntry[SunExposureForecast],
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the preview image of a window."""
-    async_add_entities([SunExposureView(hass, entry.runtime_data)])
+    """Set up the preview images of a window."""
+    async_add_entities(
+        SunExposureView(hass, entry.runtime_data, wide=wide) for wide in (False, True)
+    )
 
 
 def sun_today(
     observer: astral.Observer, time_zone: tzinfo, now: datetime
-) -> tuple[list[Sun], Sun]:
-    """Today's sun path, from sunrise to sunset, and the sun's position now."""
+) -> tuple[list[Sun], list[HourMark], Sun]:
+    """Today's sun path from sunrise to sunset, the sun at each full hour
+    while it's up, and the sun's position now."""
     position = sun_position(observer)
+    day = dt_util.as_local(now).date()
     path: list[Sun] = []
-    for start, end in daylight(observer, dt_util.as_local(now).date(), time_zone):
+    for start, end in daylight(observer, day, time_zone):
         when = start
         while when < end:
             path.append(position(when))
             when += PATH_STEP
         path.append(position(end))
-    return path, position(now)
+    hours: list[HourMark] = []
+    midnight = dt_util.as_utc(dt_util.start_of_local_day(day))
+    for hour in range(25):  # 25: a day with the clocks put back
+        when = midnight + timedelta(hours=hour)
+        local = dt_util.as_local(when)
+        if local.date() != day:
+            continue
+        azimuth, elevation = position(when)
+        if elevation > 0:
+            hours.append((f"{local:%H}:00", (azimuth, elevation)))
+    return path, hours, position(now)
 
 
 class SunExposureView(ImageEntity):
@@ -66,12 +85,16 @@ class SunExposureView(ImageEntity):
     _attr_content_type = "image/svg+xml"
     _attr_icon = "mdi:window-closed-variant"
 
-    def __init__(self, hass: HomeAssistant, forecast: SunExposureForecast) -> None:
-        """Initialize for a window's forecast."""
+    def __init__(
+        self, hass: HomeAssistant, forecast: SunExposureForecast, *, wide: bool
+    ) -> None:
+        """Initialize for a window's forecast, flat or wide angle."""
         super().__init__(hass)
         self.forecast = forecast
-        self._attr_name = f"{forecast.name} view"
-        self._attr_unique_id = f"sun_exposure_{forecast.name}_view"
+        self.wide = wide
+        kind = "wide view" if wide else "view"
+        self._attr_name = f"{forecast.name} {kind}"
+        self._attr_unique_id = f"sun_exposure_{forecast.name}_{kind.replace(' ', '_')}"
         self._attr_image_last_updated = dt_util.utcnow()
         self._rendered: tuple[datetime, bytes] | None = None
 
@@ -109,7 +132,7 @@ class SunExposureView(ImageEntity):
         self, observer: astral.Observer, time_zone: tzinfo, now: datetime
     ) -> bytes:
         """Render the SVG (in an executor)."""
-        path, sun = sun_today(observer, time_zone, now)
+        path, hours, sun = sun_today(observer, time_zone, now)
         caption = (
             f"{dt_util.as_local(now):%Y-%m-%d %H:%M},"
             f" sun at azimuth {sun[0]:.0f}°, elevation {sun[1]:.0f}°"
@@ -117,7 +140,9 @@ class SunExposureView(ImageEntity):
         return render(
             self.forecast.exposure,
             self.forecast.name,
+            wide=self.wide,
             path=path,
+            hours=hours,
             sun=sun,
             caption=caption,
         ).encode()

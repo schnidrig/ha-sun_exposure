@@ -6,7 +6,12 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from custom_components.sun_exposure.exposure import SunExposure
-from custom_components.sun_exposure.preview import FisheyeView, WindowView, render
+from custom_components.sun_exposure.preview import (
+    MAX_VIEW,
+    FisheyeView,
+    WindowView,
+    render,
+)
 
 from .const import LIVING_ROOM, ROSE
 
@@ -17,22 +22,57 @@ def _classes(svg: str, tag: str) -> list[str]:
     return [e.get("class", "") for e in ET.fromstring(svg).iter(f"{SVG}{tag}")]
 
 
-def test_window_gets_the_window_view() -> None:
-    """A window seen within MAX_VIEW to both sides is drawn as seen through it."""
+def test_flat_view() -> None:
+    """The flat view shows the obstacles of each opening, and walls aside."""
     svg = render(SunExposure(LIVING_ROOM), "Living Room")
     assert "View out of the window" in ET.fromstring(svg).find(f"{SVG}title").text
     # obstacles from above (balcony, roof) and below (forest, neighbour)
     polygons = _classes(svg, "polygon")
     assert polygons.count("top") == 3
     assert polygons.count("low") == 3
+    assert _classes(svg, "rect").count("wall") == 2
+
+
+def test_plant_all_around_flat_view_is_cropped() -> None:
+    """Openings all around: the flat view shows what's in front, without walls."""
+    svg = render(SunExposure(ROSE), "Rose")
+    assert "wall" not in _classes(svg, "rect")
+    # facing north: the houses (0-45°), the trees (260-360°) and the hedge
+    # from 45°; the fields and the shed are behind
+    labels = {e.text for e in ET.fromstring(svg).iter(f"{SVG}text")}
+    assert {t for t in labels if t and t.isdigit()} == {"1", "2", "5"}
 
 
 def test_plant_all_around_gets_the_sky_chart() -> None:
-    """Openings behind the wall plane can't be seen through a window: sky chart."""
-    assert not WindowView.fits(SunExposure(ROSE))
-    svg = render(SunExposure(ROSE), "Rose")
+    """Openings behind the wall plane: the sky chart replaces the fisheye view."""
+    svg = render(SunExposure(ROSE), "Rose", wide=True)
     assert "Sky chart" in ET.fromstring(svg).find(f"{SVG}title").text
     assert _classes(svg, "polygon").count("lit") == 5
+    over_fields = [(az, 30.0) for az in range(140, 220)]  # above the 5° fields
+    below_fields = [(az, 3.0) for az in range(140, 220)]  # under them
+    lit = render(SunExposure(ROSE), "Rose", wide=True, path=over_fields)
+    assert "pathlit" in _classes(lit, "polyline")
+    shaded = render(SunExposure(ROSE), "Rose", wide=True, path=below_fields)
+    assert "pathlit" not in _classes(shaded, "polyline")
+
+
+@pytest.mark.parametrize(
+    ("config", "wide"),
+    [(LIVING_ROOM, False), (LIVING_ROOM, True), (ROSE, True)],
+)
+def test_full_hours_are_marked(config: dict, wide: bool) -> None:
+    """Each full hour on the path gets a dot and its time, if it's in the picture."""
+    hours = [
+        ("09:00", (140.0, 15.0)),
+        ("12:00", (180.0, 25.0)),
+        ("23:00", (180.0, -30.0)),  # below the horizon
+    ]
+    svg = render(SunExposure(config), "w", wide=wide, hours=hours)
+    assert _classes(svg, "circle").count("hour") == 2
+    labels = [e.text for e in ET.fromstring(svg).iter(f"{SVG}text")]
+    assert "09:00" in labels
+    assert "12:00" in labels
+    assert "23:00" not in labels
 
 
 def test_path_is_thick_only_while_lit() -> None:
@@ -53,13 +93,13 @@ def test_path_above_the_view_is_left_out() -> None:
     assert "path" not in _classes(render(exposure, "w", path=above), "polyline")
 
 
-def test_sky_chart_path() -> None:
-    """In the sky chart too: thick only while the plant is in the sun."""
-    exposure = SunExposure(ROSE)
-    over_fields = [(az, 30.0) for az in range(140, 220)]  # above the 5° fields
-    below_fields = [(az, 3.0) for az in range(140, 220)]  # under them
-    assert "pathlit" in _classes(render(exposure, "w", path=over_fields), "polyline")
-    shaded = _classes(render(exposure, "w", path=below_fields), "polyline")
+def test_wide_path() -> None:
+    """In the wide view too: thick only while the sun shines in."""
+    exposure = SunExposure(LIVING_ROOM)
+    low = [(az, 20.0) for az in range(130, 180)]
+    high = [(az, 55.0) for az in range(130, 180)]
+    assert "pathlit" in _classes(render(exposure, "w", wide=True, path=low), "polyline")
+    shaded = _classes(render(exposure, "w", wide=True, path=high), "polyline")
     assert "path" in shaded
     assert "pathlit" not in shaded
 
@@ -109,9 +149,9 @@ WIDE = {  # sees 80° to the left and 90° to the right, like most real windows
 }
 
 
-def test_wide_window_gets_the_fisheye_view() -> None:
-    """A window that sees up to 90° aside is shown as a wide-angle photo."""
-    svg = render(SunExposure(WIDE), "Wide", sun=(250.0, 20.0))
+def test_wide_view() -> None:
+    """The wide view shows everything in front of the wall."""
+    svg = render(SunExposure(WIDE), "Wide", wide=True, sun=(250.0, 20.0))
     title = ET.fromstring(svg).find(f"{SVG}title").text
     assert "View out of the window (wide angle)" in title
     polygons = _classes(svg, "polygon")
@@ -132,3 +172,15 @@ def test_fisheye_projection() -> None:
         assert math.hypot(x - 100, y - 100) == pytest.approx(100)
     assert view.project(200, 0)[1] == pytest.approx(100)  # horizon is straight
     assert not view.inside((100.0, 20.0))  # behind the wall
+
+
+def test_flat_view_is_cropped() -> None:
+    """A window that sees 90° aside is cut off at MAX_VIEW in the flat view."""
+    view = WindowView(SunExposure(WIDE))
+    assert view.span == MAX_VIEW
+    svg = render(SunExposure(WIDE), "Wide")
+    # the walls at 160° (80° left) and 330° (90° right) are outside the picture
+    assert "wall" not in _classes(svg, "rect")
+    texts = [e.text for e in ET.fromstring(svg).iter(f"{SVG}text")]
+    assert "279°" in texts  # boundaries inside are labelled
+    assert "160°" not in texts and "330°" not in texts  # cropped ones aren't
