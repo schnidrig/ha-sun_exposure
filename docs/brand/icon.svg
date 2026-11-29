@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs><clipPath id="glass"><rect x="39" y="151" width="322" height="322" rx="16"/></clipPath></defs>
+  <rect x="24" y="136" width="352" height="352" rx="30" fill="#bbdefb"/>
+  <polygon points="215,151 361,151 361,265 147,473 39,473 39,353" fill="#ffe082" clip-path="url(#glass)"/>
+  <line x1="200" y1="151" x2="200" y2="473" stroke="#455a64" stroke-width="24"/>
+  <line x1="39" y1="312" x2="361" y2="312" stroke="#455a64" stroke-width="24"/>
+  <rect x="24" y="136" width="352" height="352" rx="30" fill="none" stroke="#455a64" stroke-width="30"/>
+  <line x1="464.7" y1="164.8" x2="495.6" y2="173.1" stroke="#ff9800" stroke-width="20" stroke-linecap="round"/><line x1="439.9" y1="207.9" x2="462.5" y2="230.5" stroke="#ff9800" stroke-width="20" stroke-linecap="round"/><line x1="396.8" y1="232.7" x2="405.1" y2="263.6" stroke="#ff9800" stroke-width="20" stroke-linecap="round"/><line x1="347.2" y1="232.7" x2="338.9" y2="263.6" stroke="#ff9800" stroke-width="20" stroke-linecap="round"/><line x1="304.1" y1="207.9" x2="281.5" y2="230.5" stroke="#ff9800" stroke-width="20" stroke-linecap="round"/><line x1="279.3" y1="164.8" x2="248.4" y2="173.1" stroke="#ff9800" stroke-width="20" stroke-linecap="round"/><line x1="279.3" y1="115.2" x2="248.4" y2="106.9" stroke="#ff9800" stroke-width="20" stroke-linecap="round"/><line x1="304.1" y1="72.1" x2="281.5" y2="49.5" stroke="#ff9800" stroke-width="20" stroke-linecap="round"/><line x1="347.2" y1="47.3" x2="338.9" y2="16.4" stroke="#ff9800" stroke-width="20" stroke-linecap="round"/><line x1="396.8" y1="47.3" x2="405.1" y2="16.4" stroke="#ff9800" stroke-width="20" stroke-linecap="round"/><line x1="439.9" y1="72.1" x2="462.5" y2="49.5" stroke="#ff9800" stroke-width="20" stroke-linecap="round"/><line x1="464.7" y1="115.2" x2="495.6" y2="106.9" stroke="#ff9800" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="372" cy="140" r="78" fill="#ffc107" stroke="#ff9800" stroke-width="10"/>
+</svg>

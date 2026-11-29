@@ -22,6 +22,18 @@ good weather integration (sunshine, cloud cover) works too: a little less precis
 because it describes your area rather than your roof, but still very good. See
 [Combining with real sunshine](#combining-with-real-sunshine).
 
+## Installation
+
+**With HACS:** add `https://github.com/schnidrig/ha-sun_exposure` as a custom
+repository of type *Integration*, download *Sun Exposure*, and restart Home
+Assistant.
+
+**Manually:** copy `custom_components/sun_exposure` into the `custom_components`
+folder of your Home Assistant configuration, and restart.
+
+Requires Home Assistant 2026.10 or later. Then add your windows, see
+[Configuration](#configuration).
+
 ## Azimuth and elevation
 
 Two angles describe where the sun is in the sky, and every number in this
@@ -585,3 +597,7 @@ After changing the example or the geometry, regenerate them:
 ```
 
 The plan and side views are drawn by hand.
+
+## License
+
+GNU General Public License v3.0, see [LICENSE](LICENSE).
