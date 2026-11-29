@@ -3,9 +3,10 @@
 window-view.svg and sky-chart.svg are computed from the example window in
 tests/const.py with the integration's own geometry, so they always show what
 the sensor really does. preview.svg is the integration's own preview image
-(image.<name>_view) of that window, on a December morning. math.svg,
-azimuth-elevation.svg and great-circle.svg are fixed 3D constructions. Run
-from the repo root after changing the example or the geometry:
+(image.<name>_view) of that window, preview-summer.svg the same in August.
+real-view.svg illustrates what you'd see out of that window, in the preview's
+projection. math.svg, azimuth-elevation.svg and great-circle.svg are fixed 3D
+constructions. Run from the repo root after changing the example or the geometry:
 
     .venv/bin/python docs/make_figures.py
 """
@@ -16,6 +17,7 @@ from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 import math
 from pathlib import Path
+import random
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -288,6 +290,251 @@ def window_view(exposure: SunExposure) -> str:
 """
     return svg(
         width, height, "View out of the window: obstacles and openings", style, parts
+    )
+
+
+# --------------------------------------------------------------------------
+# The real view: an illustration of what you'd see out of the window
+
+# Colours of a clear winter day. A picture of the world, so unlike the
+# diagrams it looks the same in light and dark mode.
+REAL_STYLE = """
+.board{stroke:#4e3826;stroke-width:1.2}.rafter{stroke:#35241a;stroke-width:7}
+.joint{stroke:#8d9296;stroke-width:1}.fascia{fill:none;stroke-linejoin:round}
+.window{fill:#5d7486;stroke:#f4efe6;stroke-width:2}
+.bar{stroke:#f4efe6;stroke-width:1.2}
+.reveal{stroke:#8f877b;stroke-width:3}.outline{fill:none;stroke:#818b98}
+"""
+
+
+def real_view(exposure: SunExposure, day: datetime, hour: int) -> str:
+    """The view out of the example window at a full hour of a day.
+
+    Every outline is a limit or an opening boundary in WindowView's projection,
+    so each obstacle covers exactly the sky it blocks for the sensor; what's
+    drawn within the outlines is made up. WindowView ends at the horizon; the
+    ground below it is added here.
+    """
+    bounds = [opening.start for opening in exposure.openings]
+    lim = limits(exposure)
+    width, height = 760, 530
+    x0, x1, top, base = 20, 740, 66, 426  # base: y of the horizon
+    bottom = 514
+    view = WindowView(
+        exposure, span=66, x0=x0, top=top, height=base - top, plot_width=x1 - x0
+    )
+    o = exposure.orientation
+    left, right = o - view.span, o + view.span
+    # where lines running straight away from the wall meet
+    vx, vy = view.x(o), float(base)
+    rnd = random.Random(1)  # the same trees on every run
+
+    def poly(points: Iterable[tuple[float, float]], fill: str, extra: str = "") -> str:
+        return f'<polygon fill="{fill}" points="{pts(points)}"{extra}/>'
+
+    def line(a: tuple[float, float], b: tuple[float, float], cls: str) -> str:
+        return (
+            f'<line class="{cls}" x1="{a[0]:.1f}" y1="{a[1]:.1f}" '
+            f'x2="{b[0]:.1f}" y2="{b[1]:.1f}"/>'
+        )
+
+    def rect(
+        left_x: float, y: float, w: float, h: float, fill: str, extra: str = ""
+    ) -> str:
+        return (
+            f'<rect x="{left_x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" '
+            f'fill="{fill}"{extra}/>'
+        )
+
+    def outward(px: float, py: float, factor: float) -> tuple[float, float]:
+        """Along the line from the vanishing point through (px, py)."""
+        return vx + (px - vx) * factor, vy + (py - vy) * factor
+
+    def band(edge: list[tuple[float, float]], dy: float, fill: str) -> str:
+        """A strip along an edge, dy pixels thick (negative: above it)."""
+        return poly([*edge, *((px, py + dy) for px, py in reversed(edge))], fill)
+
+    def clip(name: str, points: list[tuple[float, float]]) -> str:
+        return f'<clipPath id="{name}"><polygon points="{pts(points)}"/></clipPath>'
+
+    def gradient(name: str, *stops: str) -> str:
+        """A vertical gradient, top to bottom."""
+        inner = "".join(
+            f'<stop offset="{i / (len(stops) - 1):.2f}" stop-color="{c}"/>'
+            for i, c in enumerate(stops)
+        )
+        return (
+            f'<linearGradient id="{name}" x1="0" y1="0" x2="0" y2="1">'
+            f"{inner}</linearGradient>"
+        )
+
+    # The outlines, from the integration's geometry
+    balcony = view.edge(lim["balcony"], bounds[0], bounds[1])
+    roof = view.edge(lim["roof"], bounds[1], bounds[-1])
+    house = view.edge(lim["neighbour"], bounds[2], bounds[-1])
+    balcony_area = [(balcony[0][0], top), *balcony, (balcony[-1][0], top)]
+    roof_area = [(roof[0][0], top), *roof, (roof[-1][0], top)]
+    # The house's right end is the nearer one: its eave is level and only rises in
+    # the picture because it comes closer. So the eave's line meets the horizon
+    # at a vanishing point, where all the wall's other level lines meet too.
+    (ex0, ey0), (ex1, ey1) = house[0], house[-1]
+    eave = (base - ey1) - (base - ey0)
+    eave /= ex1 - ex0  # rise per pixel to the right
+    hvx = ex0 - (base - ey0) / eave
+
+    def wall(px: float, level: float) -> tuple[float, float]:
+        """On the house wall at px: level 1 is the eave, 0 the eye's height."""
+        return px, base - level * eave * (px - hvx)
+
+    def strip(low: float, high: float, a: float, b: float) -> list[tuple[float, float]]:
+        """The wall between two levels, from px a to b."""
+        return [wall(a, high), wall(b, high), wall(b, low), wall(a, low)]
+
+    foot = -0.45  # level of the wall's foot, below the eye
+    house_area = [*house, wall(ex1, foot), wall(ex0, foot)]
+
+    sun_az, sun_el = sun_position(day + timedelta(hours=hour))
+    sx = view.x(sun_az)
+    sy = view.y(sun_az, sun_el)
+
+    parts = [
+        "<defs>",
+        gradient("air", "#3f78b5", "#83addb", "#dce9f2"),
+        gradient("snow", "#dfe8f1", "#f6f8fb"),
+        gradient("soffit", "#9da2a6", "#c6c8c8"),
+        gradient("wood", "#5c412d", "#8a6546"),
+        '<radialGradient id="glow">'
+        '<stop offset="0" stop-color="#fffbe6" stop-opacity="1"/>'
+        '<stop offset="0.18" stop-color="#fff1b8" stop-opacity="0.75"/>'
+        '<stop offset="1" stop-color="#fff1b8" stop-opacity="0"/>'
+        "</radialGradient>",
+        clip("frame", [(x0, top), (x1, top), (x1, bottom), (x0, bottom)]),
+        clip("balcony", balcony_area),
+        clip("roof", roof_area),
+        clip("house", house_area),
+        "</defs>",
+        '<g clip-path="url(#frame)">',
+        rect(x0, top, x1 - x0, base - top, "url(#air)"),
+        f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="70" fill="url(#glow)"/>',
+        f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="8" fill="#fffdf2"/>',
+        rect(x0, base, x1 - x0, bottom - base, "url(#snow)"),
+    ]
+
+    # Forest: a hazy mass up to below the horizon limit, and spruces whose tips
+    # reach it
+    mass = [
+        (view.x(az), view.y(az, lim["forest"].elevation_at(az) * 0.55))
+        for az in frange(left, right, 0.5)
+    ]
+    parts.append(poly([(x0, base + 3), *mass, (x1, base + 3)], "#4d6670"))
+    for shade, lowest in (("#3d565a", 0.75), ("#2c4440", 0.62)):
+        px = x0 + rnd.uniform(0, 4)
+        while px < x1:
+            # invert view.x to get the azimuth of this tree
+            az = o + math.degrees(math.atan((px - x0) / view.k - view.umax))
+            limit_y = view.y(az, lim["forest"].elevation_at(az))
+            tall = (base - limit_y) * rnd.uniform(lowest, 1.0)
+            half = tall * rnd.uniform(0.24, 0.36)
+            tip = base + 2 - (tall + 2)
+            tree = [(px, tip)]
+            for step, spread in ((0.4, 0.55), (0.7, 0.8), (1.0, 1.0)):
+                y = tip + (tall + 2) * step
+                tree.append((px + half * spread, y))
+                if step < 1:
+                    tree.append((px + half * spread * 0.45, y - 1))
+            tree += [(2 * px - a, b) for a, b in reversed(tree[1:])]
+            parts.append(poly(tree, shade))
+            px += rnd.uniform(3.5, 8)
+
+    # The neighbour's house: the facade, windows, and the eave, whose top is
+    # the limit
+    parts += [
+        poly(house_area, "#d9c3a3"),
+        '<g clip-path="url(#house)">',
+        poly(strip(foot, 1, ex0, ex0 + 5), "#b39c7e"),
+        poly(strip(foot, foot + 0.12, ex0, ex1), "#8d8378"),
+    ]
+
+    # Equally spaced along the wall. Seen at an angle, a distance along the
+    # wall goes with 1 / (px - hvx): farther windows are narrower and closer.
+    near, far = 1 / (ex1 - hvx), 1 / (ex0 - hvx)
+
+    def along(t: float) -> float:
+        """px of the point a fraction t along the wall, from its far end."""
+        return hvx + 1 / (far + (near - far) * t)
+
+    columns = 5
+    for n in range(columns):
+        a, mid, b = (along((n + f) / columns) for f in (0.25, 0.52, 0.79))
+        for low, high in ((-0.17, 0.17), (0.37, 0.7)):
+            parts.append(
+                f'<polygon class="window" points="{pts(strip(low, high, a, b))}"/>'
+            )
+            parts.append(line(wall(mid, low), wall(mid, high), "bar"))
+    parts += [
+        poly(strip(0.84, 1, ex0, ex1), "#7a3f2c"),
+        poly(strip(0.93, 1, ex0, ex1), "#f4f7fa"),  # snow on the roof
+        "</g>",
+    ]
+
+    # The balcony above: a concrete underside with joints running away from
+    # the wall, and the front edge of the slab along the limit
+    parts += [poly(balcony_area, "url(#soffit)"), '<g clip-path="url(#balcony)">']
+    edge_y = balcony[-1][1]
+    for px in range(-200, 1000, 85):
+        parts.append(line((px, edge_y), outward(px, edge_y, 4), "joint"))
+    parts += [
+        band(balcony, -17, "#d8d6d1"),
+        band(balcony, -4, "#6f7377"),  # drip edge
+        "</g>",
+    ]
+
+    # The own roof: the boarded underside of the overhang, its rafters, and
+    # the verge board along the limit
+    parts += [poly(roof_area, "url(#wood)"), '<g clip-path="url(#roof)">']
+    for px, py in roof[::5]:
+        parts.append(line((px, py), outward(px, py, 4), "board"))
+    for px, py in roof[8::24]:
+        parts.append(line((px, py), outward(px, py, 4), "rafter"))
+    parts += [
+        band(roof, -15, "#4a3022"),
+        band(roof, -4, "#8f969c"),  # metal flashing
+        "</g>",
+    ]
+
+    # The walls left and right, outside the first and last opening boundary;
+    # the reveal marks their front edge
+    for a, b, inner in (
+        (x0, view.x(bounds[0]), view.x(bounds[0])),
+        (view.x(bounds[-1]), x1, view.x(bounds[-1])),
+    ):
+        parts.append(rect(a, top, b - a, bottom - top, "#bdb3a3"))
+        for _ in range(260):  # rough plaster
+            parts.append(
+                f'<circle cx="{rnd.uniform(a, b):.1f}" '
+                f'cy="{rnd.uniform(top, bottom):.1f}" r="1.1" fill="#a79d8e"/>'
+            )
+        parts.append(line((inner, top), (inner, bottom), "reveal"))
+
+    parts += [
+        "</g>",
+        f'<rect class="outline" x="{x0}" y="{top}" width="{x1 - x0}" '
+        f'height="{bottom - top}"/>',
+        text(16, 24, "The real view", "fg", font_weight="600", font_size="15"),
+        text(
+            16,
+            44,
+            f"out of the example window on {day:%-d %B} at {hour:02d}:00, "
+            f"with the sun at azimuth {sun_az:.0f}°, elevation {sun_el:.0f}°",
+            "muted",
+        ),
+    ]
+    return svg(
+        width,
+        height,
+        "The view out of the example window on a December morning",
+        REAL_STYLE,
+        parts,
     )
 
 
@@ -1214,29 +1461,28 @@ def great_circle_figure() -> str:
 # The preview image, as Home Assistant shows it
 
 
-def preview_figure(exposure: SunExposure) -> str:
-    """image.living_room_view at 11:00 on 21 December, at 47° N.
-
-    The time is local solar time (longitude 0, UTC), so 12:00 is noon; the
-    sun shines in under the balcony then.
-    """
+def sun_position(when: datetime) -> tuple[float, float]:
+    """(azimuth, elevation) of the sun at LATITUDE, longitude 0."""
     observer = astral.Observer(latitude=LATITUDE, longitude=0.0)
+    return astral.sun.azimuth(observer, when), astral.sun.elevation(observer, when)
 
-    def position(when: datetime) -> tuple[float, float]:
-        return astral.sun.azimuth(observer, when), astral.sun.elevation(observer, when)
 
-    day = datetime(2026, 12, 21, tzinfo=UTC)
+def preview_figure(exposure: SunExposure, day: datetime, hour: int) -> str:
+    """image.living_room_view at a full hour of a day, at 47° N.
+
+    The time is local solar time (longitude 0, UTC), so 12:00 is noon.
+    """
     times = [day + timedelta(minutes=5 * i) for i in range(24 * 12 + 1)]
-    path = [p for p in map(position, times) if p[1] > 0]
+    path = [p for p in map(sun_position, times) if p[1] > 0]
     hours = [
-        (f"{h:02d}:00", position(day + timedelta(hours=h)))
+        (f"{h:02d}:00", sun_position(day + timedelta(hours=h)))
         for h in range(24)
-        if position(day + timedelta(hours=h))[1] > 0
+        if sun_position(day + timedelta(hours=h))[1] > 0
     ]
-    now = day + timedelta(hours=11)
-    sun = position(now)
+    sun = sun_position(day + timedelta(hours=hour))
     caption = (
-        f"21 December, 11:00, sun at azimuth {sun[0]:.0f}°, elevation {sun[1]:.0f}°"
+        f"{day:%-d %B}, {hour:02d}:00,"
+        f" sun at azimuth {sun[0]:.0f}°, elevation {sun[1]:.0f}°"
     )
     return render(
         exposure, "Living Room", path=path, hours=hours, sun=sun, caption=caption
@@ -1250,10 +1496,20 @@ def main() -> None:
     for name, content in (
         ("window-view.svg", window_view(exposure)),
         ("sky-chart.svg", sky_chart(exposure)),
+        ("real-view.svg", real_view(exposure, datetime(2026, 12, 21, tzinfo=UTC), 11)),
         ("math.svg", math_figure()),
         ("azimuth-elevation.svg", azimuth_elevation_figure()),
         ("great-circle.svg", great_circle_figure()),
-        ("preview.svg", preview_figure(exposure)),
+        # winter: under the balcony all morning; summer: only through the gap
+        # between the balcony and the roof, around noon
+        (
+            "preview.svg",
+            preview_figure(exposure, datetime(2026, 12, 21, tzinfo=UTC), 11),
+        ),
+        (
+            "preview-summer.svg",
+            preview_figure(exposure, datetime(2026, 8, 15, tzinfo=UTC), 13),
+        ),
     ):
         (docs / name).write_text(content)
         print(f"wrote docs/{name}")

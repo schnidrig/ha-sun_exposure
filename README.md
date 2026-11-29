@@ -1,14 +1,44 @@
 # Sun Exposure for Home Assistant
 
-Custom Home Assistant integration `sun_exposure`: a binary sensor per window that
-is **on while the sun shines through it**. Use it to close blinds, or to know
-when a room heats up. It works for a plant in the garden too, see
-[Plants and gardens](#plants-and-gardens).
+Know when the sun shines through each of your windows, without a sensor at a
+single one of them. `sun_exposure` describes what a window can see (the walls,
+the balcony, the neighbour's roof, the forest on the horizon) and computes, to
+the second, when the sun gets in: now, later today, and on any day ahead. It
+works for a [plant in the garden](#plants-and-gardens) too.
 
-It computes the sun's position (azimuth and elevation) for your home location, the
-same values Home Assistant's `sun.sun` shows, and checks it against a description
-of what the window can see: in which directions it looks out, and which obstacles
-(forest, roofs, balconies, other houses) block the sun in each direction.
+![Illustration of the view out of the example window on 21 December at 11:00: a snowy winter scene between two plastered walls. A concrete balcony hangs over the left part, the wooden overhang of the own roof slopes down across the top right. A neighbour's house stands on the right, its right end closer than its left, and a forest lies far away along the horizon. The low sun shines in a clear sky below the balcony.](docs/real-view.svg)
+
+*An example: the view out of a window on 21 December at 11:00, with a balcony
+above, the own roof, a neighbour's house, a distant forest and a wall at each
+side. The next picture shows how the integration sees it.*
+
+![Preview image of the example window "Living Room" at 11:00 on 21 December: the flat view out of the window with the balcony and the own roof in grey at the top, the forest and the neighbour's house in green at the bottom, and walls at both sides. Today's sun path crosses from left to right low over the forest, with a dot and the time at each full hour from 08:00 to 16:00. It's thick from about 08:10 to 14:08, while the sun shines in under the balcony, and dashed before, and after it goes behind the neighbour's roof. A big dot marks the sun now, at azimuth 166° and elevation 18°.](docs/preview.svg)
+
+*The preview image of a window in Home Assistant on 21 December: the obstacles
+as seen through the glass, today's sun path with the full hours, thick while the
+sun shines in, and the sun right now. The low winter sun comes in under the
+balcony from 08:10 until it goes behind the neighbour's roof at 14:08.*
+
+![Preview image of the same window at 13:00 on 15 August. The sun path now runs high, above the balcony, from 09:00 on the left to 15:00 on the right. It's dashed nearly all day, and thick only from about 12:30 to 13:50, where it passes through the gap between the end of the balcony and the own roof. A big dot marks the sun now in that gap, at azimuth 204° and elevation 55°.](docs/preview-summer.svg)
+
+*The same window on 15 August. The high summer sun passes over the balcony and
+gets in only through the gap between the balcony and the roof, for about an
+hour and a half around noon. Different time of year, different sunny hours:
+the integration knows them for every day.*
+
+## What you get
+
+For each window (or plant), Home Assistant gets:
+
+- **A binary sensor** that is **on while the sun shines in**: close the blinds,
+  or know when a room heats up.
+- **A [calendar](#calendar-when-the-sun-will-come)** of the sunlit periods, so
+  automations can act *before* the sun arrives.
+- **[Forecast sensors](#forecast-sensors-when-until-when-and-how-long)**: when
+  the sun comes next, until when it stays, and how many hours today and tomorrow.
+- **Two [preview images](#preview-the-view-out-of-the-window)** of the view out
+  of the window, like the one above, to check the description against reality
+  and to show on a dashboard.
 
 **One sensor on the roof instead of one at every window.** Whether the sun can
 reach a window is geometry, and that's what this integration computes. Whether
@@ -23,28 +53,15 @@ because it describes your area rather than your roof, but still very good. See
 [Combining with real sunshine](#combining-with-real-sunshine).
 
 Contents
-  - [Quick start](#quick-start)
+  - [What you get](#what-you-get)
   - [Installation](#installation)
-  - [Azimuth and elevation](#azimuth-and-elevation)
+  - [Quick start](#quick-start)
   - [How it works](#how-it-works)
   - [Configuration](#configuration)
+  - [Using it](#using-it)
   - [The math](#the-math)
   - [Development](#development)
   - [License](#license)
-
-
-## Quick start
-
-This README explains in detail how the integration works. To get started, these
-sections are enough:
-
-  - [Installation](#installation)
-  - [Openings: where the view changes](#1-openings-where-the-view-changes)
-  - [In each opening: above and below](#2-in-each-opening-above-and-below)
-  - [The view out of the window: edges as lines](#3-the-view-out-of-the-window-edges-as-lines)
-  - [Configuration in the UI](#in-the-ui)
-  - [The format of a window](#the-format-of-a-window)
-  - [Measuring your window](#measuring-your-window)
 
 ## Installation
 
@@ -55,10 +72,27 @@ Assistant.
 **Manually:** copy `custom_components/sun_exposure` into the `custom_components`
 folder of your Home Assistant configuration, and restart.
 
-Requires Home Assistant 2026.10 or later. Then add your windows, see
-[Configuration](#configuration).
+Requires Home Assistant 2026.10 or later.
 
-## Azimuth and elevation
+## Quick start
+
+1. [Install](#installation) the integration and restart Home Assistant.
+2. Read how a window is described: [openings](#1-openings-where-the-view-changes),
+   [`above` and `below`](#2-in-each-opening-above-and-below) and
+   [edges as lines](#3-the-view-out-of-the-window-edges-as-lines).
+3. [Measure your window](#measuring-your-window).
+4. [Add it in the UI](#in-the-ui), and compare its
+   [preview image](#preview-the-view-out-of-the-window) with the real view.
+
+## How it works
+
+The integration computes the sun's position (azimuth and elevation) for your home
+location, the same values Home Assistant's `sun.sun` shows, and checks it against
+a description of what the window can see: in which directions it looks out, and
+which obstacles (forest, roofs, balconies, other houses) block the sun in each
+direction.
+
+### Azimuth and elevation
 
 Two angles describe where the sun is in the sky, and every number in this
 integration is one of them:
@@ -80,8 +114,6 @@ you can see them under Developer tools > States.
 Everything else in this README uses the same two angles, as seen from the window:
 the direction the window faces, the directions where the view changes, and the
 points on the edges of obstacles.
-
-## How it works
 
 The sensor treats the window as a single point (see [Measuring your window](#measuring-your-window)
 for what that means in practice).
@@ -203,7 +235,7 @@ several lines.
 
 Each window becomes its own entry with a sensor, and a [calendar](#calendar-when-the-sun-will-come) 
 (disabled by default), [forecast sensors](#forecast-sensors-when-until-when-and-how-long) 
-(disabled by default) and a [preview image](#preview-the-view-out-of-the-window).
+(disabled by default) and two [preview images](#preview-the-view-out-of-the-window).
 
 To change a window later, open it under **Settings > Devices & services >
 Helpers**, click kebab-menu icon then *Settings* and choose **Sun Exposure options**.
@@ -261,141 +293,6 @@ openings:
 The sensor computes the sun's position itself, from Home Assistant's home location
 (Settings > System > General), and switches exactly when the sun starts or stops
 shining in. It doesn't need the `sun` integration.
-
-### Calendar: when the sun will come
-
-Each window also has a calendar, `calendar.<name>_sun`, whose
-events are the periods in which the sun will shine in: today, tomorrow and as far
-ahead as you look in Home Assistant's calendar view. They're computed from the
-same sun positions `sun.sun` reports, to the second.
-
-That lets automations act *before* the sun arrives, with a calendar trigger and an
-offset:
-
-```yaml
-automation:
-  - alias: Close the living room blinds before the sun comes in
-    triggers:
-      - trigger: calendar
-        event: start
-        entity_id: calendar.living_room_sun
-        offset: "-0:10:00"
-    actions:
-      - action: cover.close_cover
-        target:
-          entity_id: cover.living_room
-```
-
-Calendars are **disabled by default**. Enable the ones you want under **Settings >
-Devices & Services > Helpers**: find `calendar.<name>_sun`, open it, and turn on
-*Enabled* in its settings. A disabled calendar computes nothing.
-
-The calendar is pure geometry: it says when the sun *would* shine in, not whether
-clouds will be in the way. Combine it with a weather forecast or a brightness
-sensor where that matters.
-
-### Forecast sensors: when, until when, and how long
-
-Each window also has four sensors from the same forecast, **disabled by default**
-like the calendar (enable them the same way):
-
-| Sensor | Value | Example use |
-|---|---|---|
-| `sensor.<name>_next_sunlit` | when the sun next starts shining in | dashboard: "sun from 14:20" |
-| `sensor.<name>_sunlit_until` | while it shines in, when it stops; otherwise unknown | dashboard: "sun until 16:05" |
-| `sensor.<name>_sunlit_today` | total sunlit time today, in hours | plants: daily direct sun |
-| `sensor.<name>_sunlit_tomorrow` | total sunlit time tomorrow, in hours | planning |
-
-They update exactly when a sunlit period starts or ends, and at midnight. The two
-timestamps work directly as time triggers:
-
-```yaml
-triggers:
-  - trigger: time
-    at: sensor.living_room_next_sunlit
-```
-
-The window's sensor (`binary_sensor.<name>`) also lists today's and tomorrow's
-periods in its attributes `periods_today` and `periods_tomorrow`, as a list of
-`start` and `end` times, for templates:
-
-```yaml
-{{ state_attr('binary_sensor.living_room', 'periods_tomorrow') | count }} sunny periods tomorrow
-```
-
-### Preview: the view out of the window
-
-Each window also has an image, `image.<name>_view`, that shows its view as
-described in [The view out of the window](#3-the-view-out-of-the-window-edges-as-lines):
-the obstacles you configured as seen through the glass, today's sun path (thick
-while the sun shines in) and where the sun is right now. Use it to check a new
-window against what you actually see, or show it on a dashboard:
-
-```yaml
-type: picture-entity
-entity: image.living_room_view
-show_state: false
-show_name: false
-```
-
-Obstacles that block the sun from above are grey, those that block it from
-below green; there's no telling a roof from a balcony in the configuration.
-The picture follows the browser's light or dark mode.
-
-A window that sees more than 75° to a side, as most do, is shown as a
-wide-angle photo instead (a stereographic projection): the whole view up to
-the wall plane fits in a half disc, with the horizon as its straight bottom
-edge and straight up at the top of the arc. Straight edges look slightly
-curved there, as on any wide-angle photo. Openings that reach behind the wall
-plane, such as a plant's all around, are shown as a
-[sky chart](#4-the-result-over-the-year-the-sky-chart).
-
-The sun moves in the picture every 10 minutes, and each update is a new state
-of the image (its update time) in the recorder. To keep that out of your
-history, exclude it in the [recorder](https://www.home-assistant.io/integrations/recorder/)
-configuration, or disable the entity if you don't use it.
-
-### Combining with real sunshine
-
-The window sensor says when the sun *can* shine in. Whether it actually does
-depends on the clouds, which are the same for the whole house. A template sensor
-combines the two.
-
-**With a sensor on the roof** (or anywhere without obstacles), for example a
-brightness sensor in lux:
-
-```yaml
-template:
-  - binary_sensor:
-      - name: Living room in the sun
-        device_class: light
-        state: >
-          {{ is_state('binary_sensor.living_room', 'on')
-             and states('sensor.roof_illuminance') | float(0) > 30000 }}
-        delay_off: "00:05:00"
-```
-
-Direct sunlight is typically far above 30,000 lx and an overcast sky well below,
-but sensors differ: check your sensor's values on a sunny and on a cloudy day and
-put the threshold in between. `delay_off` keeps a passing cloud from switching
-the blinds back and forth.
-
-**With a weather integration** instead, using its cloud cover (not every weather
-integration provides `cloud_coverage`; check the attributes of yours):
-
-```yaml
-template:
-  - binary_sensor:
-      - name: Living room in the sun
-        device_class: light
-        state: >
-          {{ is_state('binary_sensor.living_room', 'on')
-             and state_attr('weather.home', 'cloud_coverage') | float(100) < 50 }}
-```
-
-The calendar and the forecast sensors stay pure geometry. For automations that
-act ahead of time, check the weather forecast for that hour in the automation's
-conditions.
 
 ### Measuring your window
 
@@ -492,6 +389,177 @@ sensor:
 
 It adds up every sunny period of the day: 2 h in the morning and 3 h in the
 afternoon count as 5 h, even if a tree shades the rose in between.
+
+## Using it
+
+The binary sensor works on its own; everything below builds on it.
+
+### Calendar: when the sun will come
+
+Each window also has a calendar, `calendar.<name>_sun`, whose
+events are the periods in which the sun will shine in: today, tomorrow and as far
+ahead as you look in Home Assistant's calendar view. They're computed from the
+same sun positions `sun.sun` reports, to the second.
+
+That lets automations act *before* the sun arrives, with a calendar trigger and an
+offset:
+
+```yaml
+automation:
+  - alias: Close the living room blinds before the sun comes in
+    triggers:
+      - trigger: calendar
+        event: start
+        entity_id: calendar.living_room_sun
+        offset: "-0:10:00"
+    actions:
+      - action: cover.close_cover
+        target:
+          entity_id: cover.living_room
+```
+
+Calendars are **disabled by default**. Enable the ones you want under **Settings >
+Devices & Services > Helpers**: find `calendar.<name>_sun`, open it, and turn on
+*Enabled* in its settings. A disabled calendar computes nothing.
+
+The calendar is pure geometry: it says when the sun *would* shine in, not whether
+clouds will be in the way. Combine it with a weather forecast or a brightness
+sensor where that matters.
+
+### Forecast sensors: when, until when, and how long
+
+Each window also has four sensors from the same forecast, **disabled by default**
+like the calendar (enable them the same way):
+
+| Sensor | Value | Example use |
+|---|---|---|
+| `sensor.<name>_next_sunlit` | when the sun next starts shining in | dashboard: "sun from 14:20" |
+| `sensor.<name>_sunlit_until` | while it shines in, when it stops; otherwise unknown | dashboard: "sun until 16:05" |
+| `sensor.<name>_sunlit_today` | total sunlit time today, in hours | plants: daily direct sun |
+| `sensor.<name>_sunlit_tomorrow` | total sunlit time tomorrow, in hours | planning |
+
+They update exactly when a sunlit period starts or ends, and at midnight. The two
+timestamps work directly as time triggers:
+
+```yaml
+triggers:
+  - trigger: time
+    at: sensor.living_room_next_sunlit
+```
+
+The window's sensor (`binary_sensor.<name>`) also lists today's and tomorrow's
+periods in its attributes `periods_today` and `periods_tomorrow`, as a list of
+`start` and `end` times, for templates:
+
+```yaml
+{{ state_attr('binary_sensor.living_room', 'periods_tomorrow') | count }} sunny periods tomorrow
+```
+
+### Preview: the view out of the window
+
+Each window also has two images of its view as described in
+[The view out of the window](#3-the-view-out-of-the-window-edges-as-lines): the
+obstacles you configured as seen through the glass, today's sun path (thick
+while the sun shines in, with a dot and the time at each full hour) and where
+the sun is right now, as in the picture [at the top](#sun-exposure-for-home-assistant).
+Use them to check a new window against what you actually see, or show them on a
+dashboard:
+
+- `image.<name>_view`: the flat view, as in the picture at the top, where straight
+  edges stay straight and the dotted curves give the elevation. It reaches
+  infinity at 90° to the side, so it's cropped at 66° to either side.
+- `image.<name>_wide_view`: a wide-angle photo (a stereographic projection) of
+  everything in front of the wall, up to 90° to either side. It's a half disc,
+  with the horizon as its straight bottom edge and straight up at the top of
+  the arc. Straight edges look slightly curved, as on any wide-angle photo.
+
+Whatever lies outside the flat view is cut off. Openings that reach behind the
+wall plane, such as a plant's all around, can't be shown in a view out of a
+window at all: there, `image.<name>_wide_view` is a
+[sky chart](#4-the-result-over-the-year-the-sky-chart) instead, with today's
+sun path, and the flat view shows what lies towards `orientation`.
+
+```yaml
+type: picture-entity
+entity: image.living_room_view
+show_state: false
+show_name: false
+```
+
+Obstacles that block the sun from above are grey, those that block it from
+below green; there's no telling a roof from a balcony in the configuration.
+The pictures follow the browser's light or dark mode.
+
+The sun moves in the pictures every 10 minutes, and each update is a new state
+of the image (its update time) in the recorder. To keep that out of your
+history, exclude them in the [recorder](https://www.home-assistant.io/integrations/recorder/)
+configuration in `configuration.yaml`, or disable the ones you don't use:
+
+```yaml
+recorder:
+  exclude:
+    entity_globs:
+      - image.*_view        # also matches *_wide_view
+```
+
+The pattern matches every image entity whose ID ends in `_view`, including
+other integrations' images named that way. To exclude only some windows, list
+them instead:
+
+```yaml
+recorder:
+  exclude:
+    entities:
+      - image.living_room_view
+      - image.living_room_wide_view
+```
+
+If `recorder:` is already in your configuration, add `exclude:` to it rather
+than adding a second `recorder:`. Restart Home Assistant afterwards. Excluded
+entities also disappear from the history and logbook; the images themselves
+keep working.
+
+### Combining with real sunshine
+
+The window sensor says when the sun *can* shine in. Whether it actually does
+depends on the clouds, which are the same for the whole house. A template sensor
+combines the two.
+
+**With a sensor on the roof** (or anywhere without obstacles), for example a
+brightness sensor in lux:
+
+```yaml
+template:
+  - binary_sensor:
+      - name: Living room in the sun
+        device_class: light
+        state: >
+          {{ is_state('binary_sensor.living_room', 'on')
+             and states('sensor.roof_illuminance') | float(0) > 30000 }}
+        delay_off: "00:05:00"
+```
+
+Direct sunlight is typically far above 30,000 lx and an overcast sky well below,
+but sensors differ: check your sensor's values on a sunny and on a cloudy day and
+put the threshold in between. `delay_off` keeps a passing cloud from switching
+the blinds back and forth.
+
+**With a weather integration** instead, using its cloud cover (not every weather
+integration provides `cloud_coverage`; check the attributes of yours):
+
+```yaml
+template:
+  - binary_sensor:
+      - name: Living room in the sun
+        device_class: light
+        state: >
+          {{ is_state('binary_sensor.living_room', 'on')
+             and state_attr('weather.home', 'cloud_coverage') | float(100) < 50 }}
+```
+
+The calendar and the forecast sensors stay pure geometry. For automations that
+act ahead of time, check the weather forecast for that hour in the automation's
+conditions.
 
 ## The math
 
@@ -637,9 +705,11 @@ uv venv && uv pip install -r requirements_dev.txt   # done by link-integration.s
 The geometry lives in `custom_components/sun_exposure/exposure.py`, the preview
 pictures in `preview.py`; neither has Home Assistant dependencies.
 
-`docs/window-view.svg` and `docs/sky-chart.svg` are generated from the example
-window in `tests/const.py` using that geometry (the window view is the preview's
-`WindowView` with labels added); `docs/math.svg`,
+`docs/real-view.svg`, `docs/window-view.svg`, `docs/sky-chart.svg`,
+`docs/preview.svg` and `docs/preview-summer.svg` are generated from the example window in
+`tests/const.py` using that geometry (the real view is an illustration in the
+projection of the preview's `WindowView`, the window view is `WindowView` with
+labels added, the two previews the preview image itself); `docs/math.svg`,
 `docs/azimuth-elevation.svg` and `docs/great-circle.svg` are fixed constructions.
 After changing the example or the geometry, regenerate them:
 
