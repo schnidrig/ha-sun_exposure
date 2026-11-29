@@ -128,11 +128,14 @@ This is what the obstacles look like through the glass, as on a photo taken
 straight out of the window. Edges that are straight in reality are straight
 lines here too, which is how you describe them:
 
-![View out of the window. Walls block the left and right edges. In opening 1 the underside of the balcony covers the top, its edge a horizontal line at 50°. In openings 2 and 3 the own roof covers the top, its edge a straight line falling to the right. A thin band of forest runs along the bottom, and in opening 3 the neighbour's house rises from it, its roof edge a straight line rising to the right.](docs/window-view.svg)
+![View out of the window. Walls block the left and right edges. In opening 1 the underside of the balcony covers the top, its edge a horizontal line at 50°. In openings 2 and 3 the own roof covers the top, its edge a straight line falling to the right. A thin band of forest runs along the bottom of openings 1 and 2, and in opening 3 the neighbour's house rises from the horizon, its roof edge a straight line rising to the right. Dotted curves of constant elevation bend upwards towards the sides; dots mark the configured points on the edges.](docs/window-view.svg)
 
-The elevation scale on the left is true straight out of the window (the dotted
-line). Towards the sides, the same elevation appears higher, as on any photo.
-That's why the forest, at a constant 3°, curves up at the edges: think of a ring
+The scale on the left is the elevation straight out of the window (the dotted
+vertical line). Towards the sides, the same elevation appears higher, as on any
+photo: the dotted blue curves are lines of constant elevation, labelled at their
+right end. Read a point's elevation from them, not from the scale on the left:
+the dots are the configured points, e.g. the roof's `{ azimuth: 235, elevation: 40 }`
+lies on the 40° curve. That's also why the forest, at a constant 3°, curves up at the edges: think of a ring
 of trees at the same distance all around, which at the sides is much closer to
 the plane of the window. A forest edge that runs in a straight line parallel to
 the wall would look straight instead; describe that as a horizontal line. Far
@@ -199,8 +202,8 @@ each opening and point, e.g. where or when you measured it; all of them can have
 several lines.
 
 Each window becomes its own entry with a sensor, and a [calendar](#calendar-when-the-sun-will-come) 
-(disabled by default) and [forecast sensors](#forecast-sensors-when-until-when-and-how-long) 
-(disabled by default).
+(disabled by default), [forecast sensors](#forecast-sensors-when-until-when-and-how-long) 
+(disabled by default) and a [preview image](#preview-the-view-out-of-the-window).
 
 To change a window later, open it under **Settings > Devices & services >
 Helpers**, click kebab-menu icon then *Settings* and choose **Sun Exposure options**.
@@ -319,6 +322,38 @@ periods in its attributes `periods_today` and `periods_tomorrow`, as a list of
 ```yaml
 {{ state_attr('binary_sensor.living_room', 'periods_tomorrow') | count }} sunny periods tomorrow
 ```
+
+### Preview: the view out of the window
+
+Each window also has an image, `image.<name>_view`, that shows its view as
+described in [The view out of the window](#3-the-view-out-of-the-window-edges-as-lines):
+the obstacles you configured as seen through the glass, today's sun path (thick
+while the sun shines in) and where the sun is right now. Use it to check a new
+window against what you actually see, or show it on a dashboard:
+
+```yaml
+type: picture-entity
+entity: image.living_room_view
+show_state: false
+show_name: false
+```
+
+Obstacles that block the sun from above are grey, those that block it from
+below green; there's no telling a roof from a balcony in the configuration.
+The picture follows the browser's light or dark mode.
+
+A window that sees more than 75° to a side, as most do, is shown as a
+wide-angle photo instead (a stereographic projection): the whole view up to
+the wall plane fits in a half disc, with the horizon as its straight bottom
+edge and straight up at the top of the arc. Straight edges look slightly
+curved there, as on any wide-angle photo. Openings that reach behind the wall
+plane, such as a plant's all around, are shown as a
+[sky chart](#4-the-result-over-the-year-the-sky-chart).
+
+The sun moves in the picture every 10 minutes, and each update is a new state
+of the image (its update time) in the recorder. To keep that out of your
+history, exclude it in the [recorder](https://www.home-assistant.io/integrations/recorder/)
+configuration, or disable the entity if you don't use it.
 
 ### Combining with real sunshine
 
@@ -599,11 +634,12 @@ uv venv && uv pip install -r requirements_dev.txt   # done by link-integration.s
 .venv/bin/ruff check .
 ```
 
-The geometry lives in `custom_components/sun_exposure/exposure.py` and has no
-Home Assistant dependencies.
+The geometry lives in `custom_components/sun_exposure/exposure.py`, the preview
+pictures in `preview.py`; neither has Home Assistant dependencies.
 
 `docs/window-view.svg` and `docs/sky-chart.svg` are generated from the example
-window in `tests/const.py` using that geometry; `docs/math.svg`,
+window in `tests/const.py` using that geometry (the window view is the preview's
+`WindowView` with labels added); `docs/math.svg`,
 `docs/azimuth-elevation.svg` and `docs/great-circle.svg` are fixed constructions.
 After changing the example or the geometry, regenerate them:
 

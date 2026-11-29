@@ -1,0 +1,797 @@
+"""Pictures of a window: the view out of it, with today's sun.
+
+Pure computation, with no Home Assistant dependencies, like exposure.py.
+image.py serves render() as the window's preview image, and
+docs/make_figures.py draws the README's window-view.svg on top of WindowView.
+
+Two pictures, both drawn from the window's own limits:
+
+- WindowView: what you see looking out, as on a photo taken straight out of
+  the window. A direction at azimuth a (relative to straight out) and
+  elevation e appears at x = tan(a), y = tan(e) / cos(a), the tangent of its
+  profile angle, so straight edges stay straight (see the README, "The view
+  out of the window"). That breaks down towards 90° from straight out.
+- FisheyeView: the same view as a wide-angle photo (stereographic
+  projection), for windows that see further than MAX_VIEW to a side, as most
+  real windows do. The whole sky in front of the wall fits in a half disc:
+  the horizon is its straight bottom edge, the zenith the top of the arc, the
+  wall plane (90° to either side) the arc itself. Straight edges become
+  gentle arcs.
+- SkyChart: azimuth across, elevation up, the numbers sun.sun reports. Used
+  when the openings reach behind the wall plane (more than 90° to a side),
+  e.g. for a plant with openings all around.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Sequence
+from html import escape
+import math
+
+from .exposure import Horizon, Limit, SunExposure, direction
+
+# (azimuth, elevation) of the sun, in degrees
+type Sun = tuple[float, float]
+type XY = tuple[float, float]
+
+# Beyond this many degrees from straight out, the flat window view is too
+# distorted (it reaches infinity at 90°): render() draws a fisheye view, and
+# beyond 90° (behind the wall plane) a sky chart.
+MAX_VIEW = 75.0
+MAX_FISHEYE = 90.0
+
+# Degrees of wall shown beyond the first and last opening boundary
+MARGIN = 8.0
+
+FONT = "system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+
+# Classes shared by both pictures. The colours follow the viewer's light or
+# dark mode (prefers-color-scheme), which in an <img> is the browser's setting.
+STYLE = """
+.bg{fill:#ffffff}.fg{fill:#1f2328}.muted{fill:#59636e}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.sect{stroke:#59636e;stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+.tick{stroke:#818b98;stroke-width:1}
+.sky{fill:#ddf4ff}.frame{fill:none;stroke:#818b98;stroke-width:1.5}
+.out{stroke:#0969da;stroke-width:1;stroke-dasharray:2 4;fill:none}
+.wall{fill:#afb8c1}
+.top{fill:#c9ced4;stroke:#6e7781;stroke-width:1.5}
+.low{fill:#a8c49a;stroke:#4c7a43;stroke-width:1.5}
+.grid{stroke:#d1d9e0;stroke-width:1}.axis{stroke:#818b98;stroke-width:1.5}
+.never{fill:#818b98;fill-opacity:.14}
+.lit{fill:#f2b600;fill-opacity:.32}
+.limit{stroke:#8c6a4f;stroke-width:2.5;fill:none}
+.path{stroke:#e8590c;stroke-width:1.5;fill:none;stroke-dasharray:5 4}
+.pathlit{stroke:#e8590c;stroke-width:4;fill:none;stroke-linecap:round}
+.sun{fill:#ffb000;stroke:#c4470a;stroke-width:2}
+.circle{stroke:#818b98;stroke-width:1;stroke-dasharray:1 4;fill:none}
+.elev{stroke:#0969da;stroke-opacity:.55;stroke-width:1;stroke-dasharray:1 3;fill:none}
+.elevt{fill:#0969da;font-size:11px}.pt{fill:#8c6a4f}
+@media (prefers-color-scheme: dark){
+  .bg{fill:#0d1117}.fg{fill:#e6edf3}.muted{fill:#9198a1}
+  .sect{stroke:#9198a1}.tick{stroke:#656c76}
+  .sky{fill:#0c2d6b}.frame{stroke:#656c76}.out{stroke:#4493f8}
+  .wall{fill:#3d444d}
+  .top{fill:#59636e;stroke:#9198a1}
+  .low{fill:#2f5e2b;stroke:#6fa864}
+  .grid{stroke:#262c36}.axis{stroke:#656c76}
+  .never{fill:#9198a1;fill-opacity:.12}
+  .lit{fill:#f2cc60;fill-opacity:.24}
+  .limit{stroke:#c69c72}
+  .path,.pathlit{stroke:#ff8c42}
+  .sun{fill:#ffcc33;stroke:#ff8c42}
+  .elev{stroke:#4493f8}.elevt{fill:#4493f8}.pt{fill:#c69c72}
+}
+"""
+
+
+# --------------------------------------------------------------------------
+# SVG helpers
+
+
+def frange(a: float, b: float, step: float) -> list[float]:
+    """Inclusive float range from a to b, in steps of about `step`."""
+    n = max(1, math.ceil(abs(b - a) / step - 1e-9))
+    return [a + (b - a) * i / n for i in range(n + 1)]
+
+
+def tag(name: str, cls: str, **attrs: float | str) -> str:
+    """An empty SVG element; numbers are rounded, attribute names use _ for -."""
+    extra = "".join(
+        f' {k.replace("_", "-")}="{v:.1f}"'
+        if isinstance(v, float | int)
+        else f' {k.replace("_", "-")}="{v}"'
+        for k, v in attrs.items()
+    )
+    return f'<{name} class="{cls}"{extra}/>'
+
+
+def pts(points: Iterable[XY]) -> str:
+    """SVG points attribute."""
+    return " ".join(f"{px:.1f},{py:.1f}" for px, py in points)
+
+
+def text(px: float, py: float, s: str, cls: str = "fg", **attrs: str) -> str:
+    """SVG text element; attribute names use _ for -."""
+    extra = "".join(f' {k.replace("_", "-")}="{v}"' for k, v in attrs.items())
+    return f'<text class="{cls}" x="{px:.1f}" y="{py:.1f}"{extra}>{escape(s)}</text>'
+
+
+def svg(width: float, height: float, title: str, style: str, parts: list[str]) -> str:
+    """Wrap parts in an svg element with a background."""
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" '
+        f'viewBox="0 0 {width:.0f} {height:.0f}" width="{width:.0f}" '
+        f'height="{height:.0f}" font-family="{FONT}" font-size="13">\n'
+        f"<title>{escape(title)}</title>\n<style>{STYLE}{style}</style>\n"
+        f'<rect class="bg" width="{width:.0f}" height="{height:.0f}"/>\n'
+        + "\n".join(parts)
+        + "\n</svg>\n"
+    )
+
+
+def runs[T](items: Iterable[T], keep: Callable[[T], bool]) -> list[list[T]]:
+    """Split items into consecutive runs where keep(item) is true."""
+    out: list[list[T]] = []
+    cur: list[T] = []
+    for item in items:
+        if keep(item):
+            cur.append(item)
+        elif cur:
+            out.append(cur)
+            cur = []
+    if cur:
+        out.append(cur)
+    return out
+
+
+def _relative(azimuth: float, orientation: float) -> float:
+    """Azimuth relative to the orientation, in (-180, 180]."""
+    return -((orientation - azimuth + 180) % 360 - 180)
+
+
+def _bounds(exposure: SunExposure) -> list[float]:
+    return [opening.start for opening in exposure.openings]
+
+
+def _spans(exposure: SunExposure) -> list[tuple[float, float, int]]:
+    """(start, end, index) of each opening, without the end marker."""
+    bounds = _bounds(exposure)
+    return [(a, b, i) for i, (a, b) in enumerate(zip(bounds, bounds[1:], strict=False))]
+
+
+# --------------------------------------------------------------------------
+# The view out of the window
+
+
+class WindowView:
+    """Coordinates and drawing of the view out of a window.
+
+    The plot spans `span` degrees to each side of straight out, from x0 to
+    x0 + plot_width, and from elevation 0 at `base` up to `top`. Without a
+    plot_width, the scale is chosen so that the plot fits `height` up to the
+    elevation `el_top` straight out, and at most `max_width` across.
+    """
+
+    def __init__(
+        self,
+        exposure: SunExposure,
+        *,
+        span: float | None = None,
+        x0: float = 60,
+        top: float = 70,
+        height: float = 300,
+        plot_width: float | None = None,
+        max_width: float = 640,
+        el_top: float = 65,
+    ) -> None:
+        """Lay out the view of a window."""
+        self.exposure = exposure
+        self.orientation = exposure.orientation
+        if span is None:
+            span = self.reach(exposure) + MARGIN
+        self.span = min(span, 85.0)
+        umax = math.tan(math.radians(self.span))
+        if plot_width is None:
+            self.k = min(
+                max_width / (2 * umax), height / math.tan(math.radians(el_top))
+            )
+        else:
+            self.k = plot_width / (2 * umax)
+        self.umax = umax
+        self.x0 = x0
+        self.x1 = x0 + 2 * umax * self.k
+        self.top = top
+        self.base = top + height
+
+    @staticmethod
+    def reach(exposure: SunExposure) -> float:
+        """How far, in degrees from straight out, the openings reach."""
+        return max(abs(_relative(b, exposure.orientation)) for b in _bounds(exposure))
+
+    @classmethod
+    def fits(cls, exposure: SunExposure) -> bool:
+        """Can the window view show all of this window's openings?"""
+        return cls.reach(exposure) <= MAX_VIEW
+
+    def visible(self, azimuth: float) -> bool:
+        """Is this azimuth within the plot, left to right?"""
+        return abs(_relative(azimuth, self.orientation)) <= self.span
+
+    def x(self, azimuth: float) -> float:
+        """Horizontal position of an azimuth."""
+        d = math.radians(_relative(azimuth, self.orientation))
+        return self.x0 + (math.tan(d) + self.umax) * self.k
+
+    def y(self, azimuth: float, elevation: float) -> float:
+        """Vertical position (the profile angle), clipped to the plot."""
+        d = math.radians(_relative(azimuth, self.orientation))
+        py = self.base - math.tan(math.radians(elevation)) / math.cos(d) * self.k
+        return min(max(py, self.top), self.base)
+
+    def edge(self, limit: Limit, a: float, b: float) -> list[XY]:
+        """Points along a limit from azimuth a to b, clipped to the plot.
+
+        Straight edges are straight in this view, but clipping one at the top
+        or the bottom bends it, so they're sampled like horizons.
+        """
+        step = 0.25 if isinstance(limit, Horizon) else 0.5
+        return [
+            (self.x(az), self.y(az, limit.elevation_at(az)))
+            for az in frange(a, b, step)
+        ]
+
+    def scene(self, classes: Callable[[int, str], str] | None = None) -> list[str]:
+        """Sky, obstacles, walls and frame.
+
+        In each opening, what blocks the sun from above fills the view above
+        its `below` limit, and what blocks it from below fills the view under
+        its `above` limit. classes(index, "below" | "above") gives the CSS
+        class of an opening's obstacle ("top" and "low" by default); each is
+        filled without outline, then its edge is drawn on top, so obstacles
+        spanning several openings show no seams.
+        """
+        cls = classes or (lambda _i, side: "top" if side == "below" else "low")
+        x0, x1, top, base = self.x0, self.x1, self.top, self.base
+        fills: list[str] = []
+        edges: list[str] = []
+        for side in ("below", "above"):
+            for a, b, i in _spans(self.exposure):
+                limit = getattr(self.exposure.openings[i], side)
+                if limit is None:
+                    continue
+                points = self.edge(limit, a, b)
+                rim = top if side == "below" else base
+                outline = [(points[0][0], rim), *points, (points[-1][0], rim)]
+                c = cls(i, side)
+                fills.append(
+                    tag("polygon", c, style="stroke:none", points=pts(outline))
+                )
+                edges.append(tag("polyline", c, style="fill:none", points=pts(points)))
+        bounds = _bounds(self.exposure)
+        left, right = self.x(bounds[0]), self.x(bounds[-1])
+        return [
+            f'<rect class="sky" x="{x0:.1f}" y="{top:.1f}" '
+            f'width="{x1 - x0:.1f}" height="{base - top:.1f}"/>',
+            *fills,
+            *edges,
+            f'<rect class="wall" x="{x0:.1f}" y="{top:.1f}" '
+            f'width="{left - x0:.1f}" height="{base - top:.1f}"/>',
+            f'<rect class="wall" x="{right:.1f}" y="{top:.1f}" '
+            f'width="{x1 - right:.1f}" height="{base - top:.1f}"/>',
+            f'<rect class="frame" x="{x0:.1f}" y="{top:.1f}" '
+            f'width="{x1 - x0:.1f}" height="{base - top:.1f}"/>',
+        ]
+
+    def scales(self, el_max: float = 60) -> list[str]:
+        """Elevation straight out (left), azimuth ticks, opening boundaries."""
+        x0, top, base, k = self.x0, self.top, self.base, self.k
+        mid = self.x(self.orientation)
+        parts = [tag("line", "out", x1=mid, y1=top, x2=mid, y2=base)]
+        for el in range(0, int(el_max) + 1, 10):
+            ty = base - math.tan(math.radians(el)) * k
+            if ty < top:
+                break
+            parts.append(tag("line", "tick", x1=x0 - 6, y1=ty, x2=x0, y2=ty))
+            parts.append(text(x0 - 9, ty + 4, f"{el}°", "muted", text_anchor="end"))
+        parts.append(
+            text(
+                x0 - 44,
+                (top + base) / 2,
+                "profile angle (= elevation straight out)",
+                "muted",
+                text_anchor="middle",
+                transform=f"rotate(-90 {x0 - 44:.1f} {(top + base) / 2:.1f})",
+            )
+        )
+        bounds = _bounds(self.exposure)
+        # Azimuth every 10°. Labels go outwards from straight out, each where
+        # it doesn't crowd a boundary's label or one already placed.
+        taken = [self.x(b) for b in bounds]
+        first = math.ceil((self.orientation - self.span) / 10) * 10
+        ticks = range(first, int(self.orientation + self.span) + 1, 10)
+        for az in ticks:
+            px = self.x(az)
+            parts.append(tag("line", "tick", x1=px, y1=base, x2=px, y2=base + 5))
+        for az in sorted(ticks, key=lambda a: abs(a - self.orientation)):
+            px = self.x(az)
+            if all(abs(px - t) > 34 for t in taken):
+                taken.append(px)
+                parts.append(
+                    text(
+                        px,
+                        base + 20,
+                        f"{az % 360}°",
+                        "muted",
+                        text_anchor="middle",
+                        font_size="11",
+                    )
+                )
+        for i, az in enumerate(bounds):
+            parts.append(
+                f'<line class="sect" x1="{self.x(az):.1f}" y1="{top - 6:.1f}" '
+                f'x2="{self.x(az):.1f}" y2="{base + 8:.1f}"/>'
+            )
+            parts.append(
+                text(self.x(az), base + 22, f"{az:g}°", "mono fg", text_anchor="middle")
+            )
+            if i + 1 < len(bounds):
+                mid = (self.x(az) + self.x(bounds[i + 1])) / 2
+                parts.append(
+                    text(
+                        mid,
+                        top - 12 - 18 * (i % 2),
+                        f"opening {i + 1}" if len(bounds) < 6 else str(i + 1),
+                        "fg",
+                        text_anchor="middle",
+                        font_weight="600",
+                    )
+                )
+        return parts
+
+    def elevation_lines(self, levels: Iterable[int] = range(10, 61, 10)) -> list[str]:
+        """Lines of constant elevation, to read a point's elevation anywhere.
+
+        The scale on the left is true only straight out (it's the profile
+        angle); towards the sides the same elevation appears higher, so these
+        lines curve up, like a horizon. Each is labelled at its right end.
+        """
+        o = self.orientation
+        parts: list[str] = []
+        for el in levels:
+            inside = [
+                (self.x(az), self._height(az, el))
+                for az in frange(o - self.span, o + self.span, 0.5)
+                if self._height(az, el) >= self.top
+            ]
+            if len(inside) < 2:
+                continue
+            parts.append(tag("polyline", "elev", points=pts(inside)))
+            px, py = inside[-1]
+            ty = py + 14 if py < self.top + 14 else py - 4
+            parts.append(text(px - 5, ty, f"{el}°", "elevt", text_anchor="end"))
+        return parts
+
+    def points(self, points: Iterable[Sun]) -> list[str]:
+        """Dots at configured points (azimuth, elevation)."""
+        return [
+            tag("circle", "pt", cx=self.x(a), cy=self._height(a, e), r=4)
+            for a, e in points
+            if self.inside((a, e))
+        ]
+
+    def _height(self, azimuth: float, elevation: float) -> float:
+        """Vertical position, not clipped (above the plot for a high sun)."""
+        d = math.radians(_relative(azimuth, self.orientation))
+        return self.base - math.tan(math.radians(elevation)) / math.cos(d) * self.k
+
+    def inside(self, sun: Sun) -> bool:
+        """Is this direction in the picture: above the horizon, within the plot?"""
+        azimuth, elevation = sun
+        return (
+            elevation > 0
+            and self.visible(azimuth)
+            and self._height(azimuth, elevation) >= self.top
+        )
+
+    def sun_path(self, path: Sequence[Sun]) -> list[str]:
+        """A sun path: dashed, thick while the sun shines in.
+
+        Only the parts inside the picture are drawn; a sun higher than the
+        top of the plot isn't pinned to its edge.
+        """
+        parts = []
+        for cls, keep in (
+            ("path", self.inside),
+            ("pathlit", lambda p: self.inside(p) and self.exposure.is_sunlit(*p)),
+        ):
+            for run in runs(path, keep):
+                xy = [(self.x(a), self._height(a, e)) for a, e in run]
+                parts.append(tag("polyline", cls, points=pts(xy)))
+        return parts
+
+    def sun(self, sun: Sun) -> list[str]:
+        """The sun now, if it's in the picture."""
+        if not self.inside(sun):
+            return []
+        cx, cy = self.x(sun[0]), self._height(*sun)
+        return [tag("circle", "sun", cx=cx, cy=cy, r=9)]
+
+
+# --------------------------------------------------------------------------
+# The view out of the window, as a wide-angle photo
+
+
+class FisheyeView:
+    """Coordinates and drawing of the view out of a window, up to 90° aside.
+
+    Stereographic projection centred straight out: a direction d in window
+    coordinates (x along the wall, y straight out, z up) appears at
+    (dx, dz) / (1 + dy). The sky in front of the wall becomes a half disc of
+    `radius`, centred at (cx, base): elevation e straight out is at height
+    tan(e / 2), the horizon is the bottom edge, and the wall plane the arc.
+    """
+
+    def __init__(
+        self,
+        exposure: SunExposure,
+        *,
+        radius: float = 300,
+        x0: float = 60,
+        top: float = 70,
+    ) -> None:
+        """Lay out the view of a window."""
+        self.exposure = exposure
+        self.orientation = exposure.orientation
+        self.radius = radius
+        self.cx = x0 + radius
+        self.x0, self.x1 = x0, x0 + 2 * radius
+        self.top = top
+        self.base = top + radius
+
+    def project(self, azimuth: float, elevation: float) -> XY:
+        """Position of a direction in the picture."""
+        e = min(max(elevation, 0.0), 90.0)
+        dx, dy, dz = direction(_relative(azimuth, self.orientation), e)
+        return (
+            self.cx + self.radius * dx / (1 + dy),
+            self.base - self.radius * dz / (1 + dy),
+        )
+
+    def _poly(self, points: Iterable[Sun]) -> str:
+        return pts(self.project(a, e) for a, e in points)
+
+    def _meridian(self, azimuth: float, e0: float, e1: float) -> list[Sun]:
+        """Points from elevation e0 to e1 at one azimuth (a circle arc here)."""
+        return [(azimuth, e) for e in frange(e0, e1, 2)]
+
+    def _circle(self, elevation: float, a: float, b: float) -> list[Sun]:
+        """Points at one elevation from azimuth a to b."""
+        return [(az, elevation) for az in frange(a, b, 1)]
+
+    def inside(self, sun: Sun) -> bool:
+        """Is this direction in the picture: above the horizon, in front of the wall?"""
+        azimuth, elevation = sun
+        return elevation > 0 and abs(_relative(azimuth, self.orientation)) <= 90
+
+    def scene(self) -> list[str]:
+        """Sky, elevation circles, obstacles, walls and the rim."""
+        o = self.orientation
+        left, right = o - 90, o + 90
+        dome = [
+            *self._circle(0, left, right),
+            *self._meridian(right, 0, 90),
+            *self._meridian(left, 90, 0),
+        ]
+        parts = [tag("polygon", "sky", points=self._poly(dome))]
+        for el in (30, 60):
+            parts.append(
+                tag(
+                    "polyline",
+                    "circle",
+                    points=self._poly(self._circle(el, left, right)),
+                )
+            )
+        fills: list[str] = []
+        edges: list[str] = []
+        for side in ("below", "above"):
+            for a, b, i in _spans(self.exposure):
+                limit = getattr(self.exposure.openings[i], side)
+                if limit is None:
+                    continue
+                step = 0.25 if isinstance(limit, Horizon) else 0.5
+                rim = [(az, limit.elevation_at(az)) for az in frange(a, b, step)]
+                end = 90.0 if side == "below" else 0.0
+                outline = [
+                    *rim,
+                    *self._meridian(b, rim[-1][1], end),
+                    *self._meridian(a, end, rim[0][1]),
+                ]
+                c = "top" if side == "below" else "low"
+                fills.append(
+                    tag("polygon", c, style="stroke:none", points=self._poly(outline))
+                )
+                edges.append(
+                    tag("polyline", c, style="fill:none", points=self._poly(rim))
+                )
+        parts += fills + edges
+        bounds = _bounds(self.exposure)
+        for a, b in ((left, bounds[0]), (bounds[-1], right)):
+            if _relative(b, o) - _relative(a, o) > 0.01:
+                wall = [
+                    *self._circle(0, a, b),
+                    *self._meridian(b, 0, 90),
+                    *self._meridian(a, 90, 0),
+                ]
+                parts.append(tag("polygon", "wall", points=self._poly(wall)))
+        parts.append(tag("polygon", "frame", points=self._poly(dome)))
+        return parts
+
+    def scales(self) -> list[str]:
+        """Elevation straight out, opening boundaries with their azimuths."""
+        o, base = self.orientation, self.base
+        parts = [tag("polyline", "out", points=self._poly(self._meridian(o, 0, 90)))]
+        for el in range(10, 90, 10):
+            px, py = self.project(o, el)
+            parts.append(tag("line", "tick", x1=px - 4, y1=py, x2=px + 4, y2=py))
+            parts.append(text(px + 7, py + 4, f"{el}°", "muted", font_size="11"))
+        bounds = _bounds(self.exposure)
+        last_x = -1e9
+        for i, az in enumerate(bounds):
+            parts.append(
+                tag("polyline", "sect", points=self._poly(self._meridian(az, 0, 90)))
+            )
+            px, _ = self.project(az, 0)
+            # stagger labels that would overlap
+            row = 1 if px - last_x < 34 else 0
+            last_x = px if row == 0 else last_x
+            parts.append(
+                text(
+                    px,
+                    base + 18 + 14 * row,
+                    f"{az:g}°",
+                    "mono fg",
+                    text_anchor="middle",
+                )
+            )
+            if i + 1 < len(bounds):
+                mx, my = self.project((az + bounds[i + 1]) / 2, 0)
+                parts.append(
+                    text(
+                        mx,
+                        my - 6,
+                        str(i + 1),
+                        "fg",
+                        text_anchor="middle",
+                        font_weight="600",
+                    )
+                )
+        parts.append(
+            text(
+                self.cx,
+                base + 50,
+                "azimuth at the horizon · numbers: openings",
+                "muted",
+                text_anchor="middle",
+                font_size="12",
+            )
+        )
+        return parts
+
+    def sun_path(self, path: Sequence[Sun]) -> list[str]:
+        """A sun path: dashed, thick while the sun shines in."""
+        parts = []
+        for cls, keep in (
+            ("path", self.inside),
+            ("pathlit", lambda p: self.inside(p) and self.exposure.is_sunlit(*p)),
+        ):
+            for run in runs(path, keep):
+                parts.append(tag("polyline", cls, points=self._poly(run)))
+        return parts
+
+    def sun(self, sun: Sun) -> list[str]:
+        """The sun now, if it's in the picture."""
+        if not self.inside(sun):
+            return []
+        cx, cy = self.project(*sun)
+        return [tag("circle", "sun", cx=cx, cy=cy, r=9)]
+
+
+# --------------------------------------------------------------------------
+# Sky chart: azimuth x elevation
+
+
+class SkyChart:
+    """Coordinates and drawing of the limits on an azimuth/elevation chart."""
+
+    def __init__(
+        self,
+        exposure: SunExposure,
+        *,
+        el_max: float = 70,
+        x0: float = 60,
+        top: float = 70,
+        width: float = 640,
+        height: float = 300,
+    ) -> None:
+        """Lay out the chart, from just before the first boundary to after the last."""
+        self.exposure = exposure
+        bounds = _bounds(exposure)
+        self.az_min = max(0.0, bounds[0] - MARGIN)
+        self.az_max = min(360.0, bounds[-1] + MARGIN)
+        self.el_max = el_max
+        self.x0, self.x1 = x0, x0 + width
+        self.top, self.base = top, top + height
+
+    def x(self, azimuth: float) -> float:
+        """Horizontal position of an azimuth."""
+        f = (azimuth - self.az_min) / (self.az_max - self.az_min)
+        return self.x0 + f * (self.x1 - self.x0)
+
+    def y(self, elevation: float) -> float:
+        """Vertical position of an elevation, clipped to the chart."""
+        e = min(max(elevation, 0.0), self.el_max)
+        return self.base - e / self.el_max * (self.base - self.top)
+
+    def _line(self, points: Iterable[Sun], cls: str) -> str:
+        xy = ((self.x(a), self.y(e)) for a, e in points)
+        return f'<polyline class="{cls}" points="{pts(xy)}"/>'
+
+    def scene(self) -> list[str]:
+        """Grid, walls, sunlit areas, limits and opening boundaries."""
+        x0, x1, top, base = self.x0, self.x1, self.top, self.base
+        parts: list[str] = []
+        for el in range(0, int(self.el_max) + 1, 10):
+            parts.append(
+                f'<line class="grid" x1="{x0:.1f}" y1="{self.y(el):.1f}" '
+                f'x2="{x1:.1f}" y2="{self.y(el):.1f}"/>'
+            )
+            parts.append(
+                text(x0 - 8, self.y(el) + 4, f"{el}°", "muted", text_anchor="end")
+            )
+        step = 30 if self.az_max - self.az_min > 150 else 10
+        for az in range(
+            math.ceil(self.az_min / step) * step, int(self.az_max) + 1, step
+        ):
+            parts.append(
+                f'<line class="grid" x1="{self.x(az):.1f}" y1="{base:.1f}" '
+                f'x2="{self.x(az):.1f}" y2="{top:.1f}"/>'
+            )
+        parts.append(tag("line", "axis", x1=x0, y1=base, x2=x1, y2=base))
+        parts.append(
+            text(
+                x0 - 44,
+                (top + base) / 2,
+                "elevation",
+                "muted",
+                text_anchor="middle",
+                transform=f"rotate(-90 {x0 - 44:.1f} {(top + base) / 2:.1f})",
+            )
+        )
+        bounds = _bounds(self.exposure)
+        for a, b in ((self.az_min, bounds[0]), (bounds[-1], self.az_max)):
+            if b > a:
+                parts.append(
+                    f'<rect class="never" x="{self.x(a):.1f}" y="{top:.1f}" '
+                    f'width="{self.x(b) - self.x(a):.1f}" height="{base - top:.1f}"/>'
+                )
+        for a, b, i in _spans(self.exposure):
+            opening = self.exposure.openings[i]
+            azs = frange(a, b, 0.5)
+            lo = [
+                opening.above.elevation_at(az) if opening.above else 0.0 for az in azs
+            ]
+            hi = [
+                opening.below.elevation_at(az) if opening.below else self.el_max
+                for az in azs
+            ]
+            poly = [
+                *zip(azs, lo, strict=True),
+                *reversed(list(zip(azs, hi, strict=True))),
+            ]
+            xy = ((self.x(az), self.y(e)) for az, e in poly)
+            parts.append(tag("polygon", "lit", points=pts(xy)))
+            for limit in (opening.above, opening.below):
+                if limit:
+                    parts.append(
+                        self._line(
+                            [(az, limit.elevation_at(az)) for az in azs], "limit"
+                        )
+                    )
+        for i, az in enumerate(bounds):
+            parts.append(
+                f'<line class="sect" x1="{self.x(az):.1f}" y1="{base:.1f}" '
+                f'x2="{self.x(az):.1f}" y2="{top - 6:.1f}"/>'
+            )
+            parts.append(
+                text(
+                    self.x(az),
+                    base + 18 + 14 * (i % 2),
+                    f"{az:g}°",
+                    "mono fg",
+                    text_anchor="middle",
+                )
+            )
+        return parts
+
+    def sun_path(self, path: Sequence[Sun]) -> list[str]:
+        """A sun path: dashed, thick while the sun shines in."""
+
+        def inside(p: Sun) -> bool:
+            return p[1] > 0 and self.az_min <= p[0] <= self.az_max
+
+        parts = [self._line(run, "path") for run in runs(path, inside)]
+        parts += [
+            self._line(run, "pathlit")
+            for run in runs(path, lambda p: inside(p) and self.exposure.is_sunlit(*p))
+        ]
+        return parts
+
+    def sun(self, sun: Sun) -> list[str]:
+        """The sun now, if it's above the horizon and on the chart."""
+        azimuth, elevation = sun
+        if elevation <= 0 or not self.az_min <= azimuth <= self.az_max:
+            return []
+        if elevation > self.el_max:
+            return []
+        return [tag("circle", "sun", cx=self.x(azimuth), cy=self.y(elevation), r=9)]
+
+
+# --------------------------------------------------------------------------
+# The preview image
+
+
+def render(
+    exposure: SunExposure,
+    name: str,
+    *,
+    path: Sequence[Sun] = (),
+    sun: Sun | None = None,
+    caption: str = "",
+) -> str:
+    """The preview of a window as SVG: its view (or sky chart) with the sun.
+
+    - path: today's sun positions, in time order
+    - sun: the sun's position now
+    - caption: shown under the title, e.g. the time of the picture
+    """
+    parts: list[str] = []
+    picture: WindowView | FisheyeView | SkyChart
+    reach = WindowView.reach(exposure)
+    if reach <= MAX_VIEW:
+        picture = WindowView(exposure, top=112)
+        parts += picture.scene()
+        parts += picture.elevation_lines()
+        parts += picture.scales()
+        kind = "View out of the window"
+        bottom = picture.base + 34
+    elif reach <= MAX_FISHEYE:
+        picture = FisheyeView(exposure, top=96)
+        parts += picture.scene()
+        parts += picture.scales()
+        kind = "View out of the window (wide angle)"
+        bottom = picture.base + 56
+    else:
+        el_max = max([60.0, *(e + 5 for _a, e in path)])
+        picture = SkyChart(
+            exposure, top=112, el_max=min(90.0, math.ceil(el_max / 10) * 10)
+        )
+        parts += picture.scene()
+        kind = "Sky chart (azimuth × elevation)"
+        bottom = picture.base + 40
+    parts += picture.sun_path(path)
+    if sun is not None:
+        parts += picture.sun(sun)
+    width = picture.x1 + 30
+    parts.append(
+        text(16, 24, f"{name}: {kind}", "fg", font_weight="600", font_size="15")
+    )
+    legend = "dashed: today's sun path · thick: the sun shines in · dot: the sun now"
+    parts.append(text(16, 44, caption or legend, "muted"))
+    if caption:
+        parts.append(text(16, 62, legend, "muted", font_size="12"))
+    if sun is not None and sun[1] <= 0:
+        parts.append(
+            text(width - 16, 24, "sun below the horizon", "muted", text_anchor="end")
+        )
+    return svg(width, bottom + 10, f"{name}: {kind}", "", parts)

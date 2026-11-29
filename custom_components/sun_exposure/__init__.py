@@ -2,10 +2,10 @@
 
 Each window (or plant) is one config entry. Its forecast of sunlit periods
 (coordinator.py) is created here and kept in entry.runtime_data; the entry
-then sets up a binary sensor (binary_sensor.py), a calendar (calendar.py) and
-the forecast sensors (sensor.py). Windows configured in YAML are imported into
-config entries at startup (binary_sensor.async_setup_platform), so they get the
-same.
+then sets up a binary sensor (binary_sensor.py), a calendar (calendar.py),
+the forecast sensors (sensor.py) and a preview image (image.py). Windows
+configured in YAML are imported into config entries at startup
+(binary_sensor.async_setup_platform), so they get the same.
 
 Editing a window in the options flow reloads its entry automatically
 (config_flow.SunExposureOptionsFlow is an OptionsFlowWithReload).
@@ -22,7 +22,12 @@ from .const import CONF_OPENINGS
 from .coordinator import SunExposureForecast
 from .exposure import SunExposure
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.CALENDAR, Platform.SENSOR]
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.CALENDAR,
+    Platform.IMAGE,
+    Platform.SENSOR,
+]
 
 
 async def async_setup_entry(

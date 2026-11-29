@@ -20,10 +20,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from custom_components.sun_exposure.exposure import (  # noqa: E402
-    Horizon,
     Limit,
     SunExposure,
 )
+from custom_components.sun_exposure.preview import WindowView  # noqa: E402
 from tests.const import LIVING_ROOM  # noqa: E402
 
 LATITUDE = 47.0  # for the sun paths only
@@ -41,6 +41,9 @@ COMMON_STYLE = """
 }
 """
 
+# The configured points of the example's edges (tests/const.py), marked as dots
+POINTS = [(180, 50), (190, 62), (235, 40), (205, 12), (235, 20)]
+
 # Shared key: badge number -> (config, meaning)
 KEY = [
     ("above: [{ elevation: 3 }]", "forest far away: the horizon at 3°"),
@@ -49,12 +52,12 @@ KEY = [
         "balcony edge: a horizontal line through one point",
     ),
     (
-        "below: [{ azimuth: 195, elevation: 60 }, { azimuth: 235, elevation: 55 }]",
+        "below: [{ azimuth: 190, elevation: 62 }, { azimuth: 235, elevation: 40 }]",
         "own roof edge: an inclined line through two points"
         " (or one point with angle: 19.6)",
     ),
     (
-        "above: [{ azimuth: 205, elevation: 12 }, { azimuth: 235, elevation: 31 }]",
+        "above: [{ azimuth: 205, elevation: 12 }, { azimuth: 235, elevation: 20 }]",
         "neighbour's roof edge: inclined the other way"
         " (or one point with angle: -22.6)",
     ),
@@ -155,127 +158,39 @@ def limits(exposure: SunExposure) -> dict[str, Limit]:
 
 
 def window_view(exposure: SunExposure) -> str:
-    """What you see looking out of the window, edges as they appear."""
-    orientation = exposure.orientation
+    """What you see looking out of the window, edges as they appear.
+
+    The picture itself is the integration's own preview (WindowView); this
+    adds the example's names, badges and key.
+    """
     bounds = [opening.start for opening in exposure.openings]
     lim = limits(exposure)
     width, height = 760, 620
     x0, x1, base = 70, 720, 410  # plot left/right, y of the horizon (elevation 0)
-    span = 66  # degrees left/right of straight out
-    umax = math.tan(math.radians(span))
-    k = (x1 - x0) / (2 * umax)
     top = 96
+    view = WindowView(
+        exposure, span=66, x0=x0, top=top, height=base - top, plot_width=x1 - x0
+    )
+    left = exposure.orientation - view.span
 
-    def u(az: float) -> float:
-        return x0 + (math.tan(math.radians(az - orientation)) + umax) * k
-
-    def v(az: float, el: float) -> float:
-        # tan(profile angle): straight edges stay straight in this view
-        d = math.radians(az - orientation)
-        return base - math.tan(math.radians(el)) / math.cos(d) * k
-
-    def clip(py: float) -> float:
-        return min(max(py, top), base)
-
-    def edge(limit: Limit, a: float, b: float) -> list[tuple[float, float]]:
-        step = 0.25 if isinstance(limit, Horizon) else (b - a)
-        return [
-            (u(az), clip(v(az, limit.elevation_at(az)))) for az in frange(a, b, step)
-        ]
-
-    left, right = orientation - span, orientation + span
-    parts = [
-        f'<rect class="sky" x="{x0}" y="{top}" width="{x1 - x0}" '
-        f'height="{base - top}"/>'
-    ]
-
-    # Balcony (opening 1): everything above its edge
-    b = edge(lim["balcony"], left, bounds[1])
-    parts.append(
-        f'<polygon class="balcony" points="{pts([(x0, top), *b, (b[-1][0], top)])}"/>'
-    )
-    # Own roof (from opening 2): everything above the inclined edge
-    r = edge(lim["roof"], bounds[1], right)
-    parts.append(
-        f'<polygon class="roof" points="{pts([(r[0][0], top), *r, (x1, top)])}"/>'
-    )
-    # Neighbour's house (from opening 3)
-    n = edge(lim["neighbour"], bounds[2], right)
-    parts.append(
-        f'<polygon class="house" points="{pts([(n[0][0], base), *n, (x1, base)])}"/>'
-    )
-    # Forest on the horizon
-    f = edge(lim["forest"], left, right)
-    parts.append(
-        f'<polygon class="forest" points="{pts([(x0, base), *f, (x1, base)])}"/>'
-    )
-    # Walls on both sides
-    parts.append(
-        f'<rect class="wall" x="{x0}" y="{top}" width="{u(bounds[0]) - x0:.1f}" '
-        f'height="{base - top}"/>'
-    )
-    parts.append(
-        f'<rect class="wall" x="{u(bounds[-1]):.1f}" y="{top}" '
-        f'width="{x1 - u(bounds[-1]):.1f}" height="{base - top}"/>'
-    )
-    parts.append(
-        f'<rect class="frame" x="{x0}" y="{top}" width="{x1 - x0}" '
-        f'height="{base - top}"/>'
-    )
-
-    # Scales: elevation straight out (left), azimuth ticks (bottom)
-    mid_x = u(orientation)
-    parts.append(
-        f'<line class="out" x1="{mid_x:.1f}" y1="{top}" x2="{mid_x:.1f}" y2="{base}"/>'
-    )
-    for el in frange(0, 60, 10):
-        ty = base - math.tan(math.radians(el)) * k
-        parts.append(
-            f'<line class="tick" x1="{x0 - 6}" y1="{ty:.1f}" x2="{x0}" y2="{ty:.1f}"/>'
-        )
-        parts.append(text(x0 - 9, ty + 4, f"{el:.0f}°", "muted", text_anchor="end"))
-    parts.append(
-        text(
-            16,
-            (top + base) / 2,
-            "elevation, straight out",
-            "muted",
-            text_anchor="middle",
-            transform=f"rotate(-90 16 {(top + base) / 2})",
-        )
-    )
-    for az in frange(left + 6, right - 6, 10):
-        parts.append(
-            f'<line class="tick" x1="{u(az):.1f}" y1="{base}" '
-            f'x2="{u(az):.1f}" y2="{base + 5}"/>'
-        )
-
-    # Opening boundaries
-    for i, az in enumerate(bounds):
-        parts.append(
-            f'<line class="sect" x1="{u(az):.1f}" y1="{top - 6}" '
-            f'x2="{u(az):.1f}" y2="{base + 8}"/>'
-        )
-        parts.append(
-            text(u(az), base + 22, f"{az:.0f}°", "mono fg", text_anchor="middle")
-        )
-        if i + 1 < len(bounds):
-            mid = (u(az) + u(bounds[i + 1])) / 2
-            row = top - 12 - 18 * (i % 2)
-            parts.append(
-                text(
-                    mid,
-                    row,
-                    f"opening {i + 1}",
-                    "fg",
-                    text_anchor="middle",
-                    font_weight="600",
-                )
-            )
+    # CSS class of each opening's obstacle above (below limit) and below it
+    obstacle = {
+        (0, "below"): "balcony",
+        (1, "below"): "roof",
+        (2, "below"): "roof",
+        (2, "above"): "house",
+    }
+    parts = view.scene(lambda i, side: obstacle.get((i, side), "forest"))
+    parts += view.elevation_lines()
+    parts += view.scales()
+    # the configured points of the edges (KEY), on the lines they define
+    parts += view.points(POINTS)
 
     # Obstacle names
     def at(limit: str, az: float) -> tuple[float, float]:
-        return u(az), clip(v(az, lim[limit].elevation_at(az)))
+        return view.x(az), view.y(az, lim[limit].elevation_at(az))
+
+    u = view.x
 
     parts.append(
         text((x0 + u(bounds[0])) / 2, 230, "fin/wall", "wallt", text_anchor="middle")
@@ -283,7 +198,15 @@ def window_view(exposure: SunExposure) -> str:
     parts.append(
         text((u(bounds[-1]) + x1) / 2, 230, "fin/wall", "wallt", text_anchor="middle")
     )
-    parts.append(text(u(150), b[0][1] - 14, "balcony", "obstt", text_anchor="middle"))
+    parts.append(
+        text(
+            u(150),
+            at("balcony", left)[1] - 14,
+            "balcony",
+            "obstt",
+            text_anchor="middle",
+        )
+    )
     parts.append(text(u(218), top + 24, "own roof", "obstt", text_anchor="middle"))
     parts.append(
         text(
@@ -295,7 +218,13 @@ def window_view(exposure: SunExposure) -> str:
         )
     )
     parts.append(
-        text(u(145), f[0][1] - 26, "forest (far away)", "obstt", text_anchor="middle")
+        text(
+            u(145),
+            at("forest", left)[1] - 26,
+            "forest (far away)",
+            "obstt",
+            text_anchor="middle",
+        )
     )
 
     # Badges on the edges
@@ -338,7 +267,10 @@ def window_view(exposure: SunExposure) -> str:
 .house{fill:#e6dbd1;stroke:#8c6a4f;stroke-width:1.5}
 .forest{fill:#4c8a46;stroke:#2f5e2b;stroke-width:1}
 .obstt{fill:#1f2328;font-weight:600}.forestt{fill:#ffffff;font-size:11px}
+.elev{stroke:#0969da;stroke-opacity:.55;stroke-width:1;stroke-dasharray:1 3;fill:none}
+.elevt{fill:#0969da;font-size:11px}.pt{fill:#1f2328}
 @media (prefers-color-scheme: dark){
+  .elev{stroke:#4493f8}.elevt{fill:#4493f8}.pt{fill:#e6edf3}
   .sky{fill:#0c2d6b}.frame{stroke:#656c76}
   .out{stroke:#4493f8}.tick{stroke:#656c76}
   .wall{fill:#3d444d}.wallt{fill:#d1d9e0}
@@ -492,7 +424,7 @@ def sky_chart(exposure: SunExposure) -> str:
             )
         )
 
-    for az, el in ((180, 50), (190, 62), (235, 40), (205, 12), (235, 20)):
+    for az, el in POINTS:
         parts.append(f'<circle class="pt" cx="{x(az):.1f}" cy="{y(el):.1f}" r="4"/>')
     for n, (name, az) in enumerate(
         (("forest", 140), ("balcony", 150), ("roof", 222), ("neighbour", 220)), 1
