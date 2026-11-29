@@ -49,12 +49,12 @@ KEY = [
         "balcony edge: a horizontal line through one point",
     ),
     (
-        "below: [{ azimuth: 190, elevation: 62 }, { azimuth: 235, elevation: 40 }]",
+        "below: [{ azimuth: 195, elevation: 60 }, { azimuth: 235, elevation: 55 }]",
         "own roof edge: an inclined line through two points"
         " (or one point with angle: 19.6)",
     ),
     (
-        "above: [{ azimuth: 205, elevation: 12 }, { azimuth: 235, elevation: 20 }]",
+        "above: [{ azimuth: 205, elevation: 12 }, { azimuth: 235, elevation: 31 }]",
         "neighbour's roof edge: inclined the other way"
         " (or one point with angle: -22.6)",
     ),
@@ -278,10 +278,10 @@ def window_view(exposure: SunExposure) -> str:
         return u(az), clip(v(az, lim[limit].elevation_at(az)))
 
     parts.append(
-        text((x0 + u(bounds[0])) / 2, 230, "wall", "wallt", text_anchor="middle")
+        text((x0 + u(bounds[0])) / 2, 230, "fin/wall", "wallt", text_anchor="middle")
     )
     parts.append(
-        text((u(bounds[-1]) + x1) / 2, 230, "wall", "wallt", text_anchor="middle")
+        text((u(bounds[-1]) + x1) / 2, 230, "fin/wall", "wallt", text_anchor="middle")
     )
     parts.append(text(u(150), b[0][1] - 14, "balcony", "obstt", text_anchor="middle"))
     parts.append(text(u(218), top + 24, "own roof", "obstt", text_anchor="middle"))

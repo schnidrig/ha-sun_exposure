@@ -22,6 +22,43 @@ good weather integration (sunshine, cloud cover) works too: a little less precis
 because it describes your area rather than your roof, but still very good. See
 [Combining with real sunshine](#combining-with-real-sunshine).
 
+Contents
+- [Sun Exposure for Home Assistant](#sun-exposure-for-home-assistant)
+  - [Mandatory reading](#mandatory-reading)
+  - [Installation](#installation)
+  - [Azimuth and elevation](#azimuth-and-elevation)
+  - [How it works](#how-it-works)
+    - [1. Openings: where the view changes](#1-openings-where-the-view-changes)
+    - [2. In each opening: `above` and `below`](#2-in-each-opening-above-and-below)
+    - [3. The view out of the window: edges as lines](#3-the-view-out-of-the-window-edges-as-lines)
+    - [4. The result over the year: the sky chart](#4-the-result-over-the-year-the-sky-chart)
+  - [Configuration](#configuration)
+    - [In the UI](#in-the-ui)
+    - [From YAML, and the format of a window](#from-yaml-and-the-format-of-a-window)
+    - [Calendar: when the sun will come](#calendar-when-the-sun-will-come)
+    - [Forecast sensors: when, until when, and how long](#forecast-sensors-when-until-when-and-how-long)
+    - [Combining with real sunshine](#combining-with-real-sunshine)
+    - [Measuring your window](#measuring-your-window)
+    - [Plants and gardens](#plants-and-gardens)
+  - [The math](#the-math)
+    - [Profile angle](#profile-angle)
+    - [Horizon and horizontal line](#horizon-and-horizontal-line)
+    - [Inclined line](#inclined-line)
+    - [How the code computes it: great circles](#how-the-code-computes-it-great-circles)
+  - [Development](#development)
+  - [License](#license)
+
+
+## Mandatory reading
+This readme is way longer than absolutely needed. It explains how this integration works in detail for those interested. If you don't care and simply want to get started as fast as possible, then just read the following: 
+- [Installation](#installation)
+- [Openings: where the view changes](#1-openings-where-the-view-changes)
+- [In each opening: above and below](#2-in-each-opening-above-and-below)
+- [The view out of the window: edges as lines](#3-the-view-out-of-the-window-edges-as-lines)
+- [In the UI](#in-the-ui)
+- [Measuring your window](#measuring-your-window)
+- [Combining with real sunshine](#combining-with-real-sunshine) (if that is of interest)
+
 ## Installation
 
 **With HACS:** add `https://github.com/schnidrig/ha-sun_exposure` as a custom
@@ -130,7 +167,7 @@ the neighbour's roof `{ azimuth: 205, elevation: 12, angle: -22.6 }`, the same
 lines as their two points.
 
 An edge parallel to the window wall appears at its true slope. So for the gable
-edge of your own pitched roof (Satteldach) above a window in the gable wall,
+edge of your own pitched roof above a window in the gable wall,
 `angle` is simply the roof pitch, and one point on the edge is enough.
 
 ### 4. The result over the year: the sky chart
@@ -157,7 +194,7 @@ the forest: at a constant 3°, it's straight here and curved in the window view.
 
 ### In the UI
 
-Go to **Settings > Devices & services > Helpers > Create helper > Sun Exposure**,
+Go to **Settings > Devices & Services > Helpers > Create helper > Sun Exposure**,
 and choose **Step by step** or **Enter as YAML**.
 
 *Enter as YAML* takes the whole window at once, in the [format below](#from-yaml-and-the-format-of-a-window),
@@ -175,8 +212,7 @@ each opening and point, e.g. where or when you measured it; all of them can have
 several lines.
 
 Each window becomes its own entry with a sensor, and a [calendar](#calendar-when-the-sun-will-come)
-and [forecast sensors](#forecast-sensors-when-until-when-and-how-long) (disabled by default). To change a window later, open
-its entry and choose **Configure**: there you can edit the orientation, and the
+and [forecast sensors](#forecast-sensors-when-until-when-and-how-long) (disabled by default). To change a window later, right click its entry (**Settings > Devices & Services > Helpers**) then choose **Settings > Sun Exposure Options**: there you can edit the orientation, and the
 openings in the same format as YAML below.
 
 ### From YAML, and the format of a window
@@ -426,8 +462,9 @@ binary_sensor:
   to the window wall, the plane perpendicular to `orientation`. With only horizons
   and two-point edges, `orientation` doesn't matter, but it's still required.
 
-For a plant, the number you usually want is the hours of direct sun per day. Home
-Assistant's `history_stats` integration counts them from the sensor:
+For a plant, the number you usually want is the hours of direct sun per day. For that 
+just use: `sensor.<name>_sunlit_today`. However, if you want the hours so far today, 
+you can use Home Assistant's `history_stats` integration to count the hours from the sensor:
 
 ```yaml
 sensor:

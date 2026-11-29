@@ -123,10 +123,10 @@
 <text class="muted" x="84.0" y="523.0" font-size="12">balcony edge: a horizontal line through one point</text>
 <circle class="badge" cx="66.0" cy="544.0" r="10"/>
 <text class="badget" x="66.0" y="548.0" text-anchor="middle">3</text>
-<text class="mono fg" x="84.0" y="542.0">below: [{ azimuth: 190, elevation: 62 }, { azimuth: 235, elevation: 40 }]</text>
+<text class="mono fg" x="84.0" y="542.0">below: [{ azimuth: 195, elevation: 60 }, { azimuth: 235, elevation: 55 }]</text>
 <text class="muted" x="84.0" y="557.0" font-size="12">own roof edge: an inclined line through two points (or one point with angle: 19.6)</text>
 <circle class="badge" cx="66.0" cy="578.0" r="10"/>
 <text class="badget" x="66.0" y="582.0" text-anchor="middle">4</text>
-<text class="mono fg" x="84.0" y="576.0">above: [{ azimuth: 205, elevation: 12 }, { azimuth: 235, elevation: 20 }]</text>
+<text class="mono fg" x="84.0" y="576.0">above: [{ azimuth: 205, elevation: 12 }, { azimuth: 235, elevation: 31 }]</text>
 <text class="muted" x="84.0" y="591.0" font-size="12">neighbour's roof edge: inclined the other way (or one point with angle: -22.6)</text>
 </svg>

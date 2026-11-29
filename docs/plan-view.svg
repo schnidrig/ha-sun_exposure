@@ -89,9 +89,9 @@
 
   <!-- Walls that block everything -->
   <line class="wallx" x1="540" y1="122" x2="540" y2="236"/>
-  <text class="muted" x="548" y="228">wall</text>
+  <text class="muted" x="548" y="228">fin/wall</text>
   <line class="wallx" x1="140" y1="122" x2="140" y2="236"/>
-  <text class="muted" x="132" y="228" text-anchor="end">wall</text>
+  <text class="muted" x="132" y="228" text-anchor="end">fin/wall</text>
 
   <!-- House and window -->
   <rect class="house" x="-2" y="-2" width="684" height="122"/>
