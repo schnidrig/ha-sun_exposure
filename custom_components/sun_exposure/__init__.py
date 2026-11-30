@@ -7,6 +7,12 @@ the forecast sensors (sensor.py) and a preview image (image.py). Windows
 configured in YAML are imported into config entries at startup
 (binary_sensor.async_setup_platform), so they get the same.
 
+A sunshine detector is a config entry too (kind "sunshine"), with its
+sources (PV strings, light sensors) as subentries. Its monitor (sunshine.py)
+is kept in entry.runtime_data; it sets up binary sensors, sensors and
+buttons. Adding, editing or removing a source, or changing its options,
+reloads it (an update listener; detectors' options flow doesn't reload).
+
 The integration also provides an overview dashboard of all windows' preview
 images (dashboard.py), set up once, not per window.
 
@@ -20,18 +26,27 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_OPENINGS, DOMAIN
 from .coordinator import SunExposureForecast
 from .dashboard import async_register_strategy
+from .entity import sunshine_device
 from .exposure import SunExposure
+from .schema import is_sunshine
+from .sunshine import SunshineMonitor
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.CALENDAR,
     Platform.IMAGE,
+    Platform.SENSOR,
+]
+
+SUNSHINE_PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
     Platform.SENSOR,
 ]
 
@@ -47,16 +62,33 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry[SunExposureForecast]
+    hass: HomeAssistant, entry: ConfigEntry[SunExposureForecast | SunshineMonitor]
 ) -> bool:
-    """Set up the forecast and the entities of one window."""
-    if CONF_OPENINGS not in {**entry.data, **entry.options}:
+    """Set up the forecast and the entities of one window, or a detector."""
+    config = {**entry.data, **entry.options}
+    if is_sunshine(config):
+        monitor = SunshineMonitor(hass, entry)
+        # The detector's device first: its sources' devices link to it.
+        monitor.device_id = (
+            dr.async_get(hass)
+            .async_get_or_create(
+                config_entry_id=entry.entry_id,
+                **sunshine_device(entry.entry_id, monitor.name),
+            )
+            .id
+        )
+        await monitor.async_start()
+        entry.runtime_data = monitor
+        entry.async_on_unload(monitor.async_stop)
+        entry.async_on_unload(entry.add_update_listener(_async_reload))
+        await hass.config_entries.async_forward_entry_setups(entry, SUNSHINE_PLATFORMS)
+        return True
+    if CONF_OPENINGS not in config:
         # Entries added with the placeholder flow of early versions are empty.
         raise ConfigEntryError(
             "This entry has no window; it was added by an earlier version."
             " Delete it and add the window again."
         )
-    config = {**entry.data, **entry.options}
     forecast = SunExposureForecast(hass, SunExposure(config), config[CONF_NAME])
     await forecast.async_start()
     entry.runtime_data = forecast
@@ -65,8 +97,18 @@ async def async_setup_entry(
     return True
 
 
+async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload a detector after its options or sources changed."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
 async def async_unload_entry(
-    hass: HomeAssistant, entry: ConfigEntry[SunExposureForecast]
+    hass: HomeAssistant, entry: ConfigEntry[SunExposureForecast | SunshineMonitor]
 ) -> bool:
-    """Remove the entities of one window (the forecast stops via async_on_unload)."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    """Remove the entities of one window or detector.
+
+    The forecast or monitor stops via async_on_unload.
+    """
+    sunshine = is_sunshine({**entry.data, **entry.options})
+    platforms = SUNSHINE_PLATFORMS if sunshine else PLATFORMS
+    return await hass.config_entries.async_unload_platforms(entry, platforms)

@@ -12,3 +12,27 @@ CONF_ELEVATION = "elevation"
 CONF_ANGLE = "angle"  # slope of an inclined edge, instead of a second point
 CONF_DESCRIPTION = "description"  # free text about the window, may be multi-line
 CONF_NOTE = "note"  # free text on an opening or a point, may be multi-line
+
+# Kind of entry: a window (no kind, for compatibility) or a sunshine detector
+CONF_KIND = "kind"
+KIND_SUNSHINE = "sunshine"
+
+# Sunshine detector (see sunshine.py). The detector itself has fallbacks and
+# thresholds; its sources are subentries, of these types:
+SOURCE_PV = "pv"  # a PV string: power sensor, planes
+SOURCE_LUX = "lux"  # a light sensor: illuminance sensor, one plane
+CONF_FALLBACK = "fallback"  # binary sensors to ask, in order, when no source can tell
+CONF_ON_INDEX = "on_index"  # %
+CONF_OFF_INDEX = "off_index"  # %
+CONF_OFF_DELAY = "off_delay"  # minutes
+CONF_MIN_ELEVATION = "min_elevation"  # degrees
+# A source's sensor is CONF_ENTITY_ID; a plane faces CONF_AZIMUTH
+CONF_TILT = "tilt"
+CONF_PEAK_POWER = "peak_power"  # kWp
+# Overrides of the calibration (absent: automatic)
+CONF_PERFORMANCE_RATIO = "performance_ratio"  # PV, %
+CONF_LUX_FACTOR = "lux_factor"  # light sensor, lx per W/m²
+CONF_SATURATION = "saturation"  # light sensor, lx
+
+# Window: the binary sensor that says whether the sun is actually shining
+CONF_SUNSHINE = "sunshine"

@@ -29,7 +29,7 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.const import CONF_NAME
+from homeassistant.const import CONF_ENTITY_ID, CONF_NAME
 import homeassistant.helpers.config_validation as cv
 
 from .const import (
@@ -39,9 +39,22 @@ from .const import (
     CONF_BELOW,
     CONF_DESCRIPTION,
     CONF_ELEVATION,
+    CONF_FALLBACK,
+    CONF_KIND,
+    CONF_LUX_FACTOR,
+    CONF_MIN_ELEVATION,
     CONF_NOTE,
+    CONF_OFF_DELAY,
+    CONF_OFF_INDEX,
+    CONF_ON_INDEX,
     CONF_OPENINGS,
     CONF_ORIENTATION,
+    CONF_PEAK_POWER,
+    CONF_PERFORMANCE_RATIO,
+    CONF_SATURATION,
+    CONF_SUNSHINE,
+    CONF_TILT,
+    KIND_SUNSHINE,
 )
 from .exposure import SunExposure
 
@@ -100,6 +113,9 @@ WINDOW_FIELDS: dict[vol.Marker, Any] = {
     vol.Required(CONF_NAME): cv.string,
     vol.Required(CONF_ORIENTATION): vol.Coerce(float),
     vol.Optional(CONF_DESCRIPTION): TEXT,
+    # The binary sensor that says whether the sun is actually shining (such
+    # as a sunshine detector); empty when the user cleared it
+    vol.Optional(CONF_SUNSHINE): vol.Any("", cv.entity_id),
     # At least one opening and the end marker after it.
     vol.Required(CONF_OPENINGS): vol.All(
         cv.ensure_list, [OPENING_SCHEMA], vol.Length(min=2)
@@ -118,3 +134,78 @@ def validate_geometry(config: dict[str, Any]) -> dict[str, Any]:
 
 # A complete window, as stored in a config entry.
 WINDOW_SCHEMA = vol.All(vol.Schema(WINDOW_FIELDS), validate_geometry)
+
+
+# A sunshine detector (see sunshine.py), as stored in a config entry: its
+# name; the rest is in the options and the sources (subentries).
+SUNSHINE_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_KIND): KIND_SUNSHINE,
+        vol.Required(CONF_NAME): vol.All(cv.string, str.strip, vol.Length(min=1)),
+    }
+)
+
+
+def _thresholds_in_order(options: dict[str, Any]) -> dict[str, Any]:
+    if options[CONF_OFF_INDEX] >= options[CONF_ON_INDEX]:
+        raise vol.Invalid("the off threshold must be below the on threshold")
+    return options
+
+
+# A detector's options, with the default thresholds (see detection.Thresholds)
+SUNSHINE_OPTIONS_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Optional(CONF_FALLBACK, default=list): vol.All(
+                cv.ensure_list, [cv.entity_id]
+            ),
+            vol.Optional(CONF_ON_INDEX, default=65): vol.All(
+                vol.Coerce(float), vol.Range(1, 200)
+            ),
+            vol.Optional(CONF_OFF_INDEX, default=50): vol.All(
+                vol.Coerce(float), vol.Range(0, 200)
+            ),
+            vol.Optional(CONF_OFF_DELAY, default=5): vol.All(
+                vol.Coerce(float), vol.Range(0, 120)
+            ),
+            vol.Optional(CONF_MIN_ELEVATION, default=8): vol.All(
+                vol.Coerce(float), vol.Range(0, 60)
+            ),
+        }
+    ),
+    _thresholds_in_order,
+)
+
+AZIMUTH_RANGE = vol.All(vol.Coerce(float), vol.Range(0, 360))
+TILT_RANGE = vol.All(vol.Coerce(float), vol.Range(0, 90))
+POSITIVE = vol.All(vol.Coerce(float), vol.Range(min=0, min_included=False))
+
+# A PV string (subentry): its power sensor, where its panels face, how steep
+# they are, and their peak power
+PV_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_ENTITY_ID): cv.entity_id,
+        vol.Required(CONF_AZIMUTH): AZIMUTH_RANGE,
+        vol.Required(CONF_TILT): TILT_RANGE,
+        vol.Required(CONF_PEAK_POWER): POSITIVE,
+        vol.Optional(CONF_PERFORMANCE_RATIO): vol.All(
+            vol.Coerce(float), vol.Range(1, 200)
+        ),
+    }
+)
+
+# A light sensor (subentry): its illuminance sensor and its plane
+LUX_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_ENTITY_ID): cv.entity_id,
+        vol.Required(CONF_AZIMUTH): AZIMUTH_RANGE,
+        vol.Required(CONF_TILT): TILT_RANGE,
+        vol.Optional(CONF_LUX_FACTOR): POSITIVE,
+        vol.Optional(CONF_SATURATION): POSITIVE,
+    }
+)
+
+
+def is_sunshine(config: dict[str, Any]) -> bool:
+    """Whether an entry's config is a sunshine detector (else a window)."""
+    return config.get(CONF_KIND) == KIND_SUNSHINE

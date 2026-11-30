@@ -21,35 +21,64 @@ as YAML (schema.py) and stored in the entry in the same shape as YAML.
 The import step takes a window configured in YAML (see
 binary_sensor.async_setup_platform) and creates its entry in one go.
 
-The options flow edits an existing window: the orientation, and the openings
-in Home Assistant's YAML editor field.
+The options flow edits an existing window: the orientation, the openings in
+Home Assistant's YAML editor field, and the sunshine sensor that turns on
+"Sun shining in".
+
+The menu also adds a sunshine detector (sunshine.py): its name and fallback
+sensors (sunshine), then its first source, a PV string (sunshine_pv) or a
+light sensor (sunshine_lux). The sources are subentries of the detector.
+
+Sun Exposure is a helper, so users reach a detector through its helper
+settings, which open the options flow: a menu to edit the detector's
+settings (the fallback sensors and, in an advanced section, the thresholds),
+add a PV string or a light sensor, edit a source, or remove one. The same
+can be done with the subentry flows (SourceSubentryFlow), where the frontend
+shows them. Only editing a source has the fields that override its
+calibration, with what the calibration found: when adding one, there's
+nothing calibrated yet. The thresholds aren't calibrated.
 """
 
 from __future__ import annotations
 
+from types import MappingProxyType
 from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
+from homeassistant.components.sensor import (
+    DOMAIN as SENSOR_DOMAIN,
+    SensorDeviceClass,
+)
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentry,
+    ConfigSubentryFlow,
     OptionsFlowWithReload,
+    SubentryFlowResult,
 )
-from homeassistant.const import CONF_NAME, CONF_PLATFORM
+from homeassistant.const import CONF_ENTITY_ID, CONF_NAME, CONF_PLATFORM
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
     ObjectSelector,
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
 )
+import homeassistant.util.dt as dt_util
 
 from .const import (
     CONF_ABOVE,
@@ -58,13 +87,37 @@ from .const import (
     CONF_BELOW,
     CONF_DESCRIPTION,
     CONF_ELEVATION,
+    CONF_FALLBACK,
+    CONF_KIND,
+    CONF_LUX_FACTOR,
+    CONF_MIN_ELEVATION,
     CONF_NOTE,
+    CONF_OFF_DELAY,
+    CONF_OFF_INDEX,
+    CONF_ON_INDEX,
     CONF_OPENINGS,
     CONF_ORIENTATION,
+    CONF_PEAK_POWER,
+    CONF_PERFORMANCE_RATIO,
+    CONF_SATURATION,
+    CONF_SUNSHINE,
+    CONF_TILT,
     DOMAIN,
+    KIND_SUNSHINE,
+    SOURCE_LUX,
+    SOURCE_PV,
 )
+from .detection import CALIBRATION_MIN_HOURS
 from .exposure import make_limit
-from .schema import WINDOW_SCHEMA
+from .schema import (
+    LUX_SCHEMA,
+    PV_SCHEMA,
+    SUNSHINE_OPTIONS_SCHEMA,
+    SUNSHINE_SCHEMA,
+    WINDOW_SCHEMA,
+    is_sunshine,
+)
+from .sunshine import Source, SunshineMonitor
 
 # Second point of an inclined edge; in the stored config it's simply the
 # second entry of the limit's list of points.
@@ -107,6 +160,219 @@ ANGLE = _degrees(-89, 89)
 
 # Free text (window description, notes), as a multi-line text box
 TEXT = TextSelector(TextSelectorConfig(multiline=True))
+
+TILT = _degrees(0, 90)
+PEAK_POWER = NumberSelector(
+    NumberSelectorConfig(
+        min=0.01, step=0.01, unit_of_measurement="kWp", mode=NumberSelectorMode.BOX
+    )
+)
+POWER_SENSOR = EntitySelector(
+    EntitySelectorConfig(domain=SENSOR_DOMAIN, device_class=SensorDeviceClass.POWER)
+)
+LIGHT_SENSOR = EntitySelector(
+    EntitySelectorConfig(
+        domain=SENSOR_DOMAIN, device_class=SensorDeviceClass.ILLUMINANCE
+    )
+)
+BINARY_SENSOR = EntitySelector(EntitySelectorConfig(domain=BINARY_SENSOR_DOMAIN))
+BINARY_SENSORS = EntitySelector(
+    EntitySelectorConfig(domain=BINARY_SENSOR_DOMAIN, multiple=True)
+)
+
+
+def _number(unit: str, minimum: float, maximum: float, step: float) -> NumberSelector:
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=minimum,
+            max=maximum,
+            step=step,
+            unit_of_measurement=unit,
+            mode=NumberSelectorMode.BOX,
+        )
+    )
+
+
+CONF_ADVANCED = "advanced"  # section of the detector's options
+CONF_SOURCE = "source"  # the source to edit or remove, in the options flow
+
+
+def _suggested(current: dict[str, Any], key: str) -> dict[str, Any]:
+    """Prefill a field that can be left empty (suggested, not default)."""
+    return {"suggested_value": current.get(key)}
+
+
+def _source_schema(
+    kind: str, current: dict[str, Any], *, overrides: bool = False
+) -> vol.Schema:
+    """The form of a source: a PV string or a light sensor, prefilled.
+
+    With `overrides` (editing a source), also the fields that override its
+    calibration. Not when adding one: there's no calibration to override yet.
+    """
+    fields: dict[vol.Marker, Any] = {
+        vol.Required(CONF_NAME, description=_suggested(current, CONF_NAME)): (
+            TextSelector()
+        ),
+        vol.Required(CONF_ENTITY_ID, description=_suggested(current, CONF_ENTITY_ID)): (
+            POWER_SENSOR if kind == SOURCE_PV else LIGHT_SENSOR
+        ),
+    }
+    if kind == SOURCE_PV:
+        fields.update(
+            {
+                vol.Required(CONF_AZIMUTH, default=current.get(CONF_AZIMUTH, 180)): (
+                    AZIMUTH
+                ),
+                vol.Required(CONF_TILT, default=current.get(CONF_TILT, 30)): TILT,
+                vol.Required(
+                    CONF_PEAK_POWER, description=_suggested(current, CONF_PEAK_POWER)
+                ): PEAK_POWER,
+            }
+        )
+        if overrides:
+            fields[
+                vol.Optional(
+                    CONF_PERFORMANCE_RATIO,
+                    description=_suggested(current, CONF_PERFORMANCE_RATIO),
+                )
+            ] = _number("%", 1, 200, 0.1)
+    else:
+        fields.update(
+            {
+                vol.Required(CONF_AZIMUTH, default=current.get(CONF_AZIMUTH, 180)): (
+                    AZIMUTH
+                ),
+                vol.Required(CONF_TILT, default=current.get(CONF_TILT, 0)): TILT,
+            }
+        )
+        if overrides:
+            fields.update(
+                {
+                    vol.Optional(
+                        CONF_LUX_FACTOR,
+                        description=_suggested(current, CONF_LUX_FACTOR),
+                    ): _number("lx/(W/m²)", 0.01, 100000, 0.01),
+                    vol.Optional(
+                        CONF_SATURATION,
+                        description=_suggested(current, CONF_SATURATION),
+                    ): _number("lx", 1, 10000000, 1),
+                }
+            )
+    return vol.Schema(fields)
+
+
+def _source_input(kind: str, user_input: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """The name and the validated data of a source, from its form.
+
+    Raises vol.Invalid. Override fields left empty are absent: automatic.
+    """
+    name = str(user_input.get(CONF_NAME, "")).strip()
+    if not name:
+        raise vol.Invalid("the name can't be empty")
+    if kind == SOURCE_PV:
+        keys: tuple[str, ...] = (
+            CONF_ENTITY_ID,
+            CONF_AZIMUTH,
+            CONF_TILT,
+            CONF_PEAK_POWER,
+            CONF_PERFORMANCE_RATIO,
+        )
+        schema = PV_SCHEMA
+    else:
+        keys = (
+            CONF_ENTITY_ID,
+            CONF_AZIMUTH,
+            CONF_TILT,
+            CONF_LUX_FACTOR,
+            CONF_SATURATION,
+        )
+        schema = LUX_SCHEMA
+    data = {key: user_input[key] for key in keys if user_input.get(key) is not None}
+    return name, schema(data)
+
+
+def _source_values(subentry: ConfigSubentry) -> dict[str, Any]:
+    """A source's stored data as form values (to prefill its form)."""
+    return {CONF_NAME: subentry.title, **subentry.data}
+
+
+def _calibration_text(kind: str, source: Source | None) -> str:
+    """What the calibration found, for the form's description."""
+    if source is None:
+        return (
+            "Once added, it calibrates itself from the sensor's history. To see"
+            " what the calibration found, and to override it, open the"
+            " detector's settings and choose Edit a source."
+        )
+    calibration = source.calibration
+    if not calibration.calibrated:
+        found = (
+            f"not calibrated yet (it needs {CALIBRATION_MIN_HOURS} hours with"
+            f" the sun well on the source, and has {calibration.hours}), so the"
+            f" default is used, {_scale_text(kind, source.default_scale)}"
+        )
+    else:
+        when = (
+            f", on {dt_util.as_local(calibration.at):%Y-%m-%d %H:%M}"
+            if calibration.at
+            else ""
+        )
+        found = (
+            f"{_scale_text(kind, calibration.scale)} from"
+            f" {calibration.hours} hours{when}"
+        )
+    text = f"Calibration found: {found}."
+    if kind == SOURCE_LUX:
+        saturation = calibration.saturation
+        text += (
+            f" Saturation found: {saturation:g} lx."
+            if saturation is not None
+            else " No saturation found."
+        )
+    return text
+
+
+def _validate_source(
+    entry: ConfigEntry,
+    kind: str,
+    user_input: dict[str, Any],
+    editing: ConfigSubentry | None,
+) -> tuple[str, dict[str, Any], dict[str, str], str]:
+    """Validate a source's form for a detector: name, data, errors, details.
+
+    Each sensor can be a source of a detector only once (the subentry's
+    unique ID is its entity ID).
+    """
+    try:
+        name, data = _source_input(kind, user_input)
+    except vol.Invalid as err:
+        return "", {}, {"base": "invalid_source"}, str(err)
+    taken = any(
+        other.unique_id == data[CONF_ENTITY_ID]
+        and (editing is None or other.subentry_id != editing.subentry_id)
+        for other in entry.subentries.values()
+    )
+    if taken:
+        return name, data, {CONF_ENTITY_ID: "source_configured"}, ""
+    return name, data, {}, ""
+
+
+def _running_source(entry: ConfigEntry, subentry: ConfigSubentry) -> Source | None:
+    """The running source of a subentry, for its calibration."""
+    if entry.state is not ConfigEntryState.LOADED:
+        return None
+    monitor: SunshineMonitor = entry.runtime_data
+    return monitor.sources.get(subentry.subentry_id)
+
+
+def _scale_text(kind: str, scale: float | None) -> str:
+    if scale is None:
+        return "none"
+    if kind == SOURCE_PV:
+        return f"a performance ratio of {scale * 100:.1f}%"
+    return f"{scale:.1f} lx per W/m²"
+
 
 SHAPE_SELECTOR = SelectSelector(
     SelectSelectorConfig(
@@ -195,6 +461,9 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
         self._current: dict[str, Any] = {}  # the opening being entered
         self._shapes: dict[str, str] = {}  # shape of its above/below limit
         self._pending: list[str] = []  # its limits still to enter
+        # A sunshine detector being added, before its first source
+        self._detector: dict[str, Any] = {}
+        self._fallback: list[str] = []
 
     @staticmethod
     @callback
@@ -220,7 +489,109 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Choose: step by step, or the whole window as YAML."""
-        return self.async_show_menu(step_id="user", menu_options=["guided", "yaml"])
+        return self.async_show_menu(
+            step_id="user", menu_options=["guided", "yaml", "sunshine"]
+        )
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: ConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        """A detector's sources: PV strings and light sensors. Windows: none."""
+        if not is_sunshine({**config_entry.data, **config_entry.options}):
+            return {}
+        return {SOURCE_PV: PvSubentryFlow, SOURCE_LUX: LuxSubentryFlow}
+
+    async def async_step_sunshine(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """A sunshine detector: its name and fallback sensors."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                detector = SUNSHINE_SCHEMA(
+                    {CONF_KIND: KIND_SUNSHINE, CONF_NAME: user_input[CONF_NAME]}
+                )
+            except vol.Invalid:
+                errors[CONF_NAME] = "empty_name"
+            else:
+                if await self.async_set_unique_id(
+                    f"{DOMAIN}_sunshine_{detector[CONF_NAME]}"
+                ):
+                    return self.async_abort(reason="sunshine_configured")
+                self._detector = detector
+                self._fallback = list(user_input.get(CONF_FALLBACK, []))
+                return await self.async_step_sunshine_source()
+
+        return self.async_show_form(
+            step_id="sunshine",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_NAME, default="Sunshine"): TextSelector(),
+                    vol.Optional(CONF_FALLBACK): BINARY_SENSORS,
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_sunshine_source(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Menu: the detector's first source is a PV string or a light sensor."""
+        return self.async_show_menu(
+            step_id="sunshine_source", menu_options=["sunshine_pv", "sunshine_lux"]
+        )
+
+    async def async_step_sunshine_pv(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The detector's first source: a PV string."""
+        return await self._first_source(SOURCE_PV, "sunshine_pv", user_input)
+
+    async def async_step_sunshine_lux(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The detector's first source: a light sensor."""
+        return await self._first_source(SOURCE_LUX, "sunshine_lux", user_input)
+
+    async def _first_source(
+        self, kind: str, step_id: str, user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
+        """Ask for the first source, then create the detector with it."""
+        errors: dict[str, str] = {}
+        details = ""
+        current: dict[str, Any] = {}
+        if user_input is not None:
+            try:
+                name, data = _source_input(kind, user_input)
+            except vol.Invalid as err:
+                errors["base"] = "invalid_source"
+                details = str(err)
+            else:
+                return self.async_create_entry(
+                    title=self._detector[CONF_NAME],
+                    data=self._detector,
+                    options=SUNSHINE_OPTIONS_SCHEMA({CONF_FALLBACK: self._fallback}),
+                    subentries=[
+                        {
+                            "data": data,
+                            "subentry_type": kind,
+                            "title": name,
+                            "unique_id": data[CONF_ENTITY_ID],
+                        }
+                    ],
+                )
+            current = user_input
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=_source_schema(kind, current),
+            errors=errors,
+            description_placeholders={
+                "details": details,
+                "calibration": _calibration_text(kind, None),
+            },
+        )
 
     async def async_step_yaml(
         self, user_input: dict[str, Any] | None = None
@@ -452,16 +823,24 @@ for _limit in (CONF_ABOVE, CONF_BELOW):
 
 
 class SunExposureOptionsFlow(OptionsFlowWithReload):
-    """Edit a window: the description, the orientation, and the openings as YAML.
+    """Edit a window or a sunshine detector.
 
-    The name stays fixed, because the sensor's unique ID is based on it.
+    A window: the description, the orientation, the openings as YAML, and
+    the sunshine sensor. The name stays fixed, because the sensors' unique IDs
+    are based on it. A detector: a menu for its settings and its sources.
     """
+
+    _editing: ConfigSubentry  # the source being edited
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show the window's settings; validate and store the changes."""
         current = {**self.config_entry.data, **self.config_entry.options}
+        if is_sunshine(current):
+            # A detector reloads by its update listener (sources change too).
+            self.automatic_reload = False
+            return await self.async_step_sunshine_menu()
         errors: dict[str, str] = {}
         details = ""
         if user_input is not None:
@@ -480,11 +859,13 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
             else:
                 # The description is stored even when empty, so that clearing
                 # it overrides one from the config flow (in entry.data).
+                # Same for the sunshine sensor.
                 return self.async_create_entry(
                     data={
                         CONF_DESCRIPTION: description,
                         CONF_ORIENTATION: window[CONF_ORIENTATION],
                         CONF_OPENINGS: window[CONF_OPENINGS],
+                        CONF_SUNSHINE: user_input.get(CONF_SUNSHINE) or "",
                     }
                 )
             current = {**current, **user_input}
@@ -506,8 +887,291 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                     vol.Required(
                         CONF_OPENINGS, default=current[CONF_OPENINGS]
                     ): ObjectSelector(),
+                    vol.Optional(
+                        CONF_SUNSHINE,
+                        description={
+                            "suggested_value": current.get(CONF_SUNSHINE) or None
+                        },
+                    ): BINARY_SENSOR,
                 }
             ),
             errors=errors,
             description_placeholders={"details": details},
         )
+
+    async def async_step_sunshine_menu(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """A detector's settings: the detector itself, or its sources."""
+        options = ["sunshine", "add_pv", "add_lux"]
+        if self.config_entry.subentries:
+            options += ["edit_source", "remove_source"]
+        return self.async_show_menu(step_id="sunshine_menu", menu_options=options)
+
+    def _done(self) -> ConfigFlowResult:
+        """Finish after changing the sources (the options stay as they are).
+
+        Changing a source fires the detector's update listener, which
+        reloads it.
+        """
+        return self.async_create_entry(data=dict(self.config_entry.options))
+
+    def _source_selector(self) -> SelectSelector:
+        """Choose one of the detector's sources."""
+        return SelectSelector(
+            SelectSelectorConfig(
+                options=[
+                    SelectOptionDict(
+                        value=subentry_id,
+                        label=f"{subentry.title} ("
+                        + (
+                            "PV string"
+                            if subentry.subentry_type == SOURCE_PV
+                            else "light sensor"
+                        )
+                        + ")",
+                    )
+                    for subentry_id, subentry in self.config_entry.subentries.items()
+                ],
+                mode=SelectSelectorMode.LIST,
+            )
+        )
+
+    async def async_step_add_pv(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Add a PV string."""
+        return await self._add_source(SOURCE_PV, "add_pv", user_input)
+
+    async def async_step_add_lux(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Add a light sensor."""
+        return await self._add_source(SOURCE_LUX, "add_lux", user_input)
+
+    async def _add_source(
+        self, kind: str, step_id: str, user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        details = ""
+        current: dict[str, Any] = {}
+        if user_input is not None:
+            name, data, errors, details = _validate_source(
+                self.config_entry, kind, user_input, None
+            )
+            if not errors:
+                self.hass.config_entries.async_add_subentry(
+                    self.config_entry,
+                    ConfigSubentry(
+                        data=MappingProxyType(data),
+                        subentry_type=kind,
+                        title=name,
+                        unique_id=data[CONF_ENTITY_ID],
+                    ),
+                )
+                return self._done()
+            current = user_input
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=_source_schema(kind, current),
+            errors=errors,
+            description_placeholders={
+                "details": details,
+                "calibration": _calibration_text(kind, None),
+            },
+        )
+
+    async def async_step_edit_source(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the source to edit."""
+        if user_input is not None:
+            self._editing = self.config_entry.subentries[user_input[CONF_SOURCE]]
+            return await self.async_step_source()
+        return self.async_show_form(
+            step_id="edit_source",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_SOURCE): self._source_selector()}
+            ),
+        )
+
+    async def async_step_source(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Edit a source, with what its calibration found and the overrides."""
+        subentry = self._editing
+        kind = subentry.subentry_type
+        errors: dict[str, str] = {}
+        details = ""
+        current = _source_values(subentry)
+        if user_input is not None:
+            name, data, errors, details = _validate_source(
+                self.config_entry, kind, user_input, subentry
+            )
+            if not errors:
+                self.hass.config_entries.async_update_subentry(
+                    self.config_entry,
+                    subentry,
+                    title=name,
+                    data=data,
+                    unique_id=data[CONF_ENTITY_ID],
+                )
+                return self._done()
+            current = user_input
+        return self.async_show_form(
+            step_id="source",
+            data_schema=_source_schema(kind, current, overrides=True),
+            errors=errors,
+            description_placeholders={
+                "name": subentry.title,
+                "details": details,
+                "calibration": _calibration_text(
+                    kind, _running_source(self.config_entry, subentry)
+                ),
+            },
+        )
+
+    async def async_step_remove_source(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose a source to remove, and remove it."""
+        if user_input is not None:
+            self.hass.config_entries.async_remove_subentry(
+                self.config_entry, user_input[CONF_SOURCE]
+            )
+            return self._done()
+        return self.async_show_form(
+            step_id="remove_source",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_SOURCE): self._source_selector()}
+            ),
+        )
+
+    async def async_step_sunshine(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Edit a detector: the fallback sensors, and the thresholds."""
+        current = SUNSHINE_OPTIONS_SCHEMA(dict(self.config_entry.options))
+        errors: dict[str, str] = {}
+        details = ""
+        if user_input is not None:
+            # Cleared fallbacks are left out of the input: store them empty.
+            options = {
+                CONF_FALLBACK: user_input.get(CONF_FALLBACK, []),
+                **user_input.get(CONF_ADVANCED, {}),
+            }
+            try:
+                return self.async_create_entry(data=SUNSHINE_OPTIONS_SCHEMA(options))
+            except vol.Invalid as err:
+                errors["base"] = "invalid_thresholds"
+                details = str(err)
+                current = {**current, **options}
+
+        return self.async_show_form(
+            step_id="sunshine",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_FALLBACK, description=_suggested(current, CONF_FALLBACK)
+                    ): BINARY_SENSORS,
+                    vol.Required(CONF_ADVANCED): section(
+                        vol.Schema(
+                            {
+                                vol.Required(
+                                    CONF_ON_INDEX, default=current[CONF_ON_INDEX]
+                                ): _number("%", 1, 200, 1),
+                                vol.Required(
+                                    CONF_OFF_INDEX, default=current[CONF_OFF_INDEX]
+                                ): _number("%", 0, 200, 1),
+                                vol.Required(
+                                    CONF_OFF_DELAY, default=current[CONF_OFF_DELAY]
+                                ): _number("min", 0, 120, 0.5),
+                                vol.Required(
+                                    CONF_MIN_ELEVATION,
+                                    default=current[CONF_MIN_ELEVATION],
+                                ): _number("°", 0, 60, 0.5),
+                            }
+                        ),
+                        {"collapsed": True},
+                    ),
+                }
+            ),
+            errors=errors,
+            description_placeholders={"details": details},
+        )
+
+
+class SourceSubentryFlow(ConfigSubentryFlow):
+    """Add or edit a source of a sunshine detector, as a subentry flow.
+
+    For frontends that show subentries; the options flow does the same.
+    """
+
+    kind: str
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Add a source."""
+        return await self._form("user", None, user_input)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Edit a source, showing what its calibration found."""
+        return await self._form(
+            "reconfigure", self._get_reconfigure_subentry(), user_input
+        )
+
+    async def _form(
+        self,
+        step_id: str,
+        subentry: ConfigSubentry | None,
+        user_input: dict[str, Any] | None,
+    ) -> SubentryFlowResult:
+        entry = self._get_entry()
+        errors: dict[str, str] = {}
+        details = ""
+        current = _source_values(subentry) if subentry else {}
+        if user_input is not None:
+            name, data, errors, details = _validate_source(
+                entry, self.kind, user_input, subentry
+            )
+            if not errors and subentry is None:
+                return self.async_create_entry(
+                    title=name, data=data, unique_id=data[CONF_ENTITY_ID]
+                )
+            if not errors and subentry is not None:
+                # The update listener reloads the detector.
+                return self.async_update_and_abort(
+                    entry,
+                    subentry,
+                    title=name,
+                    data=data,
+                    unique_id=data[CONF_ENTITY_ID],
+                )
+            current = user_input
+        running = _running_source(entry, subentry) if subentry else None
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=_source_schema(
+                self.kind, current, overrides=subentry is not None
+            ),
+            errors=errors,
+            description_placeholders={
+                "details": details,
+                "calibration": _calibration_text(self.kind, running),
+            },
+        )
+
+
+class PvSubentryFlow(SourceSubentryFlow):
+    """Add or edit a PV string."""
+
+    kind = SOURCE_PV
+
+
+class LuxSubentryFlow(SourceSubentryFlow):
+    """Add or edit a light sensor."""
+
+    kind = SOURCE_LUX

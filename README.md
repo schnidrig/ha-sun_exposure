@@ -56,7 +56,10 @@ physical sensor at every corner of every window in the house: as precise as your
 window measurements, with no hardware at the windows, and with a forecast of
 when the sun will come that no physical sensor can give. No sensor on the roof? A
 good weather integration (sunshine, cloud cover) works too: a little less precise,
-because it describes your area rather than your roof, but still very good. See
+because it describes your area rather than your roof, but still very good. And
+if you have a PV system, it already is a sensor on the roof: the integration's
+[sunshine detector](#sunshine-detector) turns its strings, and any light
+sensors, into one. See
 [Combining with real sunshine](#combining-with-real-sunshine).
 
 Contents
@@ -224,7 +227,8 @@ the forest: at a constant 3°, it's straight here and curved in the window view.
 ### In the UI
 
 Go to **Settings > Devices & Services > Helpers > Create helper > Sun Exposure**,
-and choose **Step by step** or **Enter as YAML**.
+and choose **Step by step** or **Enter as YAML**. (The third choice adds a
+[sunshine detector](#sunshine-detector) instead of a window.)
 
 *Enter as YAML* takes the whole window at once, in the [format below](#the-format-of-a-window),
 for example copied from an existing configuration. *Step by step* walks through
@@ -247,7 +251,8 @@ Each window becomes its own entry with a sensor, and a [calendar](#calendar-when
 To change a window later, open it under **Settings > Devices & services >
 Helpers**, click kebab-menu icon then *Settings* and choose **Sun Exposure options**.
 There you can edit the description, the orientation, and the openings in the
-[format below](#the-format-of-a-window).
+[format below](#the-format-of-a-window), and choose a sunshine sensor (see
+[Combining with real sunshine](#combining-with-real-sunshine)).
 
 ### The format of a window
 
@@ -582,8 +587,20 @@ keep working.
 ### Combining with real sunshine
 
 The window sensor says when the sun *can* shine in. Whether it actually does
-depends on the clouds, which are the same for the whole house. A template sensor
-combines the two.
+depends on the clouds, which are the same for the whole house.
+
+**With a sunshine sensor in the window's options.** Choose any binary sensor
+that is on while the sun shines, such as a
+[sunshine detector](#sunshine-detector), as the window's
+*Sunshine sensor* in its options. The window then gets a second binary sensor,
+**Sun shining in** (e.g. `binary_sensor.living_room_sun_shining_in`): on while
+the sun can shine in and actually does, off while it can't or the sky is
+cloudy, and unknown while the sun could shine in but the sunshine sensor
+doesn't know. The window's main sensor, calendar and forecast stay pure
+geometry.
+
+**With a template sensor** instead, you combine the two yourself, for
+example with any sensor that measures sunshine.
 
 **With a sensor on the roof** (or anywhere without obstacles), for example a
 brightness sensor in lux:
@@ -620,6 +637,124 @@ template:
 The calendar and the forecast sensors stay pure geometry. For automations that
 act ahead of time, check the weather forecast for that hour in the automation's
 conditions.
+
+### Sunshine detector
+
+A sunshine detector tells whether the sun is actually shining on the house,
+from things that measure light anyway: the strings of a PV system, and light
+sensors. Each of them (a **source**) compares what it measures with what it
+would measure under a clear sky right now, from the sun's position and where
+the source faces. The ratio is the **clear-sky index**: around 80 to 110% in
+sunshine, 10 to 30% under clouds, where only diffuse light reaches it.
+
+**Adding one.** Under **Settings > Devices & Services > Helpers > Create helper
+> Sun Exposure > Sunshine detector**, give it a name and, optionally, fallback
+sensors (see below), then its first source: a PV string or a light sensor.
+
+**The detector's settings.** Open the detector under **Settings > Devices &
+Services > Helpers**, click the kebab-menu icon, then *Settings*, and choose
+**Sun Exposure options**. A menu offers:
+
+- **Detector settings**: the fallback sensors and the thresholds;
+- **Add a PV string**, **Add a light sensor**: as many as you like;
+- **Edit a source**: its sensor, where it faces, and its calibration and
+  overrides (see below);
+- **Remove a source**.
+
+**The sources** are of two kinds:
+
+- **PV string**: its own power sensor (W or kW), the compass direction the
+  panels face, their tilt (0° flat) and peak power in kWp. Add each string as
+  its own source: strings facing different directions cover different hours of
+  the day.
+
+- **Light sensor**: any sensor that measures illuminance in lx, outdoors where
+  nothing shades it, with the direction it faces and its tilt. A flat sensor
+  (tilt 0°) sees the sun from all sides, but only while it's high enough; one
+  on a wall facing west covers the evening. Sensors that saturate (that can't
+  show more than, say, 65535 lx) are fine: a reading at the maximum counts as
+  sunshine.
+
+**What you get.** The detector's device has the **binary sensor** (named like
+the detector, e.g. `binary_sensor.sunshine`): on while the sun shines, off
+while it's cloudy, unknown while nobody can tell. Its attributes say who
+decided (`decided_by`: sources, or a fallback's entity ID) and what each
+source says (`sources`). Each source has a device of its own, linked to the
+detector's, with:
+
+- a binary sensor with the source's own verdict, and why it can't tell
+  (`limitation`, see below);
+- **Clear-sky index** (%), and **Expected power** (W) or **Expected
+  illuminance** (lx) under a clear sky;
+- its calibration (see below), and a **Recalibrate** button.
+
+**How the sources are combined.** Sunshine as soon as one source that can tell
+sees it, clouds if all that can tell see clouds. A source's own problems (a
+chimney's shadow on a string, snow, a shaded light sensor) make it see clouds,
+rarely sunshine, so one source seeing sunshine is the stronger evidence. If no
+source can tell, the **fallback sensors** decide: binary sensors that the
+detector asks in their order, the first one that is on or off decides; for
+example a template on the weather integration's cloud cover. Otherwise the
+sunshine is unknown.
+
+**When a source can tell.** Only while the sun shines well onto it: when the
+sun is low or behind it, a bright overcast sky gives about the same value as
+sunshine. So it can't tell (`limitation`):
+
+- `night`, `sun_low`: the sun is below the horizon, or below the minimum
+  elevation (8° by default);
+- `sun_not_on_plane`: the sun is behind the source, or so much at its side that
+  direct light would make less than 60% of what it measures;
+- `no_data`: the sensor is unavailable, or stuck: a power value that hasn't
+  changed for 30 minutes, or a light sensor that hasn't reported for 30
+  minutes (unless it's at its saturation);
+- `no_output`: nothing at all in full daylight: the inverter is off, or snow
+  covers the panels.
+
+For a string facing south-east (150°) at 35° in Switzerland, that leaves about
+07:00 to 18:00 in summer and 09:00 to 15:00 in winter. Strings or sensors
+facing other directions cover other hours.
+
+**Calibration.** Each source learns its **scale** from its sensor's history:
+for a PV string the **performance ratio** (the share of its peak power it
+really delivers, after heat, wiring and inverter losses and the bias of the
+simple clear-sky model, typically 80 to 95%), for a light sensor the **lux
+factor** (lx per W/m² of clear-sky light, around 110 in the open), and for a
+light sensor also the **saturation**, if it has one. Over the past 30 days, in
+hours with the sun well on the source, the high end of the ratio between what
+it measured and the clear-sky light is the scale; clear hours make that high
+end. It calibrates when Home Assistant starts, every night, and when you press
+**Recalibrate**. It uses the sensor's long-term statistics (sensors with a
+`state_class`, which most PV integrations set), else its recorded history (as
+many days as the recorder keeps, 10 by default), and needs 40 such hours. Until
+then it uses the defaults (90%, 110 lx per W/m²).
+
+The calibration sensors (*Performance ratio*; *Lux factor* and *Saturation*)
+always show what the calibration found (unknown until it has enough hours).
+Their attributes show the value in use (`in_use`), your override
+(`override`), how many hours the calibration is based on, and when it ran.
+
+**Overriding the calibration.** Overrides belong to each source, not to the
+detector. In the detector's settings (see above), choose **Edit a source** and
+the source. The form shows what the calibration found, and has a field for
+your own performance ratio (PV string), or lux factor and saturation (light
+sensor). Enter a value and it's used; the calibration keeps running and
+showing its results. Clear the field to go back to the calibration. (Adding a
+source has no override fields: there's nothing calibrated yet.)
+
+**Thresholds.** These are the detector's own settings, the same for all its
+sources, and not calibrated. A source switches on at a clear-sky index of 65%, and off once
+the index has been below 50% for 5 minutes, so a passing cloud doesn't move the
+blinds. These, and the minimum sun elevation, can be changed in the detector's
+settings (*Detector settings*, *Advanced: thresholds*).
+
+**How well it works.** Tested with a PV string against the sunshine duration
+measured by MeteoSwiss 7 km away, over two years of a 14 kWp array's hourly
+data: of the hours that were clearly sunny or clearly cloudy and that the array
+could tell, 97% were recognised correctly, 97% of the sunny hours as sunny, and
+2% of the cloudy ones taken for sunny. Most of the rest are probably real
+differences over those 7 km, for example at the edge of a fog bank. Light
+sensors work the same way, but haven't been tested as thoroughly.
 
 ## The math
 

@@ -8,6 +8,10 @@ own, so it's just "Living Room". These are the same entity IDs as before
 devices existed, and for existing entities Home Assistant keeps the IDs in
 its registry anyway. Users can give the device an area, which the overview
 dashboard groups by.
+
+A sunshine detector is a device too, identified by its config entry (its
+name may be the same as a window's), and so is each of its sources (PV
+strings, light sensors), linked to the detector's device.
 """
 
 from __future__ import annotations
@@ -23,4 +27,28 @@ def window_device(name: str) -> DeviceInfo:
         identifiers={(DOMAIN, name)},
         name=name,
         entry_type=DeviceEntryType.SERVICE,
+    )
+
+
+def sunshine_device(entry_id: str, name: str) -> DeviceInfo:
+    """The device of a sunshine detector."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"sunshine_{entry_id}")},
+        name=name,
+        entry_type=DeviceEntryType.SERVICE,
+        model="Sunshine detector",
+    )
+
+
+def source_device(
+    entry_id: str, source_id: str, name: str, kind: str, detector_device_id: str
+) -> DeviceInfo:
+    """The device of one source of a sunshine detector, linked to the
+    detector's device (by its device registry ID)."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"sunshine_{entry_id}_{source_id}")},
+        name=name,
+        entry_type=DeviceEntryType.SERVICE,
+        model="PV string" if kind == "pv" else "Light sensor",
+        via_device_id=detector_device_id,
     )

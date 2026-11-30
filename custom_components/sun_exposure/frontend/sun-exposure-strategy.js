@@ -33,7 +33,9 @@ const ADD_WINDOW =
 function role(entity) {
   const [domain] = entity.entity_id.split(".");
   const id = entity.unique_id;
-  if (domain === "binary_sensor") return "sensor";
+  // The window's main sensor; not "Sun shining in" (sun_shining_in)
+  if (domain === "binary_sensor")
+    return entity.translation_key === "sun_shining_in" ? null : "sensor";
   if (domain === "image") return id.endsWith("_wide_view") ? "wide" : "view";
   if (domain === "sensor") {
     if (id.endsWith("_sunlit_today")) return "today";
@@ -68,6 +70,8 @@ function windows(entities, hass, order) {
   const orientations = new Map();
   for (const entity of entities) {
     if (entity.platform !== DOMAIN) continue;
+    // Sunshine detectors aren't windows (their unique IDs start "sunshine_")
+    if (entity.unique_id.startsWith("sunshine_")) continue;
     const key = entity.config_entry_id;
     // The orientation is an attribute of the sensor, even if it's hidden
     const orientation =

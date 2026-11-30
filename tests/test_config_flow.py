@@ -268,12 +268,53 @@ def test_every_step_has_texts() -> None:
         "opening",
         "add_opening",
         "finish",
+        "sunshine",
+        "sunshine_pv",
+        "sunshine_lux",
         *limit_steps,
     ]:
         assert hasattr(config_flow.SunExposureConfigFlow, f"async_step_{step}")
         assert steps[step]["title"] and steps[step]["description"], step
     assert set(steps["next"]["menu_options"]) == {"add_opening", "finish"}
-    assert set(steps["user"]["menu_options"]) == {"guided", "yaml"}
+    assert set(steps["user"]["menu_options"]) == {"guided", "yaml", "sunshine"}
+    assert set(steps["sunshine_source"]["menu_options"]) == {
+        "sunshine_pv",
+        "sunshine_lux",
+    }
+    # The detector's settings: the menu and its steps
+    options = texts["options"]["step"]
+    assert set(options["sunshine_menu"]["menu_options"]) == {
+        "sunshine",
+        "add_pv",
+        "add_lux",
+        "edit_source",
+        "remove_source",
+    }
+    for step in (
+        "sunshine",
+        "add_pv",
+        "add_lux",
+        "edit_source",
+        "source",
+        "remove_source",
+    ):
+        assert hasattr(config_flow.SunExposureOptionsFlow, f"async_step_{step}")
+        assert options[step]["title"] and options[step]["description"], step
+    assert set(options["add_pv"]["data"]) == set(steps["sunshine_pv"]["data"])
+    assert set(options["add_lux"]["data"]) == set(steps["sunshine_lux"]["data"])
+    for kind in ("pv", "lux"):
+        subentry = texts["config_subentries"][kind]
+        assert set(subentry["initiate_flow"]) == {"user", "reconfigure"}
+        for step in ("user", "reconfigure"):
+            assert subentry["step"][step]["title"], (kind, step)
+        # Adding a source has the same fields as the detector's first source;
+        # editing one also has the overrides.
+        add = set(subentry["step"]["user"]["data"])
+        assert add == set(steps[f"sunshine_{kind}"]["data"]), kind
+        overrides = set(subentry["step"]["reconfigure"]["data"]) - add
+        assert overrides == (
+            {"performance_ratio"} if kind == "pv" else {"lux_factor", "saturation"}
+        )
     assert set(texts["selector"]["limit_shape"]["options"]) == set(config_flow.SHAPES)
 
 

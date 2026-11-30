@@ -2,7 +2,8 @@
   "domain": "sun_exposure",
   "name": "Sun Exposure",
   "after_dependencies": [
-    "frontend"
+    "frontend",
+    "recorder"
   ],
   "codeowners": [
     "@schnidrig"

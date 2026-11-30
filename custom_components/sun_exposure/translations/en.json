@@ -2,11 +2,12 @@
   "config": {
     "step": {
       "user": {
-        "title": "Add a window",
-        "description": "Describe the window step by step, or enter the whole window at once in YAML, the same format as in the README (useful for copying an existing configuration).",
+        "title": "Add a window or a sunshine detector",
+        "description": "Describe a window step by step, or enter the whole window at once in YAML, the same format as in the README (useful for copying an existing configuration). Or add a sunshine detector: it tells from PV strings or light sensors whether the sun is actually shining, for the windows' \"Sun shining in\" sensors.",
         "menu_options": {
           "guided": "Step by step",
-          "yaml": "Enter as YAML"
+          "yaml": "Enter as YAML",
+          "sunshine": "Sunshine detector (PV strings, light sensors)"
         }
       },
       "yaml": {
@@ -191,16 +192,73 @@
         "data": {
           "azimuth": "View ends at azimuth"
         }
+      },
+      "sunshine": {
+        "title": "Add a sunshine detector",
+        "description": "A sunshine detector tells whether the sun is actually shining, from PV strings and light sensors (its sources): each compares what it measures with what it would measure under a clear sky. You'll add the first source next. Add more later in the detector's settings (Helpers > the detector > Settings > Sun Exposure options).",
+        "data": {
+          "name": "Name",
+          "fallback": "Fallback sensors (optional)"
+        },
+        "data_description": {
+          "name": "Also the name of its sunshine sensor.",
+          "fallback": "Binary sensors to ask, in this order, while none of the detector's sources can tell (at night, or when the sun is low or behind all of them): e.g. a template on the weather. The first one that is on or off decides."
+        }
+      },
+      "sunshine_source": {
+        "title": "First source",
+        "description": "What does the detector measure the light with? You can add more sources, of both kinds, later.",
+        "menu_options": {
+          "sunshine_pv": "A PV string (its power sensor)",
+          "sunshine_lux": "A light sensor (lux)"
+        }
+      },
+      "sunshine_pv": {
+        "title": "First source: a PV string",
+        "description": "A string of PV panels, measured by its own power sensor. Panels facing another direction are another string: add it to the detector afterwards. {calibration} {details}",
+        "data": {
+          "name": "Name",
+          "entity_id": "Power sensor",
+          "azimuth": "Panels face (azimuth)",
+          "tilt": "Tilt",
+          "peak_power": "Peak power"
+        },
+        "data_description": {
+          "name": "E.g. the roof the string is on.",
+          "entity_id": "The power this string produces right now, in W or kW.",
+          "azimuth": "The compass direction the panels face: 0° north, 90° east, 180° south, 270° west.",
+          "tilt": "How steep the panels are: 0° flat, 90° vertical.",
+          "peak_power": "The nominal power of these panels, in kWp."
+        }
+      },
+      "sunshine_lux": {
+        "title": "First source: a light sensor",
+        "description": "A light sensor that measures illuminance in lux, outdoors where nothing shades it. A flat sensor (tilt 0°) sees the sun all round, but only while it's high enough; one on a wall facing west can cover the evening. {calibration} {details}",
+        "data": {
+          "name": "Name",
+          "entity_id": "Light sensor",
+          "azimuth": "Faces (azimuth)",
+          "tilt": "Tilt"
+        },
+        "data_description": {
+          "name": "E.g. where the sensor is.",
+          "entity_id": "The illuminance it measures, in lx.",
+          "azimuth": "The compass direction the sensor faces; doesn't matter for a flat sensor.",
+          "tilt": "0° for a flat sensor looking up, 90° for one on a wall."
+        }
       }
     },
     "error": {
       "invalid_edge": "These two points don't describe an edge: they need different azimuths.",
       "azimuth_order": "This must be a larger azimuth than the start of the previous opening.",
       "point_along_wall": "A single point can't describe this edge when it lies exactly along the wall (90° from the orientation) or straight overhead. Choose another point on the edge, or describe it with two points.",
-      "invalid_window": "The window isn't valid; see the message above."
+      "invalid_window": "The window isn't valid; see the message above.",
+      "empty_name": "Enter a name.",
+      "invalid_source": "The source isn't valid; see the message above."
     },
     "abort": {
-      "already_configured": "A window with this name already exists."
+      "already_configured": "A window with this name already exists.",
+      "sunshine_configured": "A sunshine detector with this name already exists."
     }
   },
   "options": {
@@ -211,12 +269,238 @@
         "data": {
           "description": "Description",
           "orientation": "Orientation",
-          "openings": "Openings"
+          "openings": "Openings",
+          "sunshine": "Sunshine sensor (optional)"
+        },
+        "data_description": {
+          "sunshine": "A binary sensor that is on while the sun shines, such as a sunshine detector. The window then gets a \"Sun shining in\" sensor: on while the sun can shine in and actually does."
+        }
+      },
+      "sunshine_menu": {
+        "title": "Sunshine detector",
+        "description": "Change the detector's own settings, or its sources: the PV strings and light sensors it measures the light with.",
+        "menu_options": {
+          "sunshine": "Detector settings: fallback sensors and thresholds",
+          "add_pv": "Add a PV string",
+          "add_lux": "Add a light sensor",
+          "edit_source": "Edit a source (calibration and overrides)",
+          "remove_source": "Remove a source"
+        }
+      },
+      "sunshine": {
+        "title": "Detector settings",
+        "description": "The fallback sensors, and when the detector switches. {details}",
+        "data": {
+          "fallback": "Fallback sensors (optional)"
+        },
+        "data_description": {
+          "fallback": "Binary sensors to ask, in this order, while none of the detector's sources can tell (at night, or when the sun is low or behind all of them): e.g. a template on the weather. The first one that is on or off decides."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced: thresholds",
+            "description": "When the detector switches. The defaults were tested with PV over two years of measurements; change them only if your sources need it.",
+            "data": {
+              "on_index": "On at clear-sky index",
+              "off_index": "Off below clear-sky index",
+              "off_delay": "Off after",
+              "min_elevation": "Minimum sun elevation"
+            },
+            "data_description": {
+              "on_index": "Sunshine as soon as a source measures this share of what it would under a clear sky. Default 65%.",
+              "off_index": "Clouds once the index has stayed below this for the delay. Must be below the on threshold; thin fog reaches about 45% on PV panels. Default 50%.",
+              "off_delay": "How long the index must stay low before it's clouds, so a passing cloud doesn't move the blinds. Default 5 minutes.",
+              "min_elevation": "Below this sun elevation, sources can't tell (the clear-sky model is unreliable there). Default 8°."
+            }
+          }
+        }
+      },
+      "add_pv": {
+        "title": "Add a PV string",
+        "description": "A string of PV panels, measured by its own power sensor. Panels facing another direction are another string: add it to the detector afterwards. {calibration} {details}",
+        "data": {
+          "name": "Name",
+          "entity_id": "Power sensor",
+          "azimuth": "Panels face (azimuth)",
+          "tilt": "Tilt",
+          "peak_power": "Peak power"
+        },
+        "data_description": {
+          "name": "E.g. the roof the string is on.",
+          "entity_id": "The power this string produces right now, in W or kW.",
+          "azimuth": "The compass direction the panels face: 0° north, 90° east, 180° south, 270° west.",
+          "tilt": "How steep the panels are: 0° flat, 90° vertical.",
+          "peak_power": "The nominal power of these panels, in kWp."
+        }
+      },
+      "add_lux": {
+        "title": "Add a light sensor",
+        "description": "A light sensor that measures illuminance in lux, outdoors where nothing shades it. A flat sensor (tilt 0°) sees the sun all round, but only while it's high enough; one on a wall facing west can cover the evening. {calibration} {details}",
+        "data": {
+          "name": "Name",
+          "entity_id": "Light sensor",
+          "azimuth": "Faces (azimuth)",
+          "tilt": "Tilt"
+        },
+        "data_description": {
+          "name": "E.g. where the sensor is.",
+          "entity_id": "The illuminance it measures, in lx.",
+          "azimuth": "The compass direction the sensor faces; doesn't matter for a flat sensor.",
+          "tilt": "0° for a flat sensor looking up, 90° for one on a wall."
+        }
+      },
+      "edit_source": {
+        "title": "Edit a source",
+        "description": "Which source?",
+        "data": {
+          "source": "Source"
+        }
+      },
+      "source": {
+        "title": "Edit {name}",
+        "description": "{calibration} To override the calibration, enter your own value below; leave it empty to use the calibration, which keeps running either way. {details}",
+        "data": {
+          "name": "Name",
+          "entity_id": "Power sensor",
+          "azimuth": "Panels face (azimuth)",
+          "tilt": "Tilt",
+          "peak_power": "Peak power",
+          "performance_ratio": "Performance ratio override (optional)",
+          "lux_factor": "Lux factor override (optional)",
+          "saturation": "Saturation override (optional)"
+        },
+        "data_description": {
+          "name": "E.g. the roof the string is on.",
+          "entity_id": "The sensor this source measures with: power (W, kW) for a PV string, illuminance (lx) for a light sensor.",
+          "azimuth": "The compass direction the panels or the sensor face: 0° north, 90° east, 180° south, 270° west.",
+          "tilt": "0° flat, 90° vertical.",
+          "peak_power": "The nominal power of these panels, in kWp.",
+          "performance_ratio": "Leave empty to use the calibration. What the string really delivers, relative to its peak power under a clear sky, typically 80 to 95%.",
+          "lux_factor": "Leave empty to use the calibration. The lux it measures per W/m² of clear-sky light, typically around 110 for a sensor in the open.",
+          "saturation": "Leave empty to use the calibration. The highest value the sensor can show (e.g. 65535 lx); readings there count as sunshine."
+        }
+      },
+      "remove_source": {
+        "title": "Remove a source",
+        "description": "Which source should the detector stop using? Its entities are removed too.",
+        "data": {
+          "source": "Source"
         }
       }
     },
     "error": {
-      "invalid_window": "The window isn't valid; see the message above."
+      "invalid_window": "The window isn't valid; see the message above.",
+      "invalid_thresholds": "The thresholds aren't valid; see the message above.",
+      "invalid_source": "The source isn't valid; see the message above.",
+      "source_configured": "This sensor already is a source of this detector."
+    }
+  },
+  "config_subentries": {
+    "pv": {
+      "initiate_flow": {
+        "user": "Add PV string",
+        "reconfigure": "Edit PV string"
+      },
+      "entry_type": "PV string",
+      "step": {
+        "user": {
+          "title": "Add PV string",
+          "description": "A string of PV panels, measured by its own power sensor. Panels facing another direction are another string: add it to the detector afterwards. {calibration} {details}",
+          "data": {
+            "name": "Name",
+            "entity_id": "Power sensor",
+            "azimuth": "Panels face (azimuth)",
+            "tilt": "Tilt",
+            "peak_power": "Peak power"
+          },
+          "data_description": {
+            "name": "E.g. the roof the string is on.",
+            "entity_id": "The power this string produces right now, in W or kW.",
+            "azimuth": "The compass direction the panels face: 0° north, 90° east, 180° south, 270° west.",
+            "tilt": "How steep the panels are: 0° flat, 90° vertical.",
+            "peak_power": "The nominal power of these panels, in kWp."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit PV string",
+          "description": "A string of PV panels, measured by its own power sensor. {calibration} To override the calibration, enter your own value below; leave it empty to use the calibration, which keeps running either way. {details}",
+          "data": {
+            "name": "Name",
+            "entity_id": "Power sensor",
+            "azimuth": "Panels face (azimuth)",
+            "tilt": "Tilt",
+            "peak_power": "Peak power",
+            "performance_ratio": "Performance ratio override (optional)"
+          },
+          "data_description": {
+            "name": "E.g. the roof the string is on.",
+            "entity_id": "The power this string produces right now, in W or kW.",
+            "azimuth": "The compass direction the panels face: 0° north, 90° east, 180° south, 270° west.",
+            "tilt": "How steep the panels are: 0° flat, 90° vertical.",
+            "peak_power": "The nominal power of these panels, in kWp.",
+            "performance_ratio": "Leave empty to use the calibration. What the string really delivers, relative to its peak power under a clear sky, typically 80 to 95%."
+          }
+        }
+      },
+      "error": {
+        "invalid_source": "The source isn't valid; see the message above.",
+        "source_configured": "This sensor already is a source of this detector."
+      },
+      "abort": {
+        "reconfigure_successful": "Saved. The detector restarts with the changes."
+      }
+    },
+    "lux": {
+      "initiate_flow": {
+        "user": "Add light sensor",
+        "reconfigure": "Edit light sensor"
+      },
+      "entry_type": "Light sensor",
+      "step": {
+        "user": {
+          "title": "Add light sensor",
+          "description": "A light sensor that measures illuminance in lux, outdoors where nothing shades it. A flat sensor (tilt 0°) sees the sun all round, but only while it's high enough; one on a wall facing west can cover the evening. {calibration} {details}",
+          "data": {
+            "name": "Name",
+            "entity_id": "Light sensor",
+            "azimuth": "Faces (azimuth)",
+            "tilt": "Tilt"
+          },
+          "data_description": {
+            "name": "E.g. where the sensor is.",
+            "entity_id": "The illuminance it measures, in lx.",
+            "azimuth": "The compass direction the sensor faces; doesn't matter for a flat sensor.",
+            "tilt": "0° for a flat sensor looking up, 90° for one on a wall."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit light sensor",
+          "description": "A light sensor that measures illuminance in lux, outdoors where nothing shades it. A flat sensor (tilt 0°) sees the sun all round, but only while it's high enough; one on a wall facing west can cover the evening. {calibration} To override the calibration, enter your own values below; leave them empty to use the calibration, which keeps running either way. {details}",
+          "data": {
+            "name": "Name",
+            "entity_id": "Light sensor",
+            "azimuth": "Faces (azimuth)",
+            "tilt": "Tilt",
+            "lux_factor": "Lux factor override (optional)",
+            "saturation": "Saturation override (optional)"
+          },
+          "data_description": {
+            "name": "E.g. where the sensor is.",
+            "entity_id": "The illuminance it measures, in lx.",
+            "azimuth": "The compass direction the sensor faces; doesn't matter for a flat sensor.",
+            "tilt": "0° for a flat sensor looking up, 90° for one on a wall.",
+            "lux_factor": "Leave empty to use the calibration. The lux it measures per W/m² of clear-sky light, typically around 110 for a sensor in the open.",
+            "saturation": "Leave empty to use the calibration. The highest value the sensor can show (e.g. 65535 lx); readings there count as sunshine."
+          }
+        }
+      },
+      "error": {
+        "invalid_source": "The source isn't valid; see the message above.",
+        "source_configured": "This sensor already is a source of this detector."
+      },
+      "abort": {
+        "reconfigure_successful": "Saved. The detector restarts with the changes."
+      }
     }
   },
   "selector": {
@@ -234,6 +518,40 @@
     "binary_sensor": {
       "sun_exposure_sensor": {
         "name": "Sun exposure"
+      },
+      "sun_shining_in": {
+        "name": "Sun shining in"
+      },
+      "sunshine": {
+        "name": "Sunshine"
+      },
+      "source_sunshine": {
+        "name": "Sunshine"
+      }
+    },
+    "sensor": {
+      "clear_sky_index": {
+        "name": "Clear-sky index"
+      },
+      "expected_power": {
+        "name": "Expected power"
+      },
+      "expected_illuminance": {
+        "name": "Expected illuminance"
+      },
+      "performance_ratio": {
+        "name": "Performance ratio"
+      },
+      "lux_factor": {
+        "name": "Lux factor"
+      },
+      "saturation": {
+        "name": "Saturation"
+      }
+    },
+    "button": {
+      "recalibrate": {
+        "name": "Recalibrate"
       }
     }
   },
