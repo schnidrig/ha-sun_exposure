@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 from html import escape
+from itertools import pairwise
 import math
 
 from .exposure import Horizon, Limit, SunExposure, direction
@@ -40,7 +41,7 @@ type XY = tuple[float, float]
 # The flat window view is cropped at this many degrees from straight out (it
 # reaches infinity at 90°); the fisheye view at the wall plane, 90°. Openings
 # beyond that get a sky chart instead of the fisheye view.
-MAX_VIEW = 66.0
+MAX_VIEW = 75.0
 MAX_FISHEYE = 90.0
 
 # Degrees of wall shown beyond the first and last opening boundary
@@ -98,6 +99,31 @@ def frange(a: float, b: float, step: float) -> list[float]:
     """Inclusive float range from a to b, in steps of about `step`."""
     n = max(1, math.ceil(abs(b - a) / step - 1e-9))
     return [a + (b - a) * i / n for i in range(n + 1)]
+
+
+def scale_ticks(
+    lo: float, hi: float, pos: Callable[[float], float], min_gap: float
+) -> tuple[list[int], list[int]]:
+    """Ticks every 10° from lo to hi, and finer ones where those are far apart.
+
+    pos gives a value's position in pixels. Each 10° interval is split in
+    steps of 5°, 2° or 1°, the finest that keeps neighbouring ticks at least
+    min_gap apart; on scales that stretch outwards (tan), that fills the
+    sides with labels. Returns (the 10° ticks, the finer ones).
+    """
+    major = list(range(math.ceil(lo / 10) * 10, math.floor(hi / 10) * 10 + 1, 10))
+    minor: list[int] = []
+    for start in range(math.floor(lo / 10) * 10, math.ceil(hi / 10) * 10, 10):
+        for step in (1, 2, 5):
+            values = range(start, start + 11, step)
+            if all(
+                abs(pos(b) - pos(a)) >= min_gap
+                for a, b in pairwise(values)
+                if lo <= a and b <= hi
+            ):
+                minor += [v for v in values[1:-1] if lo <= v <= hi]
+                break
+    return major, minor
 
 
 def tag(name: str, cls: str, **attrs: float | str) -> str:
@@ -246,10 +272,10 @@ class WindowView:
         span: float | None = None,
         x0: float = 60,
         top: float = 70,
-        height: float = 300,
+        height: float = 360,
         plot_width: float | None = None,
-        max_width: float = 640,
-        el_top: float = 65,
+        max_width: float = 900,
+        el_top: float = 70,
     ) -> None:
         """Lay out the view of a window."""
         self.exposure = exposure
@@ -349,17 +375,35 @@ class WindowView:
             tag("rect", "frame", x=x0, y=top, width=x1 - x0, height=base - top),
         ]
 
-    def scales(self, el_max: float = 60) -> list[str]:
-        """Elevation straight out (left), azimuth ticks, opening boundaries."""
+    def scales(self) -> list[str]:
+        """Elevation straight out (left), azimuth ticks, opening boundaries.
+
+        Both scales stretch outwards (towards the top and the sides), so
+        they get labels between the 10° ones where there's room.
+        """
         x0, top, base, k = self.x0, self.top, self.base, self.k
         mid = self.x(self.orientation)
         parts = [tag("line", "out", x1=mid, y1=top, x2=mid, y2=base)]
-        for el in range(0, int(el_max) + 1, 10):
-            ty = base - math.tan(math.radians(el)) * k
-            if ty < top:
-                break
-            parts.append(tag("line", "tick", x1=x0 - 6, y1=ty, x2=x0, y2=ty))
-            parts.append(text(x0 - 9, ty + 4, f"{el}°", "muted", text_anchor="end"))
+
+        def el_y(el: float) -> float:
+            return base - math.tan(math.radians(el)) * k
+
+        el_top = math.degrees(math.atan((base - top) / k))
+        major, minor = scale_ticks(0, el_top, el_y, 24)
+        for el in major + minor:
+            ty = el_y(el)
+            size = 6 if el in major else 4
+            parts.append(tag("line", "tick", x1=x0 - size, y1=ty, x2=x0, y2=ty))
+            parts.append(
+                text(
+                    x0 - 9,
+                    ty + 4,
+                    f"{el}°",
+                    "muted",
+                    text_anchor="end",
+                    **({} if el in major else {"font_size": "11"}),
+                )
+            )
         parts.append(
             text(
                 x0 - 44,
@@ -371,15 +415,21 @@ class WindowView:
             )
         )
         bounds = _boundaries(self.exposure, self.span)
-        # Azimuth every 10°. Labels go outwards from straight out, each where
-        # it doesn't crowd a boundary's label or one already placed.
+        # Azimuth every 10°, finer towards the sides. Labels go outwards from
+        # straight out, the 10° ones first, each where it doesn't crowd a
+        # boundary's label or one already placed.
         taken = [self.x(b) for b in bounds]
-        first = math.ceil((self.orientation - self.span) / 10) * 10
-        ticks = range(first, int(self.orientation + self.span) + 1, 10)
-        for az in ticks:
+        major, minor = scale_ticks(
+            self.orientation - self.span, self.orientation + self.span, self.x, 40
+        )
+        for az in major + minor:
             px = self.x(az)
-            parts.append(tag("line", "tick", x1=px, y1=base, x2=px, y2=base + 5))
-        for az in sorted(ticks, key=lambda a: abs(a - self.orientation)):
+            size = 5 if az in major else 3
+            parts.append(tag("line", "tick", x1=px, y1=base, x2=px, y2=base + size))
+        for az in [
+            *sorted(major, key=lambda a: abs(a - self.orientation)),
+            *sorted(minor, key=lambda a: abs(a - self.orientation)),
+        ]:
             px = self.x(az)
             if all(abs(px - t) > 34 for t in taken):
                 taken.append(px)

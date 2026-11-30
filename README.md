@@ -527,7 +527,7 @@ dashboard:
 
 - `image.<name>_view`: the flat view, as in the picture at the top, where straight
   edges stay straight and the dotted curves give the elevation. It reaches
-  infinity at 90° to the side, so it's cropped at 66° to either side.
+  infinity at 90° to the side, so it's cropped at 75° to either side.
 - `image.<name>_wide_view`: a wide-angle photo (a stereographic projection) of
   everything in front of the wall, up to 90° to either side. It's a half disc,
   with the horizon as its straight bottom edge and straight up at the top of

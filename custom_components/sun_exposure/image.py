@@ -5,7 +5,7 @@ through the glass (preview.py), today's sun path, thick while the sun shines
 in, and the sun's current position:
 
 - image.<name>_view: the flat view, where straight edges stay straight,
-  cropped at 66° to either side
+  cropped at 75° to either side
 - image.<name>_wide_view: a wide-angle (fisheye) view of everything in front
   of the wall; a sky chart for openings that reach behind it (a plant's)
 
