@@ -98,13 +98,15 @@ async def test_sensors_through_a_day(
     )
 
 
-async def test_sensors_are_disabled_by_default(
+async def test_which_sensors_are_enabled_by_default(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
-    """New forecast sensors start disabled and aren't added."""
+    """Only Sunlit today starts enabled; the others aren't added."""
     await _setup(hass, freezer)
     registry = er.async_get(hass)
-    for entity_id in (NEXT, UNTIL, TODAY, TOMORROW):
+    assert registry.async_get(TODAY).disabled_by is None
+    assert hass.states.get(TODAY) is not None
+    for entity_id in (NEXT, UNTIL, TOMORROW):
         assert (
             registry.async_get(entity_id).disabled_by
             is er.RegistryEntryDisabler.INTEGRATION

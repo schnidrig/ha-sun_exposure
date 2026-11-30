@@ -8,7 +8,8 @@ exactly when a sunlit period starts or ends, and at midnight:
 - Sunlit today, Sunlit tomorrow (duration): the total sunlit time of the day
 
 Timestamps work directly as time triggers (`trigger: time`, `at:` the sensor).
-All are disabled by default, like the calendar: users enable what they need.
+Sunlit today is enabled by default. The others are disabled by default, like the
+calendar: users enable what they need.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ def _minutes(duration: timedelta) -> float:
 SENSORS = (
     ForecastSensorDescription(
         key="next_sunlit",
+        entity_registry_enabled_default=False,
         name="Next sunlit",
         icon="mdi:weather-sunny-alert",
         device_class=SensorDeviceClass.TIMESTAMP,
@@ -52,6 +54,7 @@ SENSORS = (
     ),
     ForecastSensorDescription(
         key="sunlit_until",
+        entity_registry_enabled_default=False,
         name="Sunlit until",
         icon="mdi:weather-sunset-down",
         device_class=SensorDeviceClass.TIMESTAMP,
@@ -69,6 +72,7 @@ SENSORS = (
     ),
     ForecastSensorDescription(
         key="sunlit_tomorrow",
+        entity_registry_enabled_default=False,
         name="Sunlit tomorrow",
         icon="mdi:sun-clock-outline",
         device_class=SensorDeviceClass.DURATION,
@@ -97,7 +101,6 @@ class ForecastSensor(SensorEntity):
     entity_description: ForecastSensorDescription
     _attr_should_poll = False
     _attr_has_entity_name = True
-    _attr_entity_registry_enabled_default = False
 
     def __init__(
         self, forecast: SunExposureForecast, description: ForecastSensorDescription

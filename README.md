@@ -242,7 +242,7 @@ several lines.
 
 Each window becomes its own entry with a sensor, and a [calendar](#calendar-when-the-sun-will-come) 
 (disabled by default), [forecast sensors](#forecast-sensors-when-until-when-and-how-long) 
-(disabled by default) and two [preview images](#preview-the-view-out-of-the-window).
+(only *Sunlit today* enabled by default) and two [preview images](#preview-the-view-out-of-the-window).
 
 To change a window later, open it under **Settings > Devices & services >
 Helpers**, click kebab-menu icon then *Settings* and choose **Sun Exposure options**.
@@ -435,8 +435,9 @@ sensor where that matters.
 
 ### Forecast sensors: when, until when, and how long
 
-Each window also has four sensors from the same forecast, **disabled by default**
-like the calendar (enable them the same way):
+Each window also has four sensors from the same forecast. *Sunlit today* is
+enabled by default; the other three are **disabled by default** like the calendar
+(enable them the same way):
 
 | Sensor | Value | Example use |
 |---|---|---|
@@ -475,8 +476,8 @@ YAML or install custom cards. The dashboard has three pages:
 - **Today:** one row per window: whether the sun shines in now, and from the
   [forecast sensors](#forecast-sensors-when-until-when-and-how-long) how long
   it's sunlit today and when the sun comes next, or, while it shines in, until
-  when. The forecast sensors are disabled by default: enable the ones you
-  want to see, and the page shows them.
+  when. Of the forecast sensors, only *Sunlit today* is enabled by default:
+  enable the others you want to see, and the page shows them.
 
 The pages group the windows by where they are. Give each window's device an
 area (its room), and the areas a floor, under **Settings → Areas, labels &
