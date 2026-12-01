@@ -54,8 +54,11 @@ NORTH = {"azimuth": 0.0, "tilt": 30.0, "peak_power": 10.0}
 
 
 def pv(title: str = "Roof", **data: Any) -> dict[str, Any]:
-    """A PV string subentry (facing south, 10 kWp, unless changed)."""
-    data = {"entity_id": POWER, **SOUTH, **data}
+    """A PV string subentry (facing south, 10 kWp, no on delay, unless changed).
+
+    Without the on delay, so the tests can switch it on right away.
+    """
+    data = {"entity_id": POWER, **SOUTH, "on_delay": 0.0, **data}
     return {
         "data": data,
         "subentry_type": "pv",
@@ -65,8 +68,8 @@ def pv(title: str = "Roof", **data: Any) -> dict[str, Any]:
 
 
 def lux(title: str = "Mast", **data: Any) -> dict[str, Any]:
-    """A light sensor subentry (flat, unless changed)."""
-    data = {"entity_id": LUX, "azimuth": 180.0, "tilt": 0.0, **data}
+    """A light sensor subentry (flat, no on delay, unless changed)."""
+    data = {"entity_id": LUX, "azimuth": 180.0, "tilt": 0.0, "on_delay": 0.0, **data}
     return {
         "data": data,
         "subentry_type": "lux",
@@ -192,9 +195,23 @@ async def test_sunny_and_cloudy(
     assert hass.states.get(ROOF).state == STATE_OFF
 
 
-async def test_thresholds_from_the_options(hass: HomeAssistant) -> None:
-    """The detector's options change when it switches."""
-    entry = await _setup(hass, on_index=80, off_index=70)
+async def test_on_delay(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """Sunshine only once the index has stayed high for the on delay."""
+    entry = await _setup(hass, pv(on_delay=3))
+    await _set_index(hass, entry, 0.3)
+    assert hass.states.get(SUNSHINE).state == STATE_OFF
+    await _set_index(hass, entry, 0.9)
+    for _ in range(2):
+        await _tick(hass, freezer, timedelta(minutes=1))
+        await _set_index(hass, entry, 0.9)
+        assert hass.states.get(SUNSHINE).state == STATE_OFF
+    await _tick(hass, freezer, timedelta(minutes=1))
+    assert hass.states.get(SUNSHINE).state == STATE_ON
+
+
+async def test_thresholds_of_the_source(hass: HomeAssistant) -> None:
+    """A source's own thresholds change when it switches."""
+    entry = await _setup(hass, pv(on_index=80, off_index=70))
     await _set_index(hass, entry, 0.75)
     assert hass.states.get(SUNSHINE).state == STATE_OFF
     await _set_index(hass, entry, 0.82)
@@ -553,7 +570,6 @@ async def test_add_detector_with_a_pv_string(hass: HomeAssistant) -> None:
     entry = result["result"]
     assert entry.data == {"kind": "sunshine", "name": "Sunshine"}
     assert entry.options["fallback"] == [FALLBACK]
-    assert entry.options["on_index"] == 65
     [subentry] = entry.subentries.values()
     assert subentry.subentry_type == "pv"
     assert subentry.title == "Roof SE"
@@ -685,57 +701,93 @@ async def test_windows_have_no_sources(hass: HomeAssistant) -> None:
 
 
 async def test_edit_detector(hass: HomeAssistant) -> None:
-    """The options flow edits the fallbacks and thresholds, and reloads."""
+    """The detector's own settings are its fallback sensors."""
     entry = await _setup(hass)
     result = await _options(hass, entry, "sunshine")
     assert result["step_id"] == "sunshine"
+    assert [str(f) for f in result["data_schema"].schema] == ["fallback"]
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {"fallback": []}
+    await hass.async_block_till_done()
+    assert _monitor(entry).fallback == []
+
+
+async def test_edit_source_thresholds(hass: HomeAssistant) -> None:
+    """A source's thresholds are in its settings; only changes are stored."""
+    entry = await _setup(hass, pv(), pv("Shed", entity_id=POWER_2))
+    roof_id = _source(entry, "Roof").id
+    result = await _options(hass, entry, "edit_source")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"source": roof_id}
+    )
+    assert "advanced" in [str(f) for f in result["data_schema"].schema]
+    thresholds = {
+        "on_index": 70,
+        "on_delay": 3,  # the default: not stored
+        "off_index": 55,
+        "off_delay": 5,  # the default
+        "min_elevation": 8,  # the default
+    }
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {
-            "advanced": {
-                "on_index": 70,
-                "off_index": 55,
-                "off_delay": 10,
-                "min_elevation": 5,
-            }
-        },
+        {**PV_FORM, "name": "Roof", "entity_id": POWER, "advanced": thresholds},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == {
-        "fallback": [],
-        "on_index": 70.0,
-        "off_index": 55.0,
-        "off_delay": 10.0,
-        "min_elevation": 5.0,
-    }
     await hass.async_block_till_done()
-    monitor = _monitor(entry)
-    assert monitor.fallback == []
-    assert monitor.thresholds == detection.Thresholds(
-        on_index=0.7,
-        off_index=0.55,
-        off_delay=timedelta(minutes=10),
-        min_elevation=5,
+    data = entry.subentries[roof_id].data
+    assert data["on_index"] == 70
+    assert data["off_index"] == 55
+    assert "on_delay" not in data
+    assert "min_elevation" not in data
+    assert _source(entry, "Roof").thresholds == detection.Thresholds(
+        on_index=0.7, off_index=0.55
     )
+    # The other source keeps its own
+    assert _source(entry, "Shed").thresholds.on_index == 0.65
 
 
-async def test_thresholds_must_be_in_order(hass: HomeAssistant) -> None:
+async def test_edit_without_thresholds_keeps_them(hass: HomeAssistant) -> None:
+    """Editing a source without the thresholds section keeps its thresholds."""
+    entry = await _setup(hass, pv(on_index=75))
+    roof_id = _source(entry, "Roof").id
+    result = await _options(hass, entry, "edit_source")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"source": roof_id}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**PV_FORM, "name": "Roof", "entity_id": POWER}
+    )
+    await hass.async_block_till_done()
+    assert entry.subentries[roof_id].data["on_index"] == 75
+    assert entry.subentries[roof_id].data["on_delay"] == 0
+
+
+async def test_source_thresholds_must_be_in_order(hass: HomeAssistant) -> None:
     """The off threshold must be below the on threshold."""
     entry = await _setup(hass)
-    result = await _options(hass, entry, "sunshine")
+    result = await _options(hass, entry, "edit_source")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"source": _source(entry, "Roof").id}
+    )
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
+            **PV_FORM,
+            "name": "Roof",
+            "entity_id": POWER,
             "advanced": {
                 "on_index": 50,
+                "on_delay": 3,
                 "off_index": 60,
                 "off_delay": 5,
                 "min_elevation": 8,
-            }
+            },
         },
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "invalid_thresholds"}
+    assert result["errors"] == {"base": "invalid_source"}
+    assert "off threshold" in result["description_placeholders"]["details"]
 
 
 async def test_window_options_set_and_clear_sunshine(hass: HomeAssistant) -> None:
@@ -877,3 +929,116 @@ async def test_remove_source_in_settings(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     assert [s.name for s in _monitor(entry).sources.values()] == ["Roof"]
     assert er.async_get(hass).async_get(MAST) is None
+
+
+# --------------------------------------------------------------------------
+# A source's view: obstacles that hide the sun from it
+
+# The sun is at about 150° and 28° high (see the module docstring).
+HIGH_HORIZON = {  # e.g. a building in front of a light sensor
+    "orientation": 180.0,
+    "openings": [{"azimuth": 90.0, "above": [{"elevation": 40.0}]}, {"azimuth": 270.0}],
+}
+LOW_HORIZON = {
+    "orientation": 180.0,
+    "openings": [{"azimuth": 90.0, "above": [{"elevation": 10.0}]}, {"azimuth": 270.0}],
+}
+
+
+async def test_shaded_source_asks_the_fallback(hass: HomeAssistant) -> None:
+    """Behind an obstacle in its view, a source can't tell: the fallback decides."""
+    hass.states.async_set(FALLBACK, STATE_ON)
+    entry = await _setup(hass, lux(view=HIGH_HORIZON))
+    await _set_index(hass, entry, 0.2, "Mast")  # in the building's shadow
+    state = hass.states.get(MAST)
+    assert state.state == STATE_UNKNOWN
+    assert state.attributes["limitation"] == detection.SHADED
+    detector = hass.states.get(SUNSHINE)
+    assert detector.state == STATE_ON
+    assert detector.attributes["decided_by"] == [FALLBACK]
+
+
+async def test_source_with_an_open_view(hass: HomeAssistant) -> None:
+    """With the sun above the obstacles, the source tells as usual."""
+    entry = await _setup(hass, lux(view=LOW_HORIZON))
+    await _set_index(hass, entry, 0.2, "Mast")
+    assert hass.states.get(MAST).state == STATE_OFF
+    assert _source(entry, "Mast").sees_sun(150, 28)
+    assert not _source(entry, "Mast").sees_sun(150, 5)
+
+
+async def test_add_source_with_a_view(hass: HomeAssistant) -> None:
+    """A view typed in the add form is stored with the source."""
+    entry = await _setup(hass)
+    result = await _options(hass, entry, "add_lux")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**LUX_FORM, "view": HIGH_HORIZON}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert _source(entry, "Mast").view is not None
+    [mast] = [s for s in entry.subentries.values() if s.title == "Mast"]
+    assert mast.data["view"]["orientation"] == 180
+
+
+async def test_invalid_view_is_refused(hass: HomeAssistant) -> None:
+    """A view with an impossible edge is refused, with the reason."""
+    entry = await _setup(hass)
+    bad = {
+        "orientation": 180,
+        "openings": [
+            {
+                "azimuth": 90,
+                "above": [
+                    {"azimuth": 120, "elevation": 10},
+                    {"azimuth": 120, "elevation": 20},
+                ],
+            },
+            {"azimuth": 270},
+        ],
+    }
+    result = await _options(hass, entry, "add_lux")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**LUX_FORM, "view": bad}
+    )
+    assert result["errors"] == {"base": "invalid_source"}
+    assert "view" in result["description_placeholders"]["details"]
+
+
+async def test_copy_the_view_of_a_window(hass: HomeAssistant) -> None:
+    """A window's view (orientation and openings) can be copied to a source."""
+    window = await _setup_window(hass)
+    entry = await _setup(hass)
+    result = await _options(hass, entry, "add_lux")
+    fields = [str(f) for f in result["data_schema"].schema]
+    assert "copy_view" in fields
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**LUX_FORM, "copy_view": window.entry_id}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    [mast] = [s for s in entry.subentries.values() if s.title == "Mast"]
+    assert mast.data["view"]["orientation"] == LIVING_ROOM["orientation"]
+    assert len(mast.data["view"]["openings"]) == len(LIVING_ROOM["openings"])
+    # It sees what the window sees
+    source = _source(entry, "Mast")
+    exposure = window.runtime_data.exposure
+    for azimuth, elevation in ((150, 28), (200, 15), (230, 30), (100, 10)):
+        assert source.sees_sun(azimuth, elevation) == exposure.is_sunlit(
+            azimuth, elevation
+        )
+
+    # Editing the source shows the copied view
+    result = await _options(hass, entry, "edit_source")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"source": source.id}
+    )
+    view_field = next(f for f in result["data_schema"].schema if str(f) == "view")
+    assert view_field.description["suggested_value"]["orientation"] == 180
+
+
+async def test_no_copy_without_windows(hass: HomeAssistant) -> None:
+    """Without windows, there's nothing to copy a view from."""
+    entry = await _setup(hass)
+    result = await _options(hass, entry, "add_lux")
+    assert "copy_view" not in [str(f) for f in result["data_schema"].schema]

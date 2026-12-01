@@ -28,14 +28,20 @@ of the ratio between the measured value and the clear-sky light, over the past
 weeks, in hours when the sun was well on the source. Clear hours make that
 high end, cloudy ones stay below it.
 
+A source can have a view, described like a window's: buildings, roofs or
+hills that hide the sun from it at some positions. While the sun is behind
+one of them, the source can't tell (shaded): it would see clouds where
+there's sunshine.
+
 Many light sensors saturate: they can't measure more than, say, 65535 lx,
 and show that value in full sun. A saturated reading counts as sunshine, and
 the saturation is found in the history: a maximum hit exactly, in several
 hours.
 
 The default thresholds were validated for PV against the sunshine duration
-measured by MeteoSwiss over two years of hourly data of a real array: about
-97% of clearly sunny or clearly cloudy hours are recognised (see the README).
+measured by MeteoSwiss, minute by minute over two and a half years of two
+strings of a real array: about 98% of steadily sunny periods are recognised,
+and 6% of steadily cloudy ones taken for sunshine (see the README).
 """
 
 from __future__ import annotations
@@ -70,13 +76,17 @@ SUN_LOW = "sun_low"
 SUN_NOT_ON_PLANE = "sun_not_on_plane"
 NO_DATA = "no_data"  # the sensor is unavailable, or stuck
 NO_OUTPUT = "no_output"  # nothing measured in full daylight: off, or covered
+SHADED = "shaded"  # the sun is behind an obstacle in the source's view
 
 
 @dataclass(frozen=True)
 class Thresholds:
     """When sunshine switches on and off. Users can change them."""
 
-    on_index: float = 0.65  # on at this clear-sky index
+    on_index: float = 0.65  # on at this clear-sky index, held for on_delay
+    # Under thin, bright cloud, panels tilted towards the sun reach 0.5 to 0.7
+    # now and then for a minute: waiting a little avoids most false alarms.
+    on_delay: timedelta = timedelta(minutes=3)
     # Off once below this for off_delay. Thin fog in winter reaches about 0.45
     # on PV panels, so it must stay above that.
     off_index: float = 0.5
@@ -162,10 +172,11 @@ def limitation(
 class Hysteresis:
     """Sunshine on or off from the clear-sky index, without flickering.
 
-    On as soon as the index reaches on_index; off once it has stayed below
-    off_index for off_delay, so a passing cloud doesn't switch it. In between,
-    it stays as it is. Unknown (None) while there's no index; when one comes
-    back, it starts from the index alone.
+    On once the index has stayed at or above on_index for on_delay; off once
+    it has stayed below off_index for off_delay, so neither a bright gap in
+    thin cloud nor a passing cloud switches it. In between, it stays as it
+    is. Unknown (None) while there's no index; when one comes back, it starts
+    from the index alone, without waiting.
     """
 
     def __init__(self, thresholds: Thresholds) -> None:
@@ -173,6 +184,7 @@ class Hysteresis:
         self.thresholds = thresholds
         self.state: bool | None = None
         self._low_since: datetime | None = None
+        self._high_since: datetime | None = None
 
     def update(self, now: datetime, index: float | None) -> bool | None:
         """The state after a new index (None: the source can't tell)."""
@@ -180,10 +192,17 @@ class Hysteresis:
         if index is None:
             self.state = None
             self._low_since = None
-        elif index >= t.on_index:
-            self.state = True
+            self._high_since = None
+            return None
+        if index >= t.on_index:
+            if self._high_since is None:
+                self._high_since = now
+            if self.state is None or now - self._high_since >= t.on_delay:
+                self.state = True
             self._low_since = None
-        elif self.state is None:
+            return self.state
+        self._high_since = None
+        if self.state is None:
             self.state = False
         elif self.state and index < t.off_index:
             if self._low_since is None:
@@ -289,6 +308,7 @@ def calibrate(
     *,
     saturates: bool = False,
     at: datetime | None = None,
+    visible: Callable[[float, float], bool] | None = None,
 ) -> Calibration:
     """Calibrate a source from hourly statistics of its sensor.
 
@@ -298,7 +318,9 @@ def calibrate(
     change at all (the sensor was stuck, or the inverter off), and hours in
     which a light sensor saturated (their mean is too low). The high end of
     the ratios (clear hours) is the scale; with too few hours, none.
-    `saturates`: look for the saturation of a light sensor.
+    `saturates`: look for the saturation of a light sensor. `visible`: whether
+    the source sees the sun at a position (its view); hours in which it was
+    hidden at some point are left out, as shade would lower their ratio.
     """
     history = list(history)
     saturation = find_saturation(history) if saturates else None
@@ -315,9 +337,19 @@ def calibrate(
         ):
             continue
         light = 0.0
+        hidden = False
         for i in range(CALIBRATION_SAMPLES):
             azimuth, elevation = position(hour.start + step * (i + 0.5))
+            if (
+                visible is not None
+                and elevation > 0
+                and not visible(azimuth, elevation)
+            ):
+                hidden = True
+                break
             light += clear_sky_planes(planes, azimuth, elevation).total
+        if hidden:
+            continue
         light /= CALIBRATION_SAMPLES
         if light >= CALIBRATION_MIN_IRRADIANCE:
             ratios.append(hour.mean / (weight * light))

@@ -221,14 +221,18 @@
           "entity_id": "Power sensor",
           "azimuth": "Panels face (azimuth)",
           "tilt": "Tilt",
-          "peak_power": "Peak power"
+          "peak_power": "Peak power",
+          "view": "View (optional)",
+          "copy_view": "Copy the view of a window (optional)"
         },
         "data_description": {
           "name": "E.g. the roof the string is on.",
           "entity_id": "The power this string produces right now, in W or kW.",
           "azimuth": "The compass direction the panels face: 0° north, 90° east, 180° south, 270° west.",
           "tilt": "How steep the panels are: 0° flat, 90° vertical.",
-          "peak_power": "The nominal power of these panels, in kWp."
+          "peak_power": "The nominal power of these panels, in kWp.",
+          "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+          "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
         }
       },
       "sunshine_lux": {
@@ -238,13 +242,17 @@
           "name": "Name",
           "entity_id": "Light sensor",
           "azimuth": "Faces (azimuth)",
-          "tilt": "Tilt"
+          "tilt": "Tilt",
+          "view": "View (optional)",
+          "copy_view": "Copy the view of a window (optional)"
         },
         "data_description": {
           "name": "E.g. where the sensor is.",
           "entity_id": "The illuminance it measures, in lx.",
           "azimuth": "The compass direction the sensor faces; doesn't matter for a flat sensor.",
-          "tilt": "0° for a flat sensor looking up, 90° for one on a wall."
+          "tilt": "0° for a flat sensor looking up, 90° for one on a wall.",
+          "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+          "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
         }
       }
     },
@@ -280,39 +288,21 @@
         "title": "Sunshine detector",
         "description": "Change the detector's own settings, or its sources: the PV strings and light sensors it measures the light with.",
         "menu_options": {
-          "sunshine": "Detector settings: fallback sensors and thresholds",
+          "sunshine": "Detector settings: fallback sensors",
           "add_pv": "Add a PV string",
           "add_lux": "Add a light sensor",
-          "edit_source": "Edit a source (calibration and overrides)",
+          "edit_source": "Edit a source (calibration, overrides, thresholds)",
           "remove_source": "Remove a source"
         }
       },
       "sunshine": {
         "title": "Detector settings",
-        "description": "The fallback sensors, and when the detector switches. {details}",
+        "description": "The detector's own settings. Each source's thresholds are in its own settings (Edit a source).",
         "data": {
           "fallback": "Fallback sensors (optional)"
         },
         "data_description": {
           "fallback": "Binary sensors to ask, in this order, while none of the detector's sources can tell (at night, or when the sun is low or behind all of them): e.g. a template on the weather. The first one that is on or off decides."
-        },
-        "sections": {
-          "advanced": {
-            "name": "Advanced: thresholds",
-            "description": "When the detector switches. The defaults were tested with PV over two years of measurements; change them only if your sources need it.",
-            "data": {
-              "on_index": "On at clear-sky index",
-              "off_index": "Off below clear-sky index",
-              "off_delay": "Off after",
-              "min_elevation": "Minimum sun elevation"
-            },
-            "data_description": {
-              "on_index": "Sunshine as soon as a source measures this share of what it would under a clear sky. Default 65%.",
-              "off_index": "Clouds once the index has stayed below this for the delay. Must be below the on threshold; thin fog reaches about 45% on PV panels. Default 50%.",
-              "off_delay": "How long the index must stay low before it's clouds, so a passing cloud doesn't move the blinds. Default 5 minutes.",
-              "min_elevation": "Below this sun elevation, sources can't tell (the clear-sky model is unreliable there). Default 8°."
-            }
-          }
         }
       },
       "add_pv": {
@@ -323,14 +313,18 @@
           "entity_id": "Power sensor",
           "azimuth": "Panels face (azimuth)",
           "tilt": "Tilt",
-          "peak_power": "Peak power"
+          "peak_power": "Peak power",
+          "view": "View (optional)",
+          "copy_view": "Copy the view of a window (optional)"
         },
         "data_description": {
           "name": "E.g. the roof the string is on.",
           "entity_id": "The power this string produces right now, in W or kW.",
           "azimuth": "The compass direction the panels face: 0° north, 90° east, 180° south, 270° west.",
           "tilt": "How steep the panels are: 0° flat, 90° vertical.",
-          "peak_power": "The nominal power of these panels, in kWp."
+          "peak_power": "The nominal power of these panels, in kWp.",
+          "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+          "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
         }
       },
       "add_lux": {
@@ -340,13 +334,17 @@
           "name": "Name",
           "entity_id": "Light sensor",
           "azimuth": "Faces (azimuth)",
-          "tilt": "Tilt"
+          "tilt": "Tilt",
+          "view": "View (optional)",
+          "copy_view": "Copy the view of a window (optional)"
         },
         "data_description": {
           "name": "E.g. where the sensor is.",
           "entity_id": "The illuminance it measures, in lx.",
           "azimuth": "The compass direction the sensor faces; doesn't matter for a flat sensor.",
-          "tilt": "0° for a flat sensor looking up, 90° for one on a wall."
+          "tilt": "0° for a flat sensor looking up, 90° for one on a wall.",
+          "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+          "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
         }
       },
       "edit_source": {
@@ -367,7 +365,9 @@
           "peak_power": "Peak power",
           "performance_ratio": "Performance ratio override (optional)",
           "lux_factor": "Lux factor override (optional)",
-          "saturation": "Saturation override (optional)"
+          "saturation": "Saturation override (optional)",
+          "view": "View (optional)",
+          "copy_view": "Copy the view of a window (optional)"
         },
         "data_description": {
           "name": "E.g. the roof the string is on.",
@@ -377,7 +377,29 @@
           "peak_power": "The nominal power of these panels, in kWp.",
           "performance_ratio": "Leave empty to use the calibration. What the string really delivers, relative to its peak power under a clear sky, typically 80 to 95%.",
           "lux_factor": "Leave empty to use the calibration. The lux it measures per W/m² of clear-sky light, typically around 110 for a sensor in the open.",
-          "saturation": "Leave empty to use the calibration. The highest value the sensor can show (e.g. 65535 lx); readings there count as sunshine."
+          "saturation": "Leave empty to use the calibration. The highest value the sensor can show (e.g. 65535 lx); readings there count as sunshine.",
+          "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+          "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced: thresholds",
+            "description": "When this source switches. The defaults were tested with PV against two years of MeteoSwiss sunshine measurements, minute by minute; change them only if this source needs it, e.g. without the on delay for a string that's never shaded, to recognise a little more sunshine in winter.",
+            "data": {
+              "on_index": "On at clear-sky index",
+              "on_delay": "On after",
+              "off_index": "Off below clear-sky index",
+              "off_delay": "Off after",
+              "min_elevation": "Minimum sun elevation"
+            },
+            "data_description": {
+              "on_index": "Sunshine once a source measures this share of what it would under a clear sky (for the time below). Default 65%.",
+              "on_delay": "How long the index must stay at or above the on threshold before it's sunshine, so a bright gap in thin cloud doesn't close the blinds. Default 3 minutes.",
+              "off_index": "Clouds once the index has stayed below this for the delay. Must be below the on threshold; thin fog reaches about 45% on PV panels. Default 50%.",
+              "off_delay": "How long the index must stay low before it's clouds, so a passing cloud doesn't move the blinds. Default 5 minutes.",
+              "min_elevation": "Below this sun elevation, sources can't tell (the clear-sky model is unreliable there). Default 8°."
+            }
+          }
         }
       },
       "remove_source": {
@@ -390,7 +412,6 @@
     },
     "error": {
       "invalid_window": "The window isn't valid; see the message above.",
-      "invalid_thresholds": "The thresholds aren't valid; see the message above.",
       "invalid_source": "The source isn't valid; see the message above.",
       "source_configured": "This sensor already is a source of this detector."
     }
@@ -411,14 +432,18 @@
             "entity_id": "Power sensor",
             "azimuth": "Panels face (azimuth)",
             "tilt": "Tilt",
-            "peak_power": "Peak power"
+            "peak_power": "Peak power",
+            "view": "View (optional)",
+            "copy_view": "Copy the view of a window (optional)"
           },
           "data_description": {
             "name": "E.g. the roof the string is on.",
             "entity_id": "The power this string produces right now, in W or kW.",
             "azimuth": "The compass direction the panels face: 0° north, 90° east, 180° south, 270° west.",
             "tilt": "How steep the panels are: 0° flat, 90° vertical.",
-            "peak_power": "The nominal power of these panels, in kWp."
+            "peak_power": "The nominal power of these panels, in kWp.",
+            "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+            "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
           }
         },
         "reconfigure": {
@@ -430,7 +455,9 @@
             "azimuth": "Panels face (azimuth)",
             "tilt": "Tilt",
             "peak_power": "Peak power",
-            "performance_ratio": "Performance ratio override (optional)"
+            "performance_ratio": "Performance ratio override (optional)",
+            "view": "View (optional)",
+            "copy_view": "Copy the view of a window (optional)"
           },
           "data_description": {
             "name": "E.g. the roof the string is on.",
@@ -438,7 +465,29 @@
             "azimuth": "The compass direction the panels face: 0° north, 90° east, 180° south, 270° west.",
             "tilt": "How steep the panels are: 0° flat, 90° vertical.",
             "peak_power": "The nominal power of these panels, in kWp.",
-            "performance_ratio": "Leave empty to use the calibration. What the string really delivers, relative to its peak power under a clear sky, typically 80 to 95%."
+            "performance_ratio": "Leave empty to use the calibration. What the string really delivers, relative to its peak power under a clear sky, typically 80 to 95%.",
+            "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+            "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
+          },
+          "sections": {
+            "advanced": {
+              "name": "Advanced: thresholds",
+              "description": "When this source switches. The defaults were tested with PV against two years of MeteoSwiss sunshine measurements, minute by minute; change them only if this source needs it, e.g. without the on delay for a string that's never shaded, to recognise a little more sunshine in winter.",
+              "data": {
+                "on_index": "On at clear-sky index",
+                "on_delay": "On after",
+                "off_index": "Off below clear-sky index",
+                "off_delay": "Off after",
+                "min_elevation": "Minimum sun elevation"
+              },
+              "data_description": {
+                "on_index": "Sunshine once a source measures this share of what it would under a clear sky (for the time below). Default 65%.",
+                "on_delay": "How long the index must stay at or above the on threshold before it's sunshine, so a bright gap in thin cloud doesn't close the blinds. Default 3 minutes.",
+                "off_index": "Clouds once the index has stayed below this for the delay. Must be below the on threshold; thin fog reaches about 45% on PV panels. Default 50%.",
+                "off_delay": "How long the index must stay low before it's clouds, so a passing cloud doesn't move the blinds. Default 5 minutes.",
+                "min_elevation": "Below this sun elevation, sources can't tell (the clear-sky model is unreliable there). Default 8°."
+              }
+            }
           }
         }
       },
@@ -464,13 +513,17 @@
             "name": "Name",
             "entity_id": "Light sensor",
             "azimuth": "Faces (azimuth)",
-            "tilt": "Tilt"
+            "tilt": "Tilt",
+            "view": "View (optional)",
+            "copy_view": "Copy the view of a window (optional)"
           },
           "data_description": {
             "name": "E.g. where the sensor is.",
             "entity_id": "The illuminance it measures, in lx.",
             "azimuth": "The compass direction the sensor faces; doesn't matter for a flat sensor.",
-            "tilt": "0° for a flat sensor looking up, 90° for one on a wall."
+            "tilt": "0° for a flat sensor looking up, 90° for one on a wall.",
+            "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+            "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
           }
         },
         "reconfigure": {
@@ -482,7 +535,9 @@
             "azimuth": "Faces (azimuth)",
             "tilt": "Tilt",
             "lux_factor": "Lux factor override (optional)",
-            "saturation": "Saturation override (optional)"
+            "saturation": "Saturation override (optional)",
+            "view": "View (optional)",
+            "copy_view": "Copy the view of a window (optional)"
           },
           "data_description": {
             "name": "E.g. where the sensor is.",
@@ -490,7 +545,29 @@
             "azimuth": "The compass direction the sensor faces; doesn't matter for a flat sensor.",
             "tilt": "0° for a flat sensor looking up, 90° for one on a wall.",
             "lux_factor": "Leave empty to use the calibration. The lux it measures per W/m² of clear-sky light, typically around 110 for a sensor in the open.",
-            "saturation": "Leave empty to use the calibration. The highest value the sensor can show (e.g. 65535 lx); readings there count as sunshine."
+            "saturation": "Leave empty to use the calibration. The highest value the sensor can show (e.g. 65535 lx); readings there count as sunshine.",
+            "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+            "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
+          },
+          "sections": {
+            "advanced": {
+              "name": "Advanced: thresholds",
+              "description": "When this source switches. The defaults were tested with PV against two years of MeteoSwiss sunshine measurements, minute by minute; change them only if this source needs it, e.g. without the on delay for a string that's never shaded, to recognise a little more sunshine in winter.",
+              "data": {
+                "on_index": "On at clear-sky index",
+                "on_delay": "On after",
+                "off_index": "Off below clear-sky index",
+                "off_delay": "Off after",
+                "min_elevation": "Minimum sun elevation"
+              },
+              "data_description": {
+                "on_index": "Sunshine once a source measures this share of what it would under a clear sky (for the time below). Default 65%.",
+                "on_delay": "How long the index must stay at or above the on threshold before it's sunshine, so a bright gap in thin cloud doesn't close the blinds. Default 3 minutes.",
+                "off_index": "Clouds once the index has stayed below this for the delay. Must be below the on threshold; thin fog reaches about 45% on PV panels. Default 50%.",
+                "off_delay": "How long the index must stay low before it's clouds, so a passing cloud doesn't move the blinds. Default 5 minutes.",
+                "min_elevation": "Below this sun elevation, sources can't tell (the clear-sky model is unreliable there). Default 8°."
+              }
+            }
           }
         }
       },

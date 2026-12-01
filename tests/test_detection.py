@@ -14,6 +14,7 @@ from custom_components.sun_exposure.detection import (
 
 SOUTH = Plane(azimuth=180, tilt=35, weight=10)
 DEFAULT = Thresholds()
+NO_ON_DELAY = Thresholds(on_delay=timedelta(0))
 START = datetime(2026, 6, 21, 12, tzinfo=UTC)
 
 
@@ -73,7 +74,7 @@ def test_planes_are_weighted() -> None:
 
 def test_hysteresis() -> None:
     """On at on_index; off only after off_delay below off_index."""
-    h = detection.Hysteresis(DEFAULT)
+    h = detection.Hysteresis(NO_ON_DELAY)
     t = START
     assert h.update(t, 0.6) is False  # starts from the index alone
     assert h.update(t, DEFAULT.on_index) is True
@@ -87,7 +88,7 @@ def test_hysteresis() -> None:
 
 def test_hysteresis_cloud_passing() -> None:
     """A short dip doesn't count; the delay starts over after it."""
-    h = detection.Hysteresis(DEFAULT)
+    h = detection.Hysteresis(NO_ON_DELAY)
     t = START
     h.update(t, 0.9)
     h.update(t + timedelta(minutes=1), 0.2)
@@ -100,11 +101,46 @@ def test_hysteresis_cloud_passing() -> None:
 def test_hysteresis_other_thresholds() -> None:
     """The thresholds and the delay can be changed."""
     h = detection.Hysteresis(
-        Thresholds(on_index=0.8, off_index=0.7, off_delay=timedelta(0))
+        Thresholds(
+            on_index=0.8,
+            off_index=0.7,
+            off_delay=timedelta(0),
+            on_delay=timedelta(0),
+        )
     )
     assert h.update(START, 0.75) is False
     assert h.update(START, 0.8) is True
     assert h.update(START, 0.69) is False
+
+
+def test_hysteresis_on_delay() -> None:
+    """On only once the index has stayed high for on_delay."""
+    h = detection.Hysteresis(DEFAULT)
+    t = START
+    assert h.update(t, 0.3) is False
+    assert h.update(t + timedelta(minutes=1), 0.9) is False  # a bright gap?
+    assert h.update(t + timedelta(minutes=3), 0.9) is False
+    assert h.update(t + timedelta(minutes=4), 0.9) is True  # 3 minutes high
+
+
+def test_hysteresis_on_delay_starts_over() -> None:
+    """A dip below on_index starts the on delay over."""
+    h = detection.Hysteresis(DEFAULT)
+    t = START
+    h.update(t, 0.3)
+    h.update(t + timedelta(minutes=1), 0.9)
+    h.update(t + timedelta(minutes=3), 0.6)  # below on_index
+    assert h.update(t + timedelta(minutes=4), 0.9) is False
+    assert h.update(t + timedelta(minutes=6), 0.9) is False
+    assert h.update(t + timedelta(minutes=7), 0.9) is True
+
+
+def test_hysteresis_no_on_delay_from_unknown() -> None:
+    """Coming back from unknown, a high index is sunshine right away."""
+    h = detection.Hysteresis(DEFAULT)
+    assert h.update(START, 0.9) is True
+    assert h.update(START, None) is None
+    assert h.update(START + timedelta(minutes=1), 0.9) is True
 
 
 def test_hysteresis_unknown() -> None:
@@ -236,3 +272,24 @@ def test_calibrate_saturating_sensor() -> None:
     # Without looking for it, the capped hours count, and saturation is None
     plain = detection.calibrate([SOUTH], history, position)
     assert plain.saturation is None
+
+
+def test_calibrate_skips_hidden_hours() -> None:
+    """Hours in which the source's view hid the sun don't count."""
+
+    def position(when: datetime) -> tuple[float, float]:
+        # Like _position, but in the east (100°) during the 08:00 hour
+        azimuth, elevation = _position(when)
+        return (100.0 if when.hour == 8 else azimuth), elevation
+
+    history = _history(0.85, days=10)
+    sunny_hours = detection.calibrate([SOUTH], history, position).hours
+
+    def east_hidden(azimuth: float, elevation: float) -> bool:
+        return azimuth > 120
+
+    calibration = detection.calibrate([SOUTH], history, position, visible=east_hidden)
+    # The 08:00 hour of each of the 10 days is left out; the scale comes
+    # from the others
+    assert sunny_hours - calibration.hours == 10
+    assert calibration.scale == pytest.approx(0.85)

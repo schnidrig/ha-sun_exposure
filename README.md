@@ -655,10 +655,10 @@ sensors (see below), then its first source: a PV string or a light sensor.
 Services > Helpers**, click the kebab-menu icon, then *Settings*, and choose
 **Sun Exposure options**. A menu offers:
 
-- **Detector settings**: the fallback sensors and the thresholds;
+- **Detector settings**: the fallback sensors;
 - **Add a PV string**, **Add a light sensor**: as many as you like;
-- **Edit a source**: its sensor, where it faces, and its calibration and
-  overrides (see below);
+- **Edit a source**: its sensor, where it faces, its calibration and
+  overrides, and its thresholds (see below);
 - **Remove a source**.
 
 **The sources** are of two kinds:
@@ -668,12 +668,40 @@ Services > Helpers**, click the kebab-menu icon, then *Settings*, and choose
   its own source: strings facing different directions cover different hours of
   the day.
 
-- **Light sensor**: any sensor that measures illuminance in lx, outdoors where
-  nothing shades it, with the direction it faces and its tilt. A flat sensor
+- **Light sensor**: any sensor that measures illuminance in lx, outdoors, with
+  the direction it faces and its tilt. A flat sensor
   (tilt 0°) sees the sun from all sides, but only while it's high enough; one
   on a wall facing west covers the evening. Sensors that saturate (that can't
   show more than, say, 65535 lx) are fine: a reading at the maximum counts as
   sunshine.
+
+**A source's view.** If something hides the sun from a source at times (a
+building in front of a light sensor, a chimney next to a string, a hill), give
+the source a **view**: what it sees, in the same format as a
+[window](#the-format-of-a-window), with an `orientation` (which horizontal
+edges and slopes are measured from) and `openings`. For example, a light
+sensor on a west wall with the neighbour's house rising to 15° between 240° and
+270°:
+
+```yaml
+orientation: 270
+openings:
+  - azimuth: 180
+    above: [{ elevation: 3 }]
+  - azimuth: 240
+    above: [{ elevation: 15 }]
+  - azimuth: 270
+    above: [{ elevation: 3 }]
+  - azimuth: 360
+```
+
+While the sun is behind an obstacle, the source can't tell (`shaded`): it would
+see clouds where there's sunshine, and without the view, it would keep the
+fallback sensors from deciding. The calibration leaves those hours out too. For
+a sensor at a window, *Copy the view of a window* copies that window's view
+(changing the window later doesn't change the copy). The view covers fixed
+obstacles; trees that lose their leaves, or snow on the panels, still look like
+clouds.
 
 **What you get.** The detector's device has the **binary sensor** (named like
 the detector, e.g. `binary_sensor.sunshine`): on while the sun shines, off
@@ -705,6 +733,7 @@ sunshine. So it can't tell (`limitation`):
   elevation (8° by default);
 - `sun_not_on_plane`: the sun is behind the source, or so much at its side that
   direct light would make less than 60% of what it measures;
+- `shaded`: the sun is behind an obstacle in the source's view (see above);
 - `no_data`: the sensor is unavailable, or stuck: a power value that hasn't
   changed for 30 minutes, or a light sensor that hasn't reported for 30
   minutes (unless it's at its saturation);
@@ -742,19 +771,53 @@ sensor). Enter a value and it's used; the calibration keeps running and
 showing its results. Clear the field to go back to the calibration. (Adding a
 source has no override fields: there's nothing calibrated yet.)
 
-**Thresholds.** These are the detector's own settings, the same for all its
-sources, and not calibrated. A source switches on at a clear-sky index of 65%, and off once
-the index has been below 50% for 5 minutes, so a passing cloud doesn't move the
-blinds. These, and the minimum sun elevation, can be changed in the detector's
-settings (*Detector settings*, *Advanced: thresholds*).
+**Thresholds.** Each source has its own, under *Advanced: thresholds* when you
+edit it; they aren't calibrated. A source switches on once its clear-sky index
+has been at least 65% for 3 minutes, and off once it has been below 50% for 5
+minutes. The delays keep a bright gap in thin cloud from closing the blinds,
+and a passing cloud from opening them. Below a sun elevation of 8°, it can't
+tell. Thresholds you change are kept for that source; the others follow the
+defaults. Raising the thresholds to 70% and 55% gives fewer false alarms under
+bright, thin cloud, but misses some sunshine in winter; without the on delay,
+it's the other way round (see below).
 
-**How well it works.** Tested with a PV string against the sunshine duration
-measured by MeteoSwiss 7 km away, over two years of a 14 kWp array's hourly
-data: of the hours that were clearly sunny or clearly cloudy and that the array
-could tell, 97% were recognised correctly, 97% of the sunny hours as sunny, and
-2% of the cloudy ones taken for sunny. Most of the rest are probably real
-differences over those 7 km, for example at the edge of a fog bank. Light
-sensors work the same way, but haven't been tested as thoroughly.
+**How well it works.** Tested with the two strings of a 14 kWp array (facing
+south-east, 35°) against the sunshine duration that MeteoSwiss measured 7 km
+away, minute by minute, over two and a half years (April 2024 to November
+2026). The detector ran just as it does in Home Assistant, calibrating itself
+from the past 30 days. Counting the periods in which the station saw the same
+weather for 30 minutes, and in which the strings could tell:
+
+| | Sunshine recognised | Clouds taken for sunshine |
+|---|---|---|
+| All year | 98% | 6% |
+| Summer (May to August) | 98% | 9% |
+| Winter (November to February) | 95% | 3% |
+
+By the hour, 97% of the clearly sunny or clearly cloudy hours were recognised
+correctly. Most false alarms are bright, thin cloud, with half the clear-sky
+light and the sun's disc showing through; some of the rest are real
+differences over those 7 km, for example at the edge of a fog bank.
+
+One of the strings is shaded on winter mornings. On its own, it recognised only
+89% of the sunny winter periods; together with the unshaded one, the detector
+recognised 95%, as many as with the unshaded string alone: a shaded source
+doesn't make the detector worse.
+
+The on delay costs a little sunshine in winter. Without it, the unshaded string
+recognised 97% of the sunny winter periods (95% with it), but took 14% of the
+cloudy summer periods for sunshine (9% with it):
+
+| Unshaded string, on delay | Winter: sunshine recognised | Summer: clouds taken for sunshine |
+|---|---|---|
+| none | 96.9% | 14.3% |
+| 1 minute | 96.2% | 12.3% |
+| 2 minutes | 95.5% | 10.5% |
+| 3 minutes (default) | 95.2% | 9.2% |
+
+So for a source that's never shaded, where winter sunshine matters more than
+the odd false alarm in summer, set its on delay lower. Light sensors work the
+same way, but haven't been tested as thoroughly.
 
 ## The math
 

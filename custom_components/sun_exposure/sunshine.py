@@ -4,7 +4,9 @@ One SunshineMonitor per sunshine entry (entry.runtime_data), shared by all its
 entities. The detector's sources are the entry's subentries: PV strings and
 light sensors (Source). Every minute, and whenever a sensor changes, each
 source compares what it measures with what it would measure under a clear
-sky (detection.py), and says sunshine, clouds, or that it can't tell now.
+sky (detection.py), and says sunshine, clouds, or that it can't tell now:
+also while the sun is behind an obstacle in the source's view, if it has
+one (described like a window's).
 
 The detector combines them: sunshine as soon as one source that can tell
 sees it (a source's own errors, such as a chimney's shadow on a string, snow
@@ -64,16 +66,19 @@ from .const import (
     CONF_MIN_ELEVATION,
     CONF_OFF_DELAY,
     CONF_OFF_INDEX,
+    CONF_ON_DELAY,
     CONF_ON_INDEX,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
     CONF_SATURATION,
     CONF_TILT,
+    CONF_VIEW,
     SOURCE_LUX,
     SOURCE_PV,
 )
 from .coordinator import sun_position
-from .schema import SUNSHINE_OPTIONS_SCHEMA
+from .exposure import SunExposure
+from .schema import SUNSHINE_OPTIONS_SCHEMA, with_thresholds
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -90,14 +95,15 @@ DEFAULT_PERFORMANCE_RATIO = 0.9  # PV
 DEFAULT_LUX_FACTOR = 110.0  # light sensor, lx per W/m² of daylight
 
 
-def thresholds(options: Mapping[str, Any]) -> detection.Thresholds:
-    """The thresholds from a detector's options (defaults where not set)."""
-    options = SUNSHINE_OPTIONS_SCHEMA(dict(options))
+def thresholds(data: Mapping[str, Any]) -> detection.Thresholds:
+    """A source's thresholds, from its data (defaults where not set)."""
+    values = with_thresholds(data)
     return detection.Thresholds(
-        on_index=options[CONF_ON_INDEX] / 100,
-        off_index=options[CONF_OFF_INDEX] / 100,
-        off_delay=timedelta(minutes=options[CONF_OFF_DELAY]),
-        min_elevation=options[CONF_MIN_ELEVATION],
+        on_index=values[CONF_ON_INDEX] / 100,
+        on_delay=timedelta(minutes=values[CONF_ON_DELAY]),
+        off_index=values[CONF_OFF_INDEX] / 100,
+        off_delay=timedelta(minutes=values[CONF_OFF_DELAY]),
+        min_elevation=values[CONF_MIN_ELEVATION],
     )
 
 
@@ -136,7 +142,7 @@ class SourceReading:
 class Source:
     """One source of a detector: a PV string or a light sensor (a subentry)."""
 
-    def __init__(self, subentry: ConfigSubentry, limits: detection.Thresholds) -> None:
+    def __init__(self, subentry: ConfigSubentry) -> None:
         """Initialize from the subentry's validated data."""
         data = subentry.data
         self.id = subentry.subentry_id
@@ -160,10 +166,12 @@ class Source:
             self.scale_override = data.get(CONF_LUX_FACTOR)
             self.saturation_override = data.get(CONF_SATURATION)
         self.weight = sum(plane.weight for plane in self.planes)
+        # What it sees: while the sun is behind an obstacle, it can't tell
+        self.view = SunExposure(data[CONF_VIEW]) if data.get(CONF_VIEW) else None
         self.calibration = detection.Calibration()
         self.reading = SourceReading()
-        self._limits = limits
-        self._hysteresis = detection.Hysteresis(limits)
+        self.thresholds = thresholds(data)
+        self._hysteresis = detection.Hysteresis(self.thresholds)
 
     @property
     def scale(self) -> float:
@@ -180,6 +188,10 @@ class Source:
         if self.saturation_override is not None:
             return self.saturation_override
         return self.calibration.saturation
+
+    def sees_sun(self, azimuth: float, elevation: float) -> bool:
+        """Whether no obstacle in its view hides the sun (always, without one)."""
+        return self.view is None or self.view.is_sunlit(azimuth, elevation)
 
     def measure(self, state: State | None) -> float | None:
         """What the sensor shows: power in W, or illuminance in lx."""
@@ -202,7 +214,9 @@ class Source:
             and saturation is not None
             and value >= saturation * detection.SATURATION_MARGIN
         )
-        limitation = detection.limitation(elevation, light, self._limits)
+        limitation = detection.limitation(elevation, light, self.thresholds)
+        if limitation is None and not self.sees_sun(azimuth, elevation):
+            limitation = detection.SHADED
         index = value / expected if value is not None and expected > 0 else None
         if limitation is None:
             if (
@@ -218,7 +232,7 @@ class Source:
         else:
             # A saturated sensor would show more if it could: sunshine.
             if saturated:
-                index = max(index, self._limits.on_index)
+                index = max(index, self.thresholds.on_index)
             verdict = self._hysteresis.update(now, index)
         self.reading = SourceReading(
             sunshine=verdict,
@@ -260,9 +274,8 @@ class SunshineMonitor:
         self.name: str = entry.data[CONF_NAME]
         options = SUNSHINE_OPTIONS_SCHEMA(dict(entry.options))
         self.fallback: list[str] = list(options[CONF_FALLBACK])
-        self.thresholds = thresholds(entry.options)
         self.sources: dict[str, Source] = {
-            subentry_id: Source(subentry, self.thresholds)
+            subentry_id: Source(subentry)
             for subentry_id, subentry in entry.subentries.items()
             if subentry.subentry_type in (SOURCE_PV, SOURCE_LUX)
         }
@@ -350,6 +363,7 @@ class SunshineMonitor:
                     position,
                     saturates=s.kind == SOURCE_LUX,
                     at=dt_util.utcnow(),
+                    visible=s.sees_sun if s.view is not None else None,
                 )
             )
             _LOGGER.debug(

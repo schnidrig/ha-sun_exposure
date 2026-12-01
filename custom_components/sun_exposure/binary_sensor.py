@@ -334,7 +334,7 @@ class SourceSunshineSensor(BinarySensorEntity):
 
     Attributes:
     - limitation: why it can't tell (night, sun_low, sun_not_on_plane,
-      no_data, no_output), or None
+      shaded, no_data, no_output), or None
     - saturated: a light sensor at its maximum (counts as sunshine)
     """
 

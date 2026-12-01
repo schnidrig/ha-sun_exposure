@@ -25,6 +25,7 @@ can't describe an edge (such as two points at the same azimuth).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
@@ -46,6 +47,7 @@ from .const import (
     CONF_NOTE,
     CONF_OFF_DELAY,
     CONF_OFF_INDEX,
+    CONF_ON_DELAY,
     CONF_ON_INDEX,
     CONF_OPENINGS,
     CONF_ORIENTATION,
@@ -54,6 +56,7 @@ from .const import (
     CONF_SATURATION,
     CONF_SUNSHINE,
     CONF_TILT,
+    CONF_VIEW,
     KIND_SUNSHINE,
 )
 from .exposure import SunExposure
@@ -146,63 +149,111 @@ SUNSHINE_SCHEMA = vol.Schema(
 )
 
 
-def _thresholds_in_order(options: dict[str, Any]) -> dict[str, Any]:
-    if options[CONF_OFF_INDEX] >= options[CONF_ON_INDEX]:
-        raise vol.Invalid("the off threshold must be below the on threshold")
-    return options
+# A detector's options: the fallback sensors. (Thresholds of early versions,
+# now per source, are dropped.)
+SUNSHINE_OPTIONS_SCHEMA = vol.Schema(
+    {
+        vol.Optional(CONF_FALLBACK, default=list): vol.All(
+            cv.ensure_list, [cv.entity_id]
+        ),
+    },
+    extra=vol.REMOVE_EXTRA,
+)
+
+# A source's thresholds (see detection.Thresholds): when it switches. A
+# source stores only those the user changed; the others follow the defaults.
+THRESHOLD_DEFAULTS: dict[str, float] = {
+    CONF_ON_INDEX: 65,  # %
+    CONF_ON_DELAY: 3,  # minutes
+    CONF_OFF_INDEX: 50,  # %
+    CONF_OFF_DELAY: 5,  # minutes
+    CONF_MIN_ELEVATION: 8,  # degrees
+}
+THRESHOLD_FIELDS: dict[vol.Marker, Any] = {
+    vol.Optional(CONF_ON_INDEX): vol.All(vol.Coerce(float), vol.Range(1, 200)),
+    vol.Optional(CONF_ON_DELAY): vol.All(vol.Coerce(float), vol.Range(0, 60)),
+    vol.Optional(CONF_OFF_INDEX): vol.All(vol.Coerce(float), vol.Range(0, 200)),
+    vol.Optional(CONF_OFF_DELAY): vol.All(vol.Coerce(float), vol.Range(0, 120)),
+    vol.Optional(CONF_MIN_ELEVATION): vol.All(vol.Coerce(float), vol.Range(0, 60)),
+}
 
 
-# A detector's options, with the default thresholds (see detection.Thresholds)
-SUNSHINE_OPTIONS_SCHEMA = vol.All(
+def with_thresholds(data: Mapping[str, Any]) -> dict[str, float]:
+    """A source's thresholds: its own where it has them, else the defaults."""
+    return {key: data.get(key, default) for key, default in THRESHOLD_DEFAULTS.items()}
+
+
+def _validate_view(view: dict[str, Any]) -> dict[str, Any]:
+    """Build the view's geometry once, to reject edges that can't exist."""
+    try:
+        SunExposure(view)
+    except ValueError as err:
+        raise vol.Invalid(f"view: {err}") from err
+    return view
+
+
+# What a source sees, in the same format as a window: its orientation (which
+# horizontal edges and slopes are measured from) and its openings.
+VIEW_SCHEMA = vol.All(
     vol.Schema(
         {
-            vol.Optional(CONF_FALLBACK, default=list): vol.All(
-                cv.ensure_list, [cv.entity_id]
+            vol.Required(CONF_ORIENTATION): vol.All(
+                vol.Coerce(float), vol.Range(0, 360)
             ),
-            vol.Optional(CONF_ON_INDEX, default=65): vol.All(
-                vol.Coerce(float), vol.Range(1, 200)
-            ),
-            vol.Optional(CONF_OFF_INDEX, default=50): vol.All(
-                vol.Coerce(float), vol.Range(0, 200)
-            ),
-            vol.Optional(CONF_OFF_DELAY, default=5): vol.All(
-                vol.Coerce(float), vol.Range(0, 120)
-            ),
-            vol.Optional(CONF_MIN_ELEVATION, default=8): vol.All(
-                vol.Coerce(float), vol.Range(0, 60)
+            vol.Required(CONF_OPENINGS): vol.All(
+                cv.ensure_list, [OPENING_SCHEMA], vol.Length(min=2)
             ),
         }
     ),
-    _thresholds_in_order,
+    _validate_view,
 )
+
+
+def _thresholds_in_order(data: dict[str, Any]) -> dict[str, Any]:
+    thresholds = with_thresholds(data)
+    if thresholds[CONF_OFF_INDEX] >= thresholds[CONF_ON_INDEX]:
+        raise vol.Invalid("the off threshold must be below the on threshold")
+    return data
+
 
 AZIMUTH_RANGE = vol.All(vol.Coerce(float), vol.Range(0, 360))
 TILT_RANGE = vol.All(vol.Coerce(float), vol.Range(0, 90))
 POSITIVE = vol.All(vol.Coerce(float), vol.Range(min=0, min_included=False))
 
 # A PV string (subentry): its power sensor, where its panels face, how steep
-# they are, and their peak power
-PV_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_ENTITY_ID): cv.entity_id,
-        vol.Required(CONF_AZIMUTH): AZIMUTH_RANGE,
-        vol.Required(CONF_TILT): TILT_RANGE,
-        vol.Required(CONF_PEAK_POWER): POSITIVE,
-        vol.Optional(CONF_PERFORMANCE_RATIO): vol.All(
-            vol.Coerce(float), vol.Range(1, 200)
-        ),
-    }
+# they are, and their peak power; optionally overrides and thresholds
+PV_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Required(CONF_ENTITY_ID): cv.entity_id,
+            vol.Required(CONF_AZIMUTH): AZIMUTH_RANGE,
+            vol.Required(CONF_TILT): TILT_RANGE,
+            vol.Required(CONF_PEAK_POWER): POSITIVE,
+            vol.Optional(CONF_PERFORMANCE_RATIO): vol.All(
+                vol.Coerce(float), vol.Range(1, 200)
+            ),
+            vol.Optional(CONF_VIEW): VIEW_SCHEMA,
+            **THRESHOLD_FIELDS,
+        }
+    ),
+    _thresholds_in_order,
 )
 
-# A light sensor (subentry): its illuminance sensor and its plane
-LUX_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_ENTITY_ID): cv.entity_id,
-        vol.Required(CONF_AZIMUTH): AZIMUTH_RANGE,
-        vol.Required(CONF_TILT): TILT_RANGE,
-        vol.Optional(CONF_LUX_FACTOR): POSITIVE,
-        vol.Optional(CONF_SATURATION): POSITIVE,
-    }
+# A light sensor (subentry): its illuminance sensor and its plane;
+# optionally overrides and thresholds
+LUX_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Required(CONF_ENTITY_ID): cv.entity_id,
+            vol.Required(CONF_AZIMUTH): AZIMUTH_RANGE,
+            vol.Required(CONF_TILT): TILT_RANGE,
+            vol.Optional(CONF_LUX_FACTOR): POSITIVE,
+            vol.Optional(CONF_SATURATION): POSITIVE,
+            vol.Optional(CONF_VIEW): VIEW_SCHEMA,
+            **THRESHOLD_FIELDS,
+        }
+    ),
+    _thresholds_in_order,
 )
 
 

@@ -300,6 +300,14 @@ def test_every_step_has_texts() -> None:
     ):
         assert hasattr(config_flow.SunExposureOptionsFlow, f"async_step_{step}")
         assert options[step]["title"] and options[step]["description"], step
+    assert "sections" not in options["sunshine"]
+    assert set(options["source"]["sections"]["advanced"]["data"]) == {
+        "on_index",
+        "on_delay",
+        "off_index",
+        "off_delay",
+        "min_elevation",
+    }
     assert set(options["add_pv"]["data"]) == set(steps["sunshine_pv"]["data"])
     assert set(options["add_lux"]["data"]) == set(steps["sunshine_lux"]["data"])
     for kind in ("pv", "lux"):

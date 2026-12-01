@@ -31,12 +31,13 @@ light sensor (sunshine_lux). The sources are subentries of the detector.
 
 Sun Exposure is a helper, so users reach a detector through its helper
 settings, which open the options flow: a menu to edit the detector's
-settings (the fallback sensors and, in an advanced section, the thresholds),
-add a PV string or a light sensor, edit a source, or remove one. The same
+settings (the fallback sensors), add a PV string or a light sensor, edit a
+source (including its thresholds, in an advanced section), or remove one. The same
 can be done with the subentry flows (SourceSubentryFlow), where the frontend
 shows them. Only editing a source has the fields that override its
-calibration, with what the calibration found: when adding one, there's
-nothing calibrated yet. The thresholds aren't calibrated.
+calibration, with what the calibration found, and its thresholds: when
+adding one, there's nothing calibrated yet. The thresholds aren't
+calibrated.
 """
 
 from __future__ import annotations
@@ -62,7 +63,7 @@ from homeassistant.config_entries import (
     SubentryFlowResult,
 )
 from homeassistant.const import CONF_ENTITY_ID, CONF_NAME, CONF_PLATFORM
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers.selector import (
     EntitySelector,
@@ -94,6 +95,7 @@ from .const import (
     CONF_NOTE,
     CONF_OFF_DELAY,
     CONF_OFF_INDEX,
+    CONF_ON_DELAY,
     CONF_ON_INDEX,
     CONF_OPENINGS,
     CONF_ORIENTATION,
@@ -102,6 +104,7 @@ from .const import (
     CONF_SATURATION,
     CONF_SUNSHINE,
     CONF_TILT,
+    CONF_VIEW,
     DOMAIN,
     KIND_SUNSHINE,
     SOURCE_LUX,
@@ -114,8 +117,10 @@ from .schema import (
     PV_SCHEMA,
     SUNSHINE_OPTIONS_SCHEMA,
     SUNSHINE_SCHEMA,
+    THRESHOLD_DEFAULTS,
     WINDOW_SCHEMA,
     is_sunshine,
+    with_thresholds,
 )
 from .sunshine import Source, SunshineMonitor
 
@@ -195,6 +200,7 @@ def _number(unit: str, minimum: float, maximum: float, step: float) -> NumberSel
 
 CONF_ADVANCED = "advanced"  # section of the detector's options
 CONF_SOURCE = "source"  # the source to edit or remove, in the options flow
+CONF_COPY_VIEW = "copy_view"  # a window whose view a source copies
 
 
 def _suggested(current: dict[str, Any], key: str) -> dict[str, Any]:
@@ -202,13 +208,37 @@ def _suggested(current: dict[str, Any], key: str) -> dict[str, Any]:
     return {"suggested_value": current.get(key)}
 
 
+def _window_views(hass: HomeAssistant) -> dict[str, tuple[str, dict[str, Any]]]:
+    """The windows' views ({orientation, openings}), by entry ID, with titles.
+
+    To copy one as a source's view.
+    """
+    views: dict[str, tuple[str, dict[str, Any]]] = {}
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        config = {**entry.data, **entry.options}
+        if not is_sunshine(config) and CONF_OPENINGS in config:
+            views[entry.entry_id] = (
+                entry.title,
+                {
+                    CONF_ORIENTATION: config[CONF_ORIENTATION],
+                    CONF_OPENINGS: config[CONF_OPENINGS],
+                },
+            )
+    return views
+
+
 def _source_schema(
-    kind: str, current: dict[str, Any], *, overrides: bool = False
+    kind: str,
+    current: dict[str, Any],
+    *,
+    editing: bool = False,
+    windows: dict[str, tuple[str, dict[str, Any]]] | None = None,
 ) -> vol.Schema:
     """The form of a source: a PV string or a light sensor, prefilled.
 
-    With `overrides` (editing a source), also the fields that override its
-    calibration. Not when adding one: there's no calibration to override yet.
+    When editing a source, also the fields that override its calibration,
+    and its thresholds in a collapsed section. Not when adding one: there's
+    no calibration to override yet, and the default thresholds suit most.
     """
     fields: dict[vol.Marker, Any] = {
         vol.Required(CONF_NAME, description=_suggested(current, CONF_NAME)): (
@@ -230,7 +260,7 @@ def _source_schema(
                 ): PEAK_POWER,
             }
         )
-        if overrides:
+        if editing:
             fields[
                 vol.Optional(
                     CONF_PERFORMANCE_RATIO,
@@ -246,7 +276,7 @@ def _source_schema(
                 vol.Required(CONF_TILT, default=current.get(CONF_TILT, 0)): TILT,
             }
         )
-        if overrides:
+        if editing:
             fields.update(
                 {
                     vol.Optional(
@@ -259,13 +289,61 @@ def _source_schema(
                     ): _number("lx", 1, 10000000, 1),
                 }
             )
+    # What the source sees, typed in or copied from a window
+    fields[vol.Optional(CONF_VIEW, description=_suggested(current, CONF_VIEW))] = (
+        ObjectSelector()
+    )
+    if windows:
+        fields[vol.Optional(CONF_COPY_VIEW)] = SelectSelector(
+            SelectSelectorConfig(
+                options=[
+                    SelectOptionDict(value=entry_id, label=title)
+                    for entry_id, (title, _) in sorted(
+                        windows.items(), key=lambda item: item[1][0]
+                    )
+                ],
+                mode=SelectSelectorMode.DROPDOWN,
+            )
+        )
+    if editing:
+        values = with_thresholds({**current, **current.get(CONF_ADVANCED, {})})
+        fields[vol.Optional(CONF_ADVANCED)] = section(
+            vol.Schema(
+                {
+                    vol.Required(CONF_ON_INDEX, default=values[CONF_ON_INDEX]): (
+                        _number("%", 1, 200, 1)
+                    ),
+                    vol.Required(CONF_ON_DELAY, default=values[CONF_ON_DELAY]): (
+                        _number("min", 0, 60, 0.5)
+                    ),
+                    vol.Required(CONF_OFF_INDEX, default=values[CONF_OFF_INDEX]): (
+                        _number("%", 0, 200, 1)
+                    ),
+                    vol.Required(CONF_OFF_DELAY, default=values[CONF_OFF_DELAY]): (
+                        _number("min", 0, 120, 0.5)
+                    ),
+                    vol.Required(
+                        CONF_MIN_ELEVATION, default=values[CONF_MIN_ELEVATION]
+                    ): _number("°", 0, 60, 0.5),
+                }
+            ),
+            {"collapsed": True},
+        )
     return vol.Schema(fields)
 
 
-def _source_input(kind: str, user_input: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+def _source_input(
+    kind: str,
+    user_input: dict[str, Any],
+    windows: dict[str, tuple[str, dict[str, Any]]] | None = None,
+) -> tuple[str, dict[str, Any]]:
     """The name and the validated data of a source, from its form.
 
     Raises vol.Invalid. Override fields left empty are absent: automatic.
+    Thresholds are kept only where they differ from the defaults, so the
+    others follow the defaults, also when those change in a later version.
+    A window chosen to copy the view from replaces the view typed in (it's
+    copied, not linked).
     """
     name = str(user_input.get(CONF_NAME, "")).strip()
     if not name:
@@ -289,6 +367,13 @@ def _source_input(kind: str, user_input: dict[str, Any]) -> tuple[str, dict[str,
         )
         schema = LUX_SCHEMA
     data = {key: user_input[key] for key in keys if user_input.get(key) is not None}
+    if (window := user_input.get(CONF_COPY_VIEW)) and windows and window in windows:
+        data[CONF_VIEW] = windows[window][1]
+    elif user_input.get(CONF_VIEW):
+        data[CONF_VIEW] = user_input[CONF_VIEW]
+    for key, value in user_input.get(CONF_ADVANCED, {}).items():
+        if key in THRESHOLD_DEFAULTS and float(value) != THRESHOLD_DEFAULTS[key]:
+            data[key] = value
     return name, schema(data)
 
 
@@ -338,14 +423,18 @@ def _validate_source(
     kind: str,
     user_input: dict[str, Any],
     editing: ConfigSubentry | None,
+    windows: dict[str, tuple[str, dict[str, Any]]] | None = None,
 ) -> tuple[str, dict[str, Any], dict[str, str], str]:
     """Validate a source's form for a detector: name, data, errors, details.
 
     Each sensor can be a source of a detector only once (the subentry's
     unique ID is its entity ID).
     """
+    if editing is not None and CONF_ADVANCED not in user_input:
+        # Without the thresholds section, the source keeps its thresholds.
+        user_input = {**user_input, CONF_ADVANCED: with_thresholds(editing.data)}
     try:
-        name, data = _source_input(kind, user_input)
+        name, data = _source_input(kind, user_input, windows)
     except vol.Invalid as err:
         return "", {}, {"base": "invalid_source"}, str(err)
     taken = any(
@@ -559,12 +648,13 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
         self, kind: str, step_id: str, user_input: dict[str, Any] | None
     ) -> ConfigFlowResult:
         """Ask for the first source, then create the detector with it."""
+        windows = _window_views(self.hass)
         errors: dict[str, str] = {}
         details = ""
         current: dict[str, Any] = {}
         if user_input is not None:
             try:
-                name, data = _source_input(kind, user_input)
+                name, data = _source_input(kind, user_input, windows)
             except vol.Invalid as err:
                 errors["base"] = "invalid_source"
                 details = str(err)
@@ -585,7 +675,7 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
             current = user_input
         return self.async_show_form(
             step_id=step_id,
-            data_schema=_source_schema(kind, current),
+            data_schema=_source_schema(kind, current, windows=windows),
             errors=errors,
             description_placeholders={
                 "details": details,
@@ -952,12 +1042,13 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
     async def _add_source(
         self, kind: str, step_id: str, user_input: dict[str, Any] | None
     ) -> ConfigFlowResult:
+        windows = _window_views(self.hass)
         errors: dict[str, str] = {}
         details = ""
         current: dict[str, Any] = {}
         if user_input is not None:
             name, data, errors, details = _validate_source(
-                self.config_entry, kind, user_input, None
+                self.config_entry, kind, user_input, None, windows
             )
             if not errors:
                 self.hass.config_entries.async_add_subentry(
@@ -973,7 +1064,7 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
             current = user_input
         return self.async_show_form(
             step_id=step_id,
-            data_schema=_source_schema(kind, current),
+            data_schema=_source_schema(kind, current, windows=windows),
             errors=errors,
             description_placeholders={
                 "details": details,
@@ -999,6 +1090,7 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Edit a source, with what its calibration found and the overrides."""
+        windows = _window_views(self.hass)
         subentry = self._editing
         kind = subentry.subentry_type
         errors: dict[str, str] = {}
@@ -1006,7 +1098,7 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
         current = _source_values(subentry)
         if user_input is not None:
             name, data, errors, details = _validate_source(
-                self.config_entry, kind, user_input, subentry
+                self.config_entry, kind, user_input, subentry, windows
             )
             if not errors:
                 self.hass.config_entries.async_update_subentry(
@@ -1020,7 +1112,7 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
             current = user_input
         return self.async_show_form(
             step_id="source",
-            data_schema=_source_schema(kind, current, overrides=True),
+            data_schema=_source_schema(kind, current, editing=True, windows=windows),
             errors=errors,
             description_placeholders={
                 "name": subentry.title,
@@ -1050,22 +1142,15 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
     async def async_step_sunshine(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Edit a detector: the fallback sensors, and the thresholds."""
+        """Edit a detector's own settings: the fallback sensors."""
         current = SUNSHINE_OPTIONS_SCHEMA(dict(self.config_entry.options))
-        errors: dict[str, str] = {}
-        details = ""
         if user_input is not None:
             # Cleared fallbacks are left out of the input: store them empty.
-            options = {
-                CONF_FALLBACK: user_input.get(CONF_FALLBACK, []),
-                **user_input.get(CONF_ADVANCED, {}),
-            }
-            try:
-                return self.async_create_entry(data=SUNSHINE_OPTIONS_SCHEMA(options))
-            except vol.Invalid as err:
-                errors["base"] = "invalid_thresholds"
-                details = str(err)
-                current = {**current, **options}
+            return self.async_create_entry(
+                data=SUNSHINE_OPTIONS_SCHEMA(
+                    {CONF_FALLBACK: user_input.get(CONF_FALLBACK, [])}
+                )
+            )
 
         return self.async_show_form(
             step_id="sunshine",
@@ -1074,30 +1159,8 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                     vol.Optional(
                         CONF_FALLBACK, description=_suggested(current, CONF_FALLBACK)
                     ): BINARY_SENSORS,
-                    vol.Required(CONF_ADVANCED): section(
-                        vol.Schema(
-                            {
-                                vol.Required(
-                                    CONF_ON_INDEX, default=current[CONF_ON_INDEX]
-                                ): _number("%", 1, 200, 1),
-                                vol.Required(
-                                    CONF_OFF_INDEX, default=current[CONF_OFF_INDEX]
-                                ): _number("%", 0, 200, 1),
-                                vol.Required(
-                                    CONF_OFF_DELAY, default=current[CONF_OFF_DELAY]
-                                ): _number("min", 0, 120, 0.5),
-                                vol.Required(
-                                    CONF_MIN_ELEVATION,
-                                    default=current[CONF_MIN_ELEVATION],
-                                ): _number("°", 0, 60, 0.5),
-                            }
-                        ),
-                        {"collapsed": True},
-                    ),
                 }
             ),
-            errors=errors,
-            description_placeholders={"details": details},
         )
 
 
@@ -1130,12 +1193,13 @@ class SourceSubentryFlow(ConfigSubentryFlow):
         user_input: dict[str, Any] | None,
     ) -> SubentryFlowResult:
         entry = self._get_entry()
+        windows = _window_views(self.hass)
         errors: dict[str, str] = {}
         details = ""
         current = _source_values(subentry) if subentry else {}
         if user_input is not None:
             name, data, errors, details = _validate_source(
-                entry, self.kind, user_input, subentry
+                entry, self.kind, user_input, subentry, windows
             )
             if not errors and subentry is None:
                 return self.async_create_entry(
@@ -1155,7 +1219,7 @@ class SourceSubentryFlow(ConfigSubentryFlow):
         return self.async_show_form(
             step_id=step_id,
             data_schema=_source_schema(
-                self.kind, current, overrides=subentry is not None
+                self.kind, current, editing=subentry is not None, windows=windows
             ),
             errors=errors,
             description_placeholders={

@@ -23,12 +23,16 @@ SOURCE_PV = "pv"  # a PV string: power sensor, planes
 SOURCE_LUX = "lux"  # a light sensor: illuminance sensor, one plane
 CONF_FALLBACK = "fallback"  # binary sensors to ask, in order, when no source can tell
 CONF_ON_INDEX = "on_index"  # %
+CONF_ON_DELAY = "on_delay"  # minutes
 CONF_OFF_INDEX = "off_index"  # %
 CONF_OFF_DELAY = "off_delay"  # minutes
 CONF_MIN_ELEVATION = "min_elevation"  # degrees
 # A source's sensor is CONF_ENTITY_ID; a plane faces CONF_AZIMUTH
 CONF_TILT = "tilt"
 CONF_PEAK_POWER = "peak_power"  # kWp
+# What a source sees: {orientation, openings} in the window format; while the
+# sun is behind an obstacle, the source can't tell
+CONF_VIEW = "view"
 # Overrides of the calibration (absent: automatic)
 CONF_PERFORMANCE_RATIO = "performance_ratio"  # PV, %
 CONF_LUX_FACTOR = "lux_factor"  # light sensor, lx per W/m²
