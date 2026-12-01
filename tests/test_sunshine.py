@@ -1042,3 +1042,34 @@ async def test_no_copy_without_windows(hass: HomeAssistant) -> None:
     entry = await _setup(hass)
     result = await _options(hass, entry, "add_lux")
     assert "copy_view" not in [str(f) for f in result["data_schema"].schema]
+
+
+# --------------------------------------------------------------------------
+# What the dashboard page per detector reads
+
+
+async def test_view_image_only_with_a_view(hass: HomeAssistant, hass_client) -> None:
+    """A source with a view gets an image of it; one without, none."""
+    entry = await _setup(hass, pv(), lux(view=LOW_HORIZON))
+    registry = er.async_get(hass)
+    image = registry.async_get("image.mast_view")
+    assert image.config_subentry_id == _source(entry, "Mast").id
+    assert (
+        image.unique_id == f"sunshine_{entry.entry_id}_{_source(entry, 'Mast').id}_view"
+    )
+    assert registry.async_get("image.roof_view") is None
+    client = await hass_client()
+    response = await client.get("/api/image_proxy/image.mast_view")
+    assert response.status == 200
+    assert response.content_type == "image/svg+xml"
+    assert "Mast" in await response.text()
+
+
+async def test_attributes_for_the_dashboard(hass: HomeAssistant) -> None:
+    """The page finds a source's sensor and the detector's fallbacks."""
+    await _setup(hass, pv(), lux())
+    assert hass.states.get(SUNSHINE).attributes["fallback"] == [FALLBACK]
+    roof = hass.states.get(ROOF).attributes
+    assert (roof["kind"], roof["sensor"]) == ("pv", POWER)
+    mast = hass.states.get(MAST).attributes
+    assert (mast["kind"], mast["sensor"]) == ("lux", LUX)

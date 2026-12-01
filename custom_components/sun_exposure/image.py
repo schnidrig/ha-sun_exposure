@@ -12,6 +12,10 @@ in, and the sun's current position:
 Both mark the sun at each full hour on its path. The title is just the
 window's name, with the time of the picture in small print.
 
+A source of a sunshine detector that has a view (sunshine.py) gets one
+image too, image.<source>_view: the wide view of its obstacles, today's sun
+path, thick while the source sees the sun, and the sun now.
+
 The picture is drawn when it's requested, in an executor thread. It changes
 whenever the forecast changes (a sunlit period starts or ends, midnight) and
 every REFRESH_INTERVAL, so the sun moves along its path. Each change is a new
@@ -33,8 +37,11 @@ from homeassistant.helpers.sun import get_astral_observer
 import homeassistant.util.dt as dt_util
 
 from .coordinator import SunExposureForecast, daylight, sun_position
-from .entity import window_device
+from .entity import source_device, window_device
+from .exposure import SunExposure
 from .preview import HourMark, Sun, render
+from .schema import is_sunshine
+from .sunshine import Source, SunshineMonitor
 
 # How often the sun moves in the picture (it moves about 2.5° in 10 minutes)
 REFRESH_INTERVAL = timedelta(minutes=10)
@@ -45,10 +52,19 @@ PATH_STEP = timedelta(minutes=5)
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry[SunExposureForecast],
+    entry: ConfigEntry[SunExposureForecast | SunshineMonitor],
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the preview images of a window."""
+    """Set up the preview images of a window, or of a detector's sources."""
+    if is_sunshine({**entry.data, **entry.options}):
+        monitor: SunshineMonitor = entry.runtime_data
+        for source in monitor.sources.values():
+            if source.view is not None:
+                async_add_entities(
+                    [SourceView(hass, entry.entry_id, monitor, source)],
+                    config_subentry_id=source.id,
+                )
+        return
     async_add_entities(
         SunExposureView(hass, entry.runtime_data, wide=wide) for wide in (False, True)
     )
@@ -81,30 +97,27 @@ def sun_today(
     return path, hours, position(now)
 
 
-class SunExposureView(ImageEntity):
-    """The view out of one window, with today's sun, as an SVG image."""
+class _ViewImage(ImageEntity):
+    """A view with today's sun as an SVG image, drawn when requested.
+
+    Subclasses give the geometry, the title and flat or wide (_drawing).
+    """
 
     _attr_content_type = "image/svg+xml"
-    _attr_icon = "mdi:window-closed-variant"
     _attr_has_entity_name = True
 
-    def __init__(
-        self, hass: HomeAssistant, forecast: SunExposureForecast, *, wide: bool
-    ) -> None:
-        """Initialize for a window's forecast, flat or wide angle."""
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Initialize; the picture is drawn when it's first requested."""
         super().__init__(hass)
-        self.forecast = forecast
-        self.wide = wide
-        kind = "wide view" if wide else "view"
-        self._attr_name = "Wide view" if wide else "View"
-        self._attr_device_info = window_device(forecast.name)
-        self._attr_unique_id = f"sun_exposure_{forecast.name}_{kind.replace(' ', '_')}"
         self._attr_image_last_updated = dt_util.utcnow()
         self._rendered: tuple[datetime, bytes] | None = None
 
+    def _drawing(self) -> tuple[SunExposure, str, bool]:
+        """The geometry, the title, and whether to draw the wide view."""
+        raise NotImplementedError
+
     async def async_added_to_hass(self) -> None:
-        """Follow the forecast, and move the sun regularly."""
-        self.async_on_remove(self.forecast.async_add_listener(self._async_changed))
+        """Move the sun regularly."""
         self.async_on_remove(
             async_track_time_interval(self.hass, self._async_tick, REFRESH_INTERVAL)
         )
@@ -136,14 +149,71 @@ class SunExposureView(ImageEntity):
         self, observer: astral.Observer, time_zone: tzinfo, now: datetime
     ) -> bytes:
         """Render the SVG (in an executor)."""
+        exposure, title, wide = self._drawing()
         path, hours, sun = sun_today(observer, time_zone, now)
         return render(
-            self.forecast.exposure,
-            self.forecast.name,
-            wide=self.wide,
+            exposure,
+            title,
+            wide=wide,
             path=path,
             hours=hours,
             sun=sun,
             caption=f"{dt_util.as_local(now):%Y-%m-%d %H:%M}",
             compact=True,
         ).encode()
+
+
+class SunExposureView(_ViewImage):
+    """The view out of one window, with today's sun, as an SVG image."""
+
+    _attr_icon = "mdi:window-closed-variant"
+
+    def __init__(
+        self, hass: HomeAssistant, forecast: SunExposureForecast, *, wide: bool
+    ) -> None:
+        """Initialize for a window's forecast, flat or wide angle."""
+        super().__init__(hass)
+        self.forecast = forecast
+        self.wide = wide
+        kind = "wide view" if wide else "view"
+        self._attr_name = "Wide view" if wide else "View"
+        self._attr_device_info = window_device(forecast.name)
+        self._attr_unique_id = f"sun_exposure_{forecast.name}_{kind.replace(' ', '_')}"
+
+    def _drawing(self) -> tuple[SunExposure, str, bool]:
+        return self.forecast.exposure, self.forecast.name, self.wide
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the forecast, and move the sun regularly."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self.forecast.async_add_listener(self._async_changed))
+
+
+class SourceView(_ViewImage):
+    """What a detector's source sees, with today's sun: the wide view.
+
+    The wide view, so a flat light sensor's view all round fits (as a sky
+    chart). The sun path is thick while the source sees the sun.
+    """
+
+    _attr_icon = "mdi:image-filter-hdr"
+    _attr_translation_key = "source_view"
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry_id: str,
+        monitor: SunshineMonitor,
+        source: Source,
+    ) -> None:
+        """Initialize for a source that has a view."""
+        super().__init__(hass)
+        self.source = source
+        self._attr_device_info = source_device(
+            entry_id, source.id, source.name, source.kind, monitor.device_id
+        )
+        self._attr_unique_id = f"sunshine_{entry_id}_{source.id}_view"
+
+    def _drawing(self) -> tuple[SunExposure, str, bool]:
+        assert self.source.view is not None
+        return self.source.view, self.source.name, True

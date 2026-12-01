@@ -290,6 +290,7 @@ class SunshineSensor(BinarySensorEntity):
       sensor's entity ID
     - sources: each source's verdict (on, off, or None if it can't tell) and,
       if it can't tell, why (limitation)
+    - fallback: the fallback sensors, in their order
     """
 
     _attr_should_poll = False
@@ -315,6 +316,7 @@ class SunshineSensor(BinarySensorEntity):
         """Who decided, and every source's verdict."""
         return {
             "decided_by": self.monitor.reading.decided_by,
+            "fallback": self.monitor.fallback,
             "sources": {
                 source.name: {
                     "sunshine": _on_off(source.reading.sunshine),
@@ -336,12 +338,16 @@ class SourceSunshineSensor(BinarySensorEntity):
     - limitation: why it can't tell (night, sun_low, sun_not_on_plane,
       shaded, no_data, no_output), or None
     - saturated: a light sensor at its maximum (counts as sunshine)
+    - kind: pv (a PV string) or lux (a light sensor)
+    - sensor: the sensor it measures with (power or illuminance)
     """
 
     _attr_should_poll = False
     _attr_has_entity_name = True
     _attr_translation_key = "source_sunshine"
     _attr_device_class = BinarySensorDeviceClass.LIGHT
+    # Fixed per source: not worth recording with every state
+    _unrecorded_attributes = frozenset({"kind", "sensor"})
 
     def __init__(self, entry_id: str, monitor: SunshineMonitor, source: Source) -> None:
         """Initialize for one source of a detector."""
@@ -361,7 +367,12 @@ class SourceSunshineSensor(BinarySensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Why it can't tell, and whether it's saturated."""
         reading = self.source.reading
-        return {"limitation": reading.limitation, "saturated": reading.saturated}
+        return {
+            "limitation": reading.limitation,
+            "saturated": reading.saturated,
+            "kind": self.source.kind,
+            "sensor": self.source.entity_id,
+        }
 
     async def async_added_to_hass(self) -> None:
         """Follow the monitor."""

@@ -47,6 +47,7 @@ PLATFORMS: list[Platform] = [
 SUNSHINE_PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
+    Platform.IMAGE,  # only for sources with a view
     Platform.SENSOR,
 ]
 

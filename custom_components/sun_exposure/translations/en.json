@@ -630,6 +630,11 @@
       "recalibrate": {
         "name": "Recalibrate"
       }
+    },
+    "image": {
+      "source_view": {
+        "name": "View"
+      }
     }
   },
   "issues": {

@@ -473,16 +473,27 @@ periods in its attributes `periods_today` and `periods_tomorrow`, as a list of
 
 To see all windows at once, go to **Settings → Dashboards → Add dashboard**,
 and pick **Sun Exposure** under *Community dashboards*. You don't need to write
-YAML or install custom cards. The dashboard has three pages:
+YAML or install custom cards. The dashboard has three pages for the windows,
+and one per [sunshine detector](#sunshine-detector):
 
 - **Views:** the [flat view](#preview-the-view-out-of-the-window) of every
   window and plant, sorted by name.
 - **Wide views:** their wide-angle views, and the sky charts.
-- **Today:** one row per window: whether the sun shines in now, and from the
+- **Today:** one row per window: whether the sun can shine in now, whether it
+  actually does (*Sun shining in*, for windows with a sunshine sensor), and from the
   [forecast sensors](#forecast-sensors-when-until-when-and-how-long) how long
   it's sunlit today and when the sun comes next, or, while it shines in, until
   when. Of the forecast sensors, only *Sunlit today* is enabled by default:
   enable the others you want to see, and the page shows them.
+- **One page per sunshine detector**, named after it: whether the sun shines,
+  a **Sources and settings** tile that opens the detector on the integration
+  page (its sources, *Add PV string*, *Add light sensor*; for
+  administrators), its fallback sensors, the windows that use it (their *Sun
+  shining in*), and the last 24 hours of the detector, each of its
+  sources and the fallbacks. Then a section per source: its own verdict, its
+  clear-sky index and calibration, a *Recalibrate* button, what it measured
+  against what it would have under a clear sky over the last 24 hours, its
+  clear-sky index over the day, and the picture of its view, if it has one.
 
 The pages group the windows by where they are. Give each window's device an
 area (its room), and the areas a floor, under **Settings → Areas, labels &
@@ -714,7 +725,13 @@ detector's, with:
   (`limitation`, see below);
 - **Clear-sky index** (%), and **Expected power** (W) or **Expected
   illuminance** (lx) under a clear sky;
-- its calibration (see below), and a **Recalibrate** button.
+- its calibration (see below), and a **Recalibrate** button;
+- if it has a view (see above), a **View** image: its obstacles in the wide
+  view, like a window's, with today's sun path, thick while the source sees
+  the sun.
+
+The [overview dashboard](#overview-dashboard) has a page per detector with all
+of this.
 
 **How the sources are combined.** Sunshine as soon as one source that can tell
 sees it, clouds if all that can tell see clouds. A source's own problems (a
