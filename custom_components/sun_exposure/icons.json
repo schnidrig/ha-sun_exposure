@@ -1,0 +1,48 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "clear_sky_sun": {
+        "default": "mdi:sun-angle-outline"
+      },
+      "sunshine": {
+        "default": "mdi:weather-sunny",
+        "state": {
+          "off": "mdi:weather-sunny-off"
+        }
+      }
+    },
+    "sensor": {
+      "clear_sky_sun_next": {
+        "default": "mdi:clock-start"
+      },
+      "clear_sky_sun_until": {
+        "default": "mdi:clock-end"
+      },
+      "clear_sky_sun_today": {
+        "default": "mdi:sun-clock-outline"
+      },
+      "clear_sky_sun_tomorrow": {
+        "default": "mdi:sun-clock-outline"
+      },
+      "sunshine_today": {
+        "default": "mdi:sun-clock"
+      }
+    },
+    "calendar": {
+      "clear_sky_sun": {
+        "default": "mdi:sun-angle-outline"
+      }
+    },
+    "image": {
+      "view": {
+        "default": "mdi:window-closed-variant"
+      },
+      "wide_view": {
+        "default": "mdi:panorama-wide-angle-outline"
+      },
+      "source_view": {
+        "default": "mdi:image-filter-hdr"
+      }
+    }
+  }
+}

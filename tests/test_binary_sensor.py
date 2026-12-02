@@ -13,7 +13,7 @@ from homeassistant.setup import async_setup_component
 
 from .const import LIVING_ROOM
 
-ENTITY_ID = "binary_sensor.living_room"
+ENTITY_ID = "binary_sensor.living_room_clear_sky_sun"
 
 
 async def _setup(hass: HomeAssistant, *configs: dict) -> None:
@@ -36,8 +36,9 @@ async def test_follows_the_forecast(
     await _setup(hass, LIVING_ROOM)
     state = hass.states.get(ENTITY_ID)
     assert state.state == STATE_ON  # a sunny winter morning (see conftest)
-    assert state.attributes["device_class"] == "light"
-    assert state.attributes["friendly_name"] == "Living Room"
+    # computed, not measured: no "light" device class ("Light detected")
+    assert "device_class" not in state.attributes
+    assert state.attributes["friendly_name"] == "Living Room Clear-sky sun"
     assert state.attributes["orientation"] == 180
 
     [entry] = hass.config_entries.async_entries("sun_exposure")
@@ -63,11 +64,11 @@ async def test_works_without_the_sun_entity(hass: HomeAssistant) -> None:
     assert hass.states.get(ENTITY_ID).state == STATE_ON
 
 
-async def test_unique_id_is_stable(hass: HomeAssistant) -> None:
-    """The unique ID keeps the format existing installations are registered with."""
+async def test_unique_id(hass: HomeAssistant) -> None:
+    """The unique ID is the window's name and the entity's key."""
     await _setup(hass, LIVING_ROOM)
     entry = er.async_get(hass).async_get(ENTITY_ID)
-    assert entry.unique_id == "sun_exposure_Living Room"
+    assert entry.unique_id == "sun_exposure_Living Room_clear_sky_sun"
 
 
 async def test_invalid_config_is_rejected(hass: HomeAssistant) -> None:
@@ -76,7 +77,7 @@ async def test_invalid_config_is_rejected(hass: HomeAssistant) -> None:
     bad["name"] = "Broken"
     bad["openings"][0]["above"] = [{"elevation": 5}, {"elevation": 10}]
     await _setup(hass, bad, LIVING_ROOM)
-    assert hass.states.get("binary_sensor.broken") is None
+    assert hass.states.get("binary_sensor.broken_clear_sky_sun") is None
     assert hass.states.get(ENTITY_ID).state == STATE_ON
 
 
@@ -86,7 +87,7 @@ async def test_angle_needs_azimuth(hass: HomeAssistant) -> None:
     bad["name"] = "Broken"
     bad["openings"][1]["below"] = [{"elevation": 60, "angle": 10}]
     await _setup(hass, bad)
-    assert hass.states.get("binary_sensor.broken") is None
+    assert hass.states.get("binary_sensor.broken_clear_sky_sun") is None
 
 
 async def test_impossible_edge_is_rejected(hass: HomeAssistant) -> None:
@@ -98,4 +99,4 @@ async def test_impossible_edge_is_rejected(hass: HomeAssistant) -> None:
         {"azimuth": 195, "elevation": 60},
     ]
     await _setup(hass, bad)
-    assert hass.states.get("binary_sensor.broken") is None
+    assert hass.states.get("binary_sensor.broken_clear_sky_sun") is None

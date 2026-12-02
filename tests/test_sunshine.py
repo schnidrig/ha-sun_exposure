@@ -1,4 +1,4 @@
-"""Tests for the sunshine detector and the windows' "Sun shining in" sensor.
+"""Tests for the sunshine detector and the windows' Sunshine entities.
 
 The clock starts at 10:00 on 21 December in San Diego (see conftest): the sun
 is about 150° and 28° high, well on planes facing south.
@@ -46,7 +46,7 @@ ROOF_EXPECTED = "sensor.roof_expected_power"
 ROOF_RATIO = "sensor.roof_performance_ratio"
 ROOF_RECALIBRATE = "button.roof_recalibrate"
 MAST = "binary_sensor.mast_sunshine"
-SHINING_IN = "binary_sensor.living_room_sun_shining_in"
+WINDOW_SUNSHINE = "binary_sensor.living_room_sunshine"
 
 HISTORY = "custom_components.sun_exposure.sunshine.SunshineMonitor._async_history"
 CALIBRATE = "custom_components.sun_exposure.sunshine.detection.calibrate"
@@ -468,7 +468,7 @@ async def test_unload(hass: HomeAssistant) -> None:
 
 
 # --------------------------------------------------------------------------
-# The window's "Sun shining in" sensor
+# The window's Sunshine sensor
 
 
 async def _setup_window(hass: HomeAssistant, **changes) -> MockConfigEntry:
@@ -482,39 +482,51 @@ async def _setup_window(hass: HomeAssistant, **changes) -> MockConfigEntry:
     return entry
 
 
-async def test_window_without_sunshine(hass: HomeAssistant) -> None:
-    """Without a sunshine sensor, a window has no "Sun shining in"."""
-    await _setup_window(hass)
-    assert hass.states.get("binary_sensor.living_room").state == STATE_ON
-    assert hass.states.get(SHINING_IN) is None
+async def test_window_without_sunshine(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Without a sunshine sensor, Sunshine is the same as Clear-sky sun."""
+    entry = await _setup_window(hass)
+    clear_sky = "binary_sensor.living_room_clear_sky_sun"
+    assert hass.states.get(clear_sky).state == STATE_ON
+    state = hass.states.get(WINDOW_SUNSHINE)
+    assert state.state == STATE_ON
+    assert state.attributes["sunshine"] is None
+
+    _, end = entry.runtime_data.snapshot.current
+    freezer.move_to(end)
+    async_fire_time_changed(hass, end)
+    await hass.async_block_till_done()
+    assert hass.states.get(clear_sky).state == STATE_OFF
+    assert hass.states.get(WINDOW_SUNSHINE).state == STATE_OFF
 
 
-async def test_sun_shining_in(
+async def test_window_sunshine(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
     """Geometry and sunshine: on only if the sun can shine in and does."""
     sunny = "binary_sensor.sunny"
     hass.states.async_set(sunny, STATE_ON)
     entry = await _setup_window(hass, sunshine=sunny)
-    state = hass.states.get(SHINING_IN)
+    state = hass.states.get(WINDOW_SUNSHINE)
     assert state.state == STATE_ON  # the window is sunlit now (conftest)
     assert state.attributes["device_class"] == "light"
     assert state.attributes["sunshine"] == sunny
 
     hass.states.async_set(sunny, STATE_OFF)
     await hass.async_block_till_done()
-    assert hass.states.get(SHINING_IN).state == STATE_OFF
+    assert hass.states.get(WINDOW_SUNSHINE).state == STATE_OFF
     hass.states.async_set(sunny, "unavailable")
     await hass.async_block_till_done()
-    assert hass.states.get(SHINING_IN).state == STATE_UNKNOWN
+    assert hass.states.get(WINDOW_SUNSHINE).state == STATE_UNKNOWN
 
     # Once the sun can't shine in any more, it's off, whatever the sky.
     _, end = entry.runtime_data.snapshot.current
     freezer.move_to(end)
     async_fire_time_changed(hass, end)
     await hass.async_block_till_done()
-    assert hass.states.get("binary_sensor.living_room").state == STATE_OFF
-    assert hass.states.get(SHINING_IN).state == STATE_OFF
+    assert hass.states.get("binary_sensor.living_room_clear_sky_sun").state == STATE_OFF
+    assert hass.states.get(WINDOW_SUNSHINE).state == STATE_OFF
 
 
 async def test_window_with_detector(hass: HomeAssistant) -> None:
@@ -522,11 +534,11 @@ async def test_window_with_detector(hass: HomeAssistant) -> None:
     detector = await _setup(hass)
     await _setup_window(hass, sunshine=SUNSHINE)
     await _set_index(hass, detector, 0.9)
-    assert hass.states.get(SHINING_IN).state == STATE_ON
+    assert hass.states.get(WINDOW_SUNSHINE).state == STATE_ON
     hass.states.async_set(POWER, "0", {"unit_of_measurement": "W"})
     hass.states.async_set(FALLBACK, STATE_OFF)
     await hass.async_block_till_done()
-    assert hass.states.get(SHINING_IN).state == STATE_OFF  # the fallback says so
+    assert hass.states.get(WINDOW_SUNSHINE).state == STATE_OFF  # the fallback says so
 
 
 # --------------------------------------------------------------------------
@@ -563,12 +575,25 @@ def test_sunshine_within() -> None:
     assert sunshine_within(periods, [], at(0), at(24)) == timedelta()
 
 
-async def test_window_without_sunshine_has_no_sunshine_today(
-    hass: HomeAssistant,
+async def test_sunshine_today_without_sunshine_sensor(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
-    """Without a sunshine sensor, a window has no "Sunshine today"."""
-    await _setup_window(hass)
-    assert hass.states.get(SUNSHINE_TODAY) is None
+    """Without a sunshine sensor, the sky is clear: the clear-sky periods so
+    far today."""
+    entry = await _setup_window(hass)
+    start, end = entry.runtime_data.snapshot.current
+    so_far = (dt_util.utcnow() - start).total_seconds() / 60
+    assert _minutes_today(hass) == pytest.approx(so_far, abs=0.1)
+    assert hass.states.get(SUNSHINE_TODAY).attributes["sunshine"] is None
+
+    later = end + timedelta(hours=1)
+    freezer.move_to(later)
+    async_fire_time_changed(hass, later)
+    await hass.async_block_till_done()
+    whole = sum(
+        (b - a).total_seconds() / 60 for a, b in entry.runtime_data.snapshot.today
+    )
+    assert _minutes_today(hass) == pytest.approx(whole, abs=0.1)
 
 
 async def test_sunshine_today(
@@ -645,6 +670,66 @@ async def test_sunshine_today_without_recorder(hass: HomeAssistant) -> None:
     with patch(TODAY_HISTORY, return_value=None):
         await _setup_window(hass, sunshine=sunny)
     assert _minutes_today(hass) == 0
+
+
+# The detector's "Sunshine today" sensor
+
+DETECTOR_TODAY = "sensor.sunshine_sunshine_today"
+DETECTOR_HISTORY = (
+    "custom_components.sun_exposure.sensor.DetectorSunshineTodaySensor._async_history"
+)
+
+
+def _detector_minutes(hass: HomeAssistant) -> float:
+    return round(float(hass.states.get(DETECTOR_TODAY).state) * 60, 1)
+
+
+async def test_detector_sunshine_today(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """It counts while the detector sees sunshine, and starts over at
+    midnight."""
+    entry = await _setup(hass)
+    registry = er.async_get(hass)
+    sensor = registry.async_get(DETECTOR_TODAY)
+    assert sensor.unique_id == f"sunshine_{entry.entry_id}_sunshine_today"
+    assert sensor.device_id == registry.async_get(SUNSHINE).device_id
+    state = hass.states.get(DETECTOR_TODAY)
+    assert state.attributes["friendly_name"] == "Sunshine Sunshine today"
+    assert state.attributes["state_class"] == "total_increasing"
+    assert _detector_minutes(hass) == 0
+
+    await _set_index(hass, entry, 0.9)
+    assert hass.states.get(SUNSHINE).state == STATE_ON
+    for _ in range(30):
+        await _tick(hass, freezer, timedelta(minutes=1))
+        await _set_index(hass, entry, 0.9)
+    assert _detector_minutes(hass) == 30
+    await _set_index(hass, entry, 0.3)
+    for _ in range(20):
+        await _tick(hass, freezer, timedelta(minutes=1))
+        await _set_index(hass, entry, 0.3)
+    assert hass.states.get(SUNSHINE).state == STATE_OFF
+    # on until the off delay (5 minutes) ran out
+    assert _detector_minutes(hass) == 35
+
+    midnight = dt_util.start_of_local_day() + timedelta(days=1)
+    await _tick(hass, freezer, midnight - dt_util.utcnow() + timedelta(minutes=1))
+    assert _detector_minutes(hass) == 0
+
+
+async def test_detector_sunshine_today_from_history(hass: HomeAssistant) -> None:
+    """At startup, what happened since midnight comes from the history of the
+    detector's Sunshine."""
+    now = dt_util.utcnow()
+    history = [
+        (dt_util.start_of_local_day(), False),
+        (now - timedelta(minutes=45), True),
+        (now - timedelta(minutes=30), False),
+    ]
+    with patch(DETECTOR_HISTORY, return_value=history):
+        await _setup(hass)
+    assert _detector_minutes(hass) == 15
 
 
 # --------------------------------------------------------------------------
@@ -922,7 +1007,7 @@ async def test_window_options_set_and_clear_sunshine(hass: HomeAssistant) -> Non
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.options["sunshine"] == "binary_sensor.sunny"
-    assert hass.states.get(SHINING_IN) is not None
+    assert hass.states.get(WINDOW_SUNSHINE) is not None
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(
@@ -930,8 +1015,10 @@ async def test_window_options_set_and_clear_sunshine(hass: HomeAssistant) -> Non
     )
     await hass.async_block_till_done()
     assert entry.options["sunshine"] == ""
-    assert er.async_get(hass).async_get(SHINING_IN) is not None  # registry keeps it
-    assert hass.states.get(SHINING_IN).state == "unavailable"
+    # Without a sunshine sensor, Sunshine is the same as Clear-sky sun
+    state = hass.states.get(WINDOW_SUNSHINE)
+    assert state.state == STATE_ON
+    assert state.attributes["sunshine"] is None
 
 
 # --------------------------------------------------------------------------

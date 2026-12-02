@@ -1394,13 +1394,13 @@ def render(
     )
     legend = (
         (
-            "dashed: today's sun path · thick: it shines in · big dot: now"
+            "dashed: today's sun path · thick: shines in if clear · dot: now"
             " · thin: the path in each month · pale: where it passes in a year"
         )
         if year
         else (
             "dashed: today's sun path, with the full hours"
-            " · thick: the sun shines in · big dot: the sun now"
+            " · thick: the sun shines in under a clear sky · big dot: the sun now"
         )
     )
     parts.append(text(16, 44, caption or legend, "muted"))

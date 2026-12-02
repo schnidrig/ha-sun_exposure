@@ -32,12 +32,14 @@ the integration knows them for every day.*
 
 For each window (or plant), Home Assistant gets:
 
-- **A binary sensor** that is **on while the sun shines in**: close the blinds,
-  or know when a room heats up.
-- **A [calendar](#calendar-when-the-sun-will-come)** of the sunlit periods, so
-  automations can act *before* the sun arrives.
-- **[Forecast sensors](#forecast-sensors-when-until-when-and-how-long)**: when
-  the sun comes next, until when it stays, and how many hours today and tomorrow.
+- **Clear-sky sun**, a binary sensor that is **on while the sun would shine
+  in under a clear sky**, and **Sunshine**, on while it actually does: close
+  the blinds, or know when a room heats up.
+- **A [calendar](#calendar-when-the-sun-will-come)** of the clear-sky
+  periods, so automations can act *before* the sun arrives.
+- **[Clear-sky sensors](#clear-sky-sensors-when-until-when-and-how-long)**: when
+  the sun comes next, until when it stays, and how many hours today and
+  tomorrow; and **Sunshine today**, the hours it actually shone in so far.
 - **Two [preview images](#preview-the-view-out-of-the-window)** of the view out
   of the window, like the one above, to check the description against reality
   and to show on a dashboard.
@@ -48,6 +50,24 @@ dashboard.
 
 An [overview dashboard](#overview-dashboard) shows the images of all windows,
 without any configuration.
+
+### Clear-sky sun or sunshine?
+
+Every entity's name starts with what it's based on:
+
+- **Clear-sky sun …** is computed from the window's geometry, as if the sky
+  were clear: *Clear-sky sun*, *Clear-sky sun next*, *Clear-sky sun until*,
+  *Clear-sky sun today*, *Clear-sky sun tomorrow*, and the calendar. It
+  knows the future, but not the clouds.
+- **Sunshine …** is what actually happens: *Sunshine* and *Sunshine today*.
+  Give the window a [sunshine sensor](#combining-with-real-sunshine) (such as
+  a [sunshine detector](#sunshine-detector)) and they follow it. Without
+  one, they assume a clear sky and are the same as their clear-sky
+  counterparts, so automations can use them from the start and become
+  accurate once you add a sunshine sensor.
+
+*Clear-sky sun today* is the whole day's total, known in the morning;
+*Sunshine today* is the time so far, and grows during the day.
 
 **One sensor on the roof instead of one at every window.** Whether the sun can
 reach a window is geometry, and that's what this integration computes. Whether
@@ -255,8 +275,8 @@ each opening and point, e.g. where or when you measured it; all of them can have
 several lines.
 
 Each window becomes its own entry with a sensor, and a [calendar](#calendar-when-the-sun-will-come) 
-(disabled by default), [forecast sensors](#forecast-sensors-when-until-when-and-how-long) 
-(only *Sunlit today* enabled by default) and two [preview images](#preview-the-view-out-of-the-window).
+(disabled by default), [clear-sky sensors](#clear-sky-sensors-when-until-when-and-how-long) 
+(only *Clear-sky sun today* enabled by default) and two [preview images](#preview-the-view-out-of-the-window).
 
 To change a window later, open it under **Settings > Devices & services >
 Helpers**, click kebab-menu icon then *Settings* and choose **Sun Exposure options**.
@@ -430,34 +450,21 @@ openings:
   and two-point edges, `orientation` doesn't matter, but it's still required.
 
 For a plant, the number you usually want is the hours of direct sun per day:
-`sensor.<name>_sunlit_today`, under a clear sky. With a
-[sunshine sensor](#sunshine-detector) in the plant's options, *Sunshine today*
-(`sensor.<name>_sunshine_today`) gives the hours it actually got so far today.
-Without one, use Home Assistant's `history_stats` integration to count the
-clear-sky hours so far today from the sensor:
-
-```yaml
-sensor:
-  - platform: history_stats
-    name: Rose sun today
-    entity_id: binary_sensor.rose
-    state: "on"
-    type: time
-    start: "{{ today_at() }}"
-    end: "{{ now() }}"
-```
-
-It adds up every sunny period of the day: 2 h in the morning and 3 h in the
-afternoon count as 5 h, even if a tree shades the rose in between.
+*Clear-sky sun today* (`sensor.<name>_clear_sky_sun_today`) for a clear day,
+and *Sunshine today* (`sensor.<name>_sunshine_today`) for the hours it
+actually got so far today, with a [sunshine sensor](#sunshine-detector) in
+the plant's options. Both add up every sunny period of the day: 2 h in the
+morning and 3 h in the afternoon count as 5 h, even if a tree shades the rose
+in between.
 
 ## Using it
 
-The binary sensor works on its own; everything below builds on it.
+*Clear-sky sun* works on its own; everything below builds on it.
 
 ### Calendar: when the sun will come
 
-Each window also has a calendar, `calendar.<name>_sun`, whose
-events are the periods in which the sun will shine in: today, tomorrow and as far
+Each window also has a calendar, *Clear-sky sun* (`calendar.<name>_clear_sky_sun`),
+whose events are the periods in which the sun will shine in under a clear sky: today, tomorrow and as far
 ahead as you look in Home Assistant's calendar view. They're computed from the
 same sun positions `sun.sun` reports, to the second.
 
@@ -470,7 +477,7 @@ automation:
     triggers:
       - trigger: calendar
         event: start
-        entity_id: calendar.living_room_sun
+        entity_id: calendar.living_room_clear_sky_sun
         offset: "-0:10:00"
     actions:
       - action: cover.close_cover
@@ -479,42 +486,42 @@ automation:
 ```
 
 Calendars are **disabled by default**. Enable the ones you want under **Settings >
-Devices & Services > Helpers**: find `calendar.<name>_sun`, open it, and turn on
+Devices & Services > Helpers**: find `calendar.<name>_clear_sky_sun`, open it, and turn on
 *Enabled* in its settings. A disabled calendar computes nothing.
 
 The calendar is pure geometry: it says when the sun *would* shine in, not whether
 clouds will be in the way. Combine it with a weather forecast or a brightness
 sensor where that matters.
 
-### Forecast sensors: when, until when, and how long
+### Clear-sky sensors: when, until when, and how long
 
-Each window also has four sensors from the same forecast. *Sunlit today* is
-enabled by default; the other three are **disabled by default** like the calendar
-(enable them the same way):
+Each window also has four sensors from the same forecast, all under a clear
+sky. *Clear-sky sun today* is enabled by default; the other three are
+**disabled by default** like the calendar (enable them the same way):
 
 | Sensor | Value | Example use |
 |---|---|---|
-| `sensor.<name>_next_sunlit` | when the sun next starts shining in | dashboard: "sun from 14:20" |
-| `sensor.<name>_sunlit_until` | while it shines in, when it stops; otherwise unknown | dashboard: "sun until 16:05" |
-| `sensor.<name>_sunlit_today` | total sunlit time today, in hours | plants: daily direct sun |
-| `sensor.<name>_sunlit_tomorrow` | total sunlit time tomorrow, in hours | planning |
+| `sensor.<name>_clear_sky_sun_next` | when the sun next starts shining in | dashboard: "sun from 14:20" |
+| `sensor.<name>_clear_sky_sun_until` | while it shines in, when it stops; otherwise unknown | dashboard: "sun until 16:05" |
+| `sensor.<name>_clear_sky_sun_today` | total time today, in hours | plants: daily direct sun |
+| `sensor.<name>_clear_sky_sun_tomorrow` | total time tomorrow, in hours | planning |
 
-They update exactly when a sunlit period starts or ends, and at midnight. The two
+They update exactly when a period starts or ends, and at midnight. The two
 timestamps work directly as time triggers:
 
 ```yaml
 triggers:
   - trigger: time
-    at: sensor.living_room_next_sunlit
+    at: sensor.living_room_clear_sky_sun_next
 ```
 
-The window's sensor (`binary_sensor.<name>`) also has the window's
+*Clear-sky sun* (`binary_sensor.<name>_clear_sky_sun`) also has the window's
 `orientation` as an attribute, and lists today's and tomorrow's
 periods in its attributes `periods_today` and `periods_tomorrow`, as a list of
 `start` and `end` times, for templates:
 
 ```yaml
-{{ state_attr('binary_sensor.living_room', 'periods_tomorrow') | count }} sunny periods tomorrow
+{{ state_attr('binary_sensor.living_room_clear_sky_sun', 'periods_tomorrow') | count }} sunny periods tomorrow
 ```
 
 ### Overview dashboard
@@ -527,17 +534,17 @@ and one per [sunshine detector](#sunshine-detector):
 - **Views:** the [flat view](#preview-the-view-out-of-the-window) of every
   window and plant, sorted by name.
 - **Wide views:** their wide-angle views, and the sky charts.
-- **Today:** one row per window: whether the sun can shine in now, whether it
-  actually does (*Sun shining in*, for windows with a sunshine sensor), and from the
-  [forecast sensors](#forecast-sensors-when-until-when-and-how-long) how long
-  it's sunlit today and when the sun comes next, or, while it shines in, until
-  when. Of the forecast sensors, only *Sunlit today* is enabled by default:
-  enable the others you want to see, and the page shows them.
+- **Today:** one row per window: whether the sun shines in now (*Sunshine*)
+  and how long it has today (*Sunshine today*), and from the
+  [clear-sky sensors](#clear-sky-sensors-when-until-when-and-how-long) how long
+  it would today and when the sun comes next, or, while it shines in, until
+  when. Of the clear-sky sensors, only *Clear-sky sun today* is enabled by
+  default: enable the others you want to see, and the page shows them.
 - **One page per sunshine detector**, named after it: whether the sun shines,
-  a **Sources and settings** tile that opens the detector on the integration
+  how long it has shone today, a **Sources and settings** tile that opens the detector on the integration
   page (its sources, *Add PV string*, *Add light sensor*; for
-  administrators), its fallback sensors, the windows that use it (their *Sun
-  shining in*), and the last 24 hours of the detector, each of its
+  administrators), its fallback sensors, the windows that use it (their
+  *Sunshine*), and the last 24 hours of the detector, each of its
   sources and the fallbacks. Then a section per source: its own verdict, its
   clear-sky index and calibration, a *Recalibrate* button, what it measured
   against what it would have under a clear sky over the last 24 hours, its
@@ -649,24 +656,29 @@ keep working.
 
 ### Combining with real sunshine
 
-The window sensor says when the sun *can* shine in. Whether it actually does
+*Clear-sky sun* says when the sun *can* shine in. Whether it actually does
 depends on the clouds, which are the same for the whole house.
 
 **With a sunshine sensor in the window's options.** Choose any binary sensor
 that is on while the sun shines, such as a
 [sunshine detector](#sunshine-detector), as the window's
-*Sunshine sensor* in its options. The window then gets a second binary sensor,
-**Sun shining in** (e.g. `binary_sensor.living_room_sun_shining_in`): on while
-the sun can shine in and actually does, off while it can't or the sky is
-cloudy, and unknown while the sun could shine in but the sunshine sensor
-doesn't know. It also gets **Sunshine today** (e.g.
-`sensor.living_room_sunshine_today`): how long the sun has actually shone in
-so far today, in hours, the time *Sun shining in* was on (unknown counts as
-no sunshine). It counts up every minute while the sun shines in, starts at 0
-at midnight, and keeps long-term statistics, so it also gives the sunshine
-per day over months. After a restart it picks up today's sunshine from the
-sunshine sensor's recorded history. The window's main sensor, calendar and
-forecast stay pure geometry.
+*Sunshine sensor* in its options. The window's Sunshine entities then follow
+it:
+
+- **Sunshine** (e.g. `binary_sensor.living_room_sunshine`): on while the sun
+  can shine in and actually does, off while it can't or the sky is cloudy,
+  and unknown while the sun could shine in but the sunshine sensor doesn't
+  know.
+- **Sunshine today** (e.g. `sensor.living_room_sunshine_today`): how long the
+  sun has actually shone in so far today, in hours, the time *Sunshine* was
+  on (unknown counts as no sunshine). It counts up every minute while the sun
+  shines in, starts at 0 at midnight, and keeps long-term statistics, so it
+  also gives the sunshine per day over months. After a restart it picks up
+  today's sunshine from the sunshine sensor's recorded history.
+
+Without a sunshine sensor they assume a clear sky. Their attribute
+`sunshine` names the sensor they follow (none without one). The clear-sky
+entities stay pure geometry.
 
 **With a template sensor** instead, you combine the two yourself, for
 example with any sensor that measures sunshine.
@@ -680,7 +692,7 @@ template:
       - name: Living room in the sun
         device_class: light
         state: >
-          {{ is_state('binary_sensor.living_room', 'on')
+          {{ is_state('binary_sensor.living_room_clear_sky_sun', 'on')
              and states('sensor.roof_illuminance') | float(0) > 30000 }}
         delay_off: "00:05:00"
 ```
@@ -699,11 +711,11 @@ template:
       - name: Living room in the sun
         device_class: light
         state: >
-          {{ is_state('binary_sensor.living_room', 'on')
+          {{ is_state('binary_sensor.living_room_clear_sky_sun', 'on')
              and state_attr('weather.home', 'cloud_coverage') | float(100) < 50 }}
 ```
 
-The calendar and the forecast sensors stay pure geometry. For automations that
+The calendar and the clear-sky sensors stay pure geometry. For automations that
 act ahead of time, check the weather forecast for that hour in the automation's
 conditions.
 
@@ -776,8 +788,10 @@ clouds.
 the detector, e.g. `binary_sensor.sunshine`): on while the sun shines, off
 while it's cloudy, unknown while nobody can tell. Its attributes say who
 decided (`decided_by`: sources, or a fallback's entity ID) and what each
-source says (`sources`). Each source has a device of its own, linked to the
-detector's, with:
+source says (`sources`). Next to it, **Sunshine today** (e.g.
+`sensor.sunshine_sunshine_today`, in hours) counts how long the sun has shone
+so far today, at any time of day, and starts again at 0 at midnight. Each
+source has a device of its own, linked to the detector's, with:
 
 - a binary sensor with the source's own verdict, and why it can't tell
   (`limitation`, see below);

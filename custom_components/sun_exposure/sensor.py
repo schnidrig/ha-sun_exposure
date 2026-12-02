@@ -1,22 +1,29 @@
-"""Sensors from a window's forecast: when the sun comes and goes, and how long.
+"""Sensors of a window: when the sun comes and goes, and how long.
 
-Four sensors per window, all from the forecast (coordinator.py), updated
-exactly when a sunlit period starts or ends, and at midnight:
+As the binary sensors (binary_sensor.py), they're of two kinds, and their
+names start with it. Four clear-sky sensors, computed from the forecast
+(coordinator.py) as if the sky were clear, updated exactly when a period
+starts or ends, and at midnight:
 
-- Next sunlit (timestamp): when the sun next starts shining in
-- Sunlit until (timestamp): while it shines in, when it stops; unknown otherwise
-- Sunlit today, Sunlit tomorrow (duration): the total sunlit time of the day
+- Clear-sky sun next (timestamp): when the sun next starts shining in
+- Clear-sky sun until (timestamp): while it shines in, when it stops;
+  unknown otherwise
+- Clear-sky sun today, Clear-sky sun tomorrow (duration): the total time of
+  the whole day
 
 Timestamps work directly as time triggers (`trigger: time`, `at:` the sensor).
-Sunlit today is enabled by default. The others are disabled by default, like the
-calendar: users enable what they need.
+Clear-sky sun today is enabled by default. The others are disabled by
+default, like the calendar: users enable what they need.
 
-A window with a sunshine sensor (CONF_SUNSHINE) also gets Sunshine today
-(duration): how long the sun has actually shone in so far today, the time
-its "Sun shining in" sensor was on. At startup it's worked out from the
-sunshine sensor's recorded history since midnight, then followed live.
+And one sunshine sensor, Sunshine today (duration): how long the sun has
+actually shone in so far today, the time the window's Sunshine was on. With
+a sunshine sensor (CONF_SUNSHINE), at startup it's worked out from that
+sensor's recorded history since midnight, then followed live; without one,
+the sky counts as clear: the clear-sky periods so far today.
 
-Each source of a sunshine detector (sunshine.py) has sensors instead,
+A sunshine detector (sunshine.py) has its own Sunshine today: how long its
+Sunshine was on so far today, at any time of the day. Each of its sources
+has sensors instead,
 updated every minute:
 
 - Clear-sky index (%): what it measures relative to what it would measure
@@ -58,6 +65,7 @@ from homeassistant.core import (
     State,
     callback,
 )
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import (
     async_track_state_change_event,
@@ -65,10 +73,10 @@ from homeassistant.helpers.event import (
 )
 import homeassistant.util.dt as dt_util
 
-from .const import CONF_SUNSHINE, SOURCE_LUX, SOURCE_PV
+from .const import CONF_SUNSHINE, DOMAIN, SOURCE_LUX, SOURCE_PV
 from .coordinator import Snapshot, SunExposureForecast
-from .entity import source_device, window_device
-from .forecast import Change, sunshine_within
+from .entity import source_device, sunshine_device, window_device
+from .forecast import Change, Period, sunshine_within
 from .schema import is_sunshine
 from .sunshine import Source, SunshineMonitor
 
@@ -91,25 +99,22 @@ def _minutes(duration: timedelta) -> float:
 
 SENSORS = (
     ForecastSensorDescription(
-        key="next_sunlit",
+        key="clear_sky_sun_next",
+        translation_key="clear_sky_sun_next",
         entity_registry_enabled_default=False,
-        name="Next sunlit",
-        icon="mdi:weather-sunny-alert",
         device_class=SensorDeviceClass.TIMESTAMP,
         value=lambda s: s.next[0] if s.next else None,
     ),
     ForecastSensorDescription(
-        key="sunlit_until",
+        key="clear_sky_sun_until",
+        translation_key="clear_sky_sun_until",
         entity_registry_enabled_default=False,
-        name="Sunlit until",
-        icon="mdi:weather-sunset-down",
         device_class=SensorDeviceClass.TIMESTAMP,
         value=lambda s: s.current[1] if s.current else None,
     ),
     ForecastSensorDescription(
-        key="sunlit_today",
-        name="Sunlit today",
-        icon="mdi:sun-clock-outline",
+        key="clear_sky_sun_today",
+        translation_key="clear_sky_sun_today",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.MINUTES,
         suggested_unit_of_measurement=UnitOfTime.HOURS,
@@ -117,10 +122,9 @@ SENSORS = (
         value=lambda s: _minutes(Snapshot.duration(s.today)),
     ),
     ForecastSensorDescription(
-        key="sunlit_tomorrow",
+        key="clear_sky_sun_tomorrow",
+        translation_key="clear_sky_sun_tomorrow",
         entity_registry_enabled_default=False,
-        name="Sunlit tomorrow",
-        icon="mdi:sun-clock-outline",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.MINUTES,
         suggested_unit_of_measurement=UnitOfTime.HOURS,
@@ -227,6 +231,7 @@ async def async_setup_entry(
     """Set up the forecast sensors of a window, or a detector's sensors."""
     if is_sunshine({**entry.data, **entry.options}):
         monitor: SunshineMonitor = entry.runtime_data
+        async_add_entities([DetectorSunshineTodaySensor(entry.entry_id, monitor)])
         for source in monitor.sources.values():
             async_add_entities(
                 (
@@ -237,13 +242,16 @@ async def async_setup_entry(
                 config_subentry_id=source.id,
             )
         return
-    entities: list[SensorEntity] = [
-        ForecastSensor(entry.runtime_data, description) for description in SENSORS
-    ]
-    sunshine = {**entry.data, **entry.options}.get(CONF_SUNSHINE)
-    if sunshine:
-        entities.append(SunshineTodaySensor(entry.runtime_data, sunshine))
-    async_add_entities(entities)
+    sunshine = {**entry.data, **entry.options}.get(CONF_SUNSHINE) or None
+    async_add_entities(
+        [
+            *(
+                ForecastSensor(entry.runtime_data, description)
+                for description in SENSORS
+            ),
+            SunshineTodaySensor(entry.runtime_data, sunshine),
+        ]
+    )
 
 
 class ForecastSensor(SensorEntity):
@@ -279,78 +287,77 @@ def _is_on(state: State | None) -> bool:
     return state is not None and state.state == STATE_ON
 
 
-class SunshineTodaySensor(SensorEntity):
-    """How long the sun has shone in today, so far.
+class _SunshineToday(SensorEntity):
+    """How long the sun has shone so far today: the time a sunshine sensor
+    was on, within some periods of the day.
 
-    The window's sunlit periods today (from the forecast) within the times
-    its sunshine sensor was on: the time "Sun shining in" was on. Unknown or
-    unavailable counts as no sunshine. The sunshine sensor's changes since
-    midnight come from the recorder at startup (without the recorder, it
-    counts from its current state), later ones as they happen. It counts up
-    every SUNSHINE_TICK and starts at 0 again at midnight.
+    Unknown or unavailable counts as no sunshine. The sunshine sensor's
+    changes since midnight come from the recorder at startup (without the
+    recorder, from its current state), later ones as they happen. It counts
+    up every SUNSHINE_TICK and starts at 0 again at midnight.
     """
 
     _attr_should_poll = False
     _attr_has_entity_name = True
     _attr_translation_key = "sunshine_today"
-    _attr_icon = "mdi:weather-sunny"
     _attr_device_class = SensorDeviceClass.DURATION
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
     _attr_native_unit_of_measurement = UnitOfTime.MINUTES
     _attr_suggested_unit_of_measurement = UnitOfTime.HOURS
     _attr_suggested_display_precision = 1
 
-    def __init__(self, forecast: SunExposureForecast, sunshine: str) -> None:
-        """Initialize for a window's forecast and its sunshine sensor."""
-        self.forecast = forecast
-        self.sunshine = sunshine
-        self._attr_device_info = window_device(forecast.name)
-        self._attr_unique_id = f"sun_exposure_{forecast.name}_sunshine_today"
-        self._attr_extra_state_attributes = {CONF_SUNSHINE: sunshine}
+    def __init__(self) -> None:
+        """Initialize with no changes yet."""
         # The sunshine sensor's changes since midnight, in time order
         self._changes: list[Change] = []
 
+    def _periods(self, midnight: datetime, now: datetime) -> list[Period]:
+        """The periods of today in which sunshine counts."""
+        raise NotImplementedError
+
+    def _today(self, midnight: datetime) -> list[Change]:
+        """The changes that count today."""
+        return self._changes
+
     @property
     def native_value(self) -> float:
-        """Minutes of sunshine through the window since midnight."""
+        """Minutes of sunshine since midnight."""
         now = dt_util.now()
+        midnight = dt_util.start_of_local_day(now)
         return _minutes(
             sunshine_within(
-                self.forecast.snapshot.today,
-                self._changes,
-                dt_util.start_of_local_day(now),
-                now,
+                self._periods(midnight, now), self._today(midnight), midnight, now
             )
         )
 
+    @callback
+    def _tick(self, *_args: Any) -> None:
+        self._forget_yesterday()
+        self.async_write_ha_state()
+
     async def async_added_to_hass(self) -> None:
-        """Follow the sunshine sensor, after reading today's history."""
-
-        @callback
-        def _changed(event: Event[EventStateChangedData]) -> None:
-            new = event.data["new_state"]
-            when = new.last_changed if new is not None else dt_util.utcnow()
-            self._changes.append((when, _is_on(new)))
-            self.async_write_ha_state()
-
-        @callback
-        def _tick(*_args: Any) -> None:
-            self._forget_yesterday()
-            self.async_write_ha_state()
-
-        # Follow the changes from now on, so none is missed while reading
-        # the history; those go after it.
+        """Count up every SUNSHINE_TICK."""
         self.async_on_remove(
-            async_track_state_change_event(self.hass, [self.sunshine], _changed)
+            async_track_time_interval(self.hass, self._tick, SUNSHINE_TICK)
         )
-        self.async_on_remove(self.forecast.async_add_listener(_tick))
-        self.async_on_remove(async_track_time_interval(self.hass, _tick, SUNSHINE_TICK))
-        history = await self._async_history(dt_util.start_of_local_day())
+
+    async def _async_read_history(self, entity_id: str | None) -> None:
+        """Put the sensor's changes since midnight before those seen so far.
+
+        Called once following the changes has begun, so none is missed while
+        reading; those go after the history.
+        """
+        history = (
+            await self._async_history(entity_id, dt_util.start_of_local_day())
+            if entity_id
+            else None
+        )
         if history is None:
-            state = self.hass.states.get(self.sunshine)
+            state = self.hass.states.get(entity_id) if entity_id else None
             history = [(state.last_changed, _is_on(state))] if state else []
         self._changes = sorted([*history, *self._changes], key=lambda c: c[0])
         self._forget_yesterday()
+        self.async_write_ha_state()
 
     @callback
     def _forget_yesterday(self) -> None:
@@ -362,8 +369,10 @@ class SunshineTodaySensor(SensorEntity):
             *((when, on) for when, on in self._changes if when > midnight),
         ]
 
-    async def _async_history(self, start: datetime) -> list[Change] | None:
-        """The sunshine sensor's changes since start, with its state then.
+    async def _async_history(
+        self, entity_id: str, start: datetime
+    ) -> list[Change] | None:
+        """A sensor's changes since start, with its state then.
 
         None without the recorder, or if the history can't be read.
         """
@@ -381,18 +390,99 @@ class SunshineTodaySensor(SensorEntity):
                 self.hass,
                 start,
                 None,
-                self.sunshine,
+                entity_id,
                 True,  # no attributes
                 False,
                 None,
                 True,  # with the state at start
             )
         except Exception:
-            _LOGGER.exception(
-                "%s: can't read the history of %s", self.forecast.name, self.sunshine
-            )
+            _LOGGER.exception("%s: can't read the history of %s", self.name, entity_id)
             return None
-        return [(s.last_changed, _is_on(s)) for s in states.get(self.sunshine, [])]
+        return [(s.last_changed, _is_on(s)) for s in states.get(entity_id, [])]
+
+
+class SunshineTodaySensor(_SunshineToday):
+    """How long the sun has shone in through a window today, so far.
+
+    The window's clear-sky periods today (from the forecast) within the
+    times its sunshine sensor was on: the time its Sunshine was on. Without
+    a sunshine sensor the sky counts as clear all day.
+    """
+
+    def __init__(self, forecast: SunExposureForecast, sunshine: str | None) -> None:
+        """Initialize for a window's forecast and its sunshine sensor, if any."""
+        super().__init__()
+        self.forecast = forecast
+        self.sunshine = sunshine
+        self._attr_device_info = window_device(forecast.name)
+        self._attr_unique_id = f"sun_exposure_{forecast.name}_sunshine_today"
+        self._attr_extra_state_attributes = {CONF_SUNSHINE: sunshine}
+
+    def _periods(self, midnight: datetime, now: datetime) -> list[Period]:
+        return self.forecast.snapshot.today
+
+    def _today(self, midnight: datetime) -> list[Change]:
+        # Without a sunshine sensor, the sky is clear all day
+        return self._changes if self.sunshine else [(midnight, True)]
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the forecast and the sunshine sensor, after today's history."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self.forecast.async_add_listener(self._tick))
+        if self.sunshine is None:
+            return
+
+        @callback
+        def _changed(event: Event[EventStateChangedData]) -> None:
+            new = event.data["new_state"]
+            when = new.last_changed if new is not None else dt_util.utcnow()
+            self._changes.append((when, _is_on(new)))
+            self.async_write_ha_state()
+
+        self.async_on_remove(
+            async_track_state_change_event(self.hass, [self.sunshine], _changed)
+        )
+        await self._async_read_history(self.sunshine)
+
+
+class DetectorSunshineTodaySensor(_SunshineToday):
+    """How long a sunshine detector has seen sunshine today, so far: the time
+    its Sunshine was on, at any time of the day.
+
+    Changes come from the detector's monitor as they happen; at startup,
+    today's earlier ones from the recorded history of its Sunshine.
+    """
+
+    def __init__(self, entry_id: str, monitor: SunshineMonitor) -> None:
+        """Initialize for a detector's monitor."""
+        super().__init__()
+        self.entry_id = entry_id
+        self.monitor = monitor
+        self._attr_device_info = sunshine_device(entry_id, monitor.name)
+        self._attr_unique_id = f"sunshine_{entry_id}_sunshine_today"
+
+    def _periods(self, midnight: datetime, now: datetime) -> list[Period]:
+        return [(midnight, now)]
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the monitor, after today's history of the detector's Sunshine."""
+        await super().async_added_to_hass()
+
+        @callback
+        def _update() -> None:
+            on = self.monitor.reading.sunshine is True
+            if not self._changes or self._changes[-1][1] != on:
+                self._changes.append((dt_util.utcnow(), on))
+            self.async_write_ha_state()
+
+        self.async_on_remove(self.monitor.async_add_listener(_update))
+        _update()
+        # The detector's Sunshine (binary_sensor.py), if it's registered yet
+        entity_id = er.async_get(self.hass).async_get_entity_id(
+            "binary_sensor", DOMAIN, f"sunshine_{self.entry_id}"
+        )
+        await self._async_read_history(entity_id)
 
 
 class SourceSensor(SensorEntity):

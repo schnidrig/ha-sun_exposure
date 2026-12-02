@@ -11,16 +11,19 @@ from .const import LIVING_ROOM
 
 WINDOW = WINDOW_SCHEMA({k: v for k, v in LIVING_ROOM.items() if k != "platform"})
 
-# Entity ID and friendly name of each entity, the same as before devices
+# Entity ID and friendly name of each entity: the kind (clear-sky sun,
+# computed; sunshine, measured) first, then what it is
 ENTITIES = {
-    "binary_sensor.living_room": "Living Room",
-    "calendar.living_room_sun": "Living Room Sun",
+    "binary_sensor.living_room_clear_sky_sun": "Living Room Clear-sky sun",
+    "binary_sensor.living_room_sunshine": "Living Room Sunshine",
+    "calendar.living_room_clear_sky_sun": "Living Room Clear-sky sun",
     "image.living_room_view": "Living Room View",
     "image.living_room_wide_view": "Living Room Wide view",
-    "sensor.living_room_next_sunlit": "Living Room Next sunlit",
-    "sensor.living_room_sunlit_until": "Living Room Sunlit until",
-    "sensor.living_room_sunlit_today": "Living Room Sunlit today",
-    "sensor.living_room_sunlit_tomorrow": "Living Room Sunlit tomorrow",
+    "sensor.living_room_clear_sky_sun_next": "Living Room Clear-sky sun next",
+    "sensor.living_room_clear_sky_sun_until": "Living Room Clear-sky sun until",
+    "sensor.living_room_clear_sky_sun_today": "Living Room Clear-sky sun today",
+    "sensor.living_room_clear_sky_sun_tomorrow": "Living Room Clear-sky sun tomorrow",
+    "sensor.living_room_sunshine_today": "Living Room Sunshine today",
 }
 
 

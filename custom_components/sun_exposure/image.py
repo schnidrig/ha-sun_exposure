@@ -190,8 +190,6 @@ class _ViewImage(ImageEntity):
 class SunExposureView(_ViewImage):
     """The view out of one window, with today's sun, as an SVG image."""
 
-    _attr_icon = "mdi:window-closed-variant"
-
     def __init__(
         self, hass: HomeAssistant, forecast: SunExposureForecast, *, wide: bool
     ) -> None:
@@ -200,7 +198,7 @@ class SunExposureView(_ViewImage):
         self.forecast = forecast
         self.wide = wide
         kind = "wide view" if wide else "view"
-        self._attr_name = "Wide view" if wide else "View"
+        self._attr_translation_key = "wide_view" if wide else "view"
         self._attr_device_info = window_device(forecast.name)
         self._attr_unique_id = f"sun_exposure_{forecast.name}_{kind.replace(' ', '_')}"
 
@@ -220,7 +218,6 @@ class SourceView(_ViewImage):
     chart). The sun path is thick while the source sees the sun.
     """
 
-    _attr_icon = "mdi:image-filter-hdr"
     _attr_translation_key = "source_view"
 
     def __init__(

@@ -21,7 +21,7 @@ from .const import LIVING_ROOM
 
 pytestmark = pytest.mark.usefixtures("calendar_enabled")
 
-CALENDAR = "calendar.living_room_sun"
+CALENDAR = "calendar.living_room_clear_sky_sun"
 WINDOW = WINDOW_SCHEMA({k: v for k, v in LIVING_ROOM.items() if k != "platform"})
 
 
@@ -69,7 +69,7 @@ async def test_events_match_the_sensor(
     for event in events:
         start = dt_util.parse_datetime(event["start"])
         end = dt_util.parse_datetime(event["end"])
-        assert event["summary"] == "Living Room sunlit"
+        assert event["summary"] == "Living Room: clear-sky sun"
         assert exposure.is_sunlit(*position(start + (end - start) / 2))
         assert not exposure.is_sunlit(*position(start - second))
         assert not exposure.is_sunlit(*position(end + second))
@@ -86,7 +86,7 @@ async def test_state_follows_the_events(
 
     state = hass.states.get(CALENDAR)
     assert state.state == "off"
-    assert state.attributes["message"] == "Living Room sunlit"
+    assert state.attributes["message"] == "Living Room: clear-sky sun"
     assert state.attributes["start_time"] == dt_util.as_local(start).strftime(
         "%Y-%m-%d %H:%M:%S"
     )

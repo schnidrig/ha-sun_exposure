@@ -1,10 +1,11 @@
 """Calendar of the periods in which the sun will shine through a window.
 
-One calendar entity per window. Its events are the sunlit periods from the
-window's forecast (coordinator.py), so automations can act before the sun
-arrives, with a calendar trigger and an offset, and the calendar view shows
-the coming days. The entity is on while an event is running; the forecast
-updates it exactly at the start and end of each period.
+One calendar entity per window, "Clear-sky sun". Its events are the periods
+from the window's forecast (coordinator.py), as if the sky were clear, so
+automations can act before the sun arrives, with a calendar trigger and an
+offset, and the calendar view shows the coming days. The entity is on while
+an event is running; the forecast updates it exactly at the start and end
+of each period.
 
 Disabled by default: users enable the calendars they want. A disabled entity
 isn't added to Home Assistant, so it asks the forecast for nothing.
@@ -35,19 +36,18 @@ async def async_setup_entry(
 
 
 class SunExposureCalendar(CalendarEntity):
-    """The sunlit periods of one window, as calendar events."""
+    """The clear-sky periods of one window, as calendar events."""
 
     _attr_should_poll = False
     _attr_has_entity_name = True
-    _attr_name = "Sun"
+    _attr_translation_key = "clear_sky_sun"
     _attr_entity_registry_enabled_default = False
-    _attr_icon = "mdi:sun-clock"
 
     def __init__(self, forecast: SunExposureForecast) -> None:
         """Initialize for a window's forecast."""
         self.forecast = forecast
         self._attr_device_info = window_device(forecast.name)
-        self._attr_unique_id = f"sun_exposure_{forecast.name}_calendar"
+        self._attr_unique_id = f"sun_exposure_{forecast.name}_clear_sky_sun"
 
     @property
     def event(self) -> CalendarEvent | None:
@@ -65,7 +65,7 @@ class SunExposureCalendar(CalendarEntity):
     async def async_get_events(
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
     ) -> list[CalendarEvent]:
-        """Return the sunlit periods overlapping the given range."""
+        """Return the clear-sky periods overlapping the given range."""
         periods = await self.forecast.periods(
             dt_util.as_local(start_date).date(), dt_util.as_local(end_date).date()
         )
@@ -80,6 +80,8 @@ class SunExposureCalendar(CalendarEntity):
         return CalendarEvent(
             start=dt_util.as_local(start),
             end=dt_util.as_local(end),
-            summary=f"{self.forecast.name} sunlit",
-            description=f"Direct sun through {self.forecast.name}",
+            summary=f"{self.forecast.name}: clear-sky sun",
+            description=(
+                f"Direct sun through {self.forecast.name}, if the sky is clear"
+            ),
         )

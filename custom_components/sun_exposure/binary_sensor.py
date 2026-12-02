@@ -1,13 +1,20 @@
-"""Binary sensor that is on while the sun shines through a window.
+"""Binary sensors that say whether the sun shines through a window.
+
+Every window's entities are of one of two kinds, and their names start with
+it:
+
+- Clear-sky sun: computed from the window's geometry, as if the sky were
+  clear. "Clear-sky sun" is on while the sun would shine in.
+- Sunshine: what actually happens. "Sunshine" is on while the sun can shine
+  in and the window's sunshine sensor (CONF_SUNSHINE) says it shines. A
+  window without a sunshine sensor assumes a clear sky: its Sunshine is the
+  same as its Clear-sky sun.
 
 Every sensor belongs to a config entry (a window set up in the UI, see
 config_flow.py). Windows still configured in YAML are imported into config
-entries at startup (async_setup_platform below) and get their sensor from
-there. Its state comes from the window's forecast (coordinator.py). The
+entries at startup (async_setup_platform below) and get their sensors from
+there. The state comes from the window's forecast (coordinator.py). The
 geometry is in exposure.py, the validation of the configuration in schema.py.
-
-A window with a sunshine sensor (CONF_SUNSHINE) gets a second binary sensor,
-"Sun shining in": on while the sun can shine in and it actually shines.
 
 A sunshine detector (sunshine.py) has a binary sensor that says whether the
 sun shines on the house, from its sources or its fallback sensors, and each
@@ -38,7 +45,6 @@ from homeassistant.components.binary_sensor import (
     PLATFORM_SCHEMA as BINARY_SENSOR_PLATFORM_SCHEMA,
     BinarySensorDeviceClass,
     BinarySensorEntity,
-    BinarySensorEntityDescription,
 )
 from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
 from homeassistant.const import (
@@ -100,10 +106,9 @@ async def async_setup_platform(
 ) -> None:
     """Import a window configured in YAML into a config entry.
 
-    Creates no entity itself: the config entry does, with the same unique ID,
-    so Home Assistant links the existing sensor (entity ID and history) to the
-    entry. A window already imported (same name) is left as it is; changes in
-    YAML have no effect any more, which the repair issue explains.
+    Creates no entity itself: the config entry does. A window already
+    imported (same name) is left as it is; changes in YAML have no effect
+    any more, which the repair issue explains.
     """
     window = {key: value for key, value in config.items() if key != CONF_PLATFORM}
     hass.async_create_task(
@@ -141,16 +146,18 @@ async def async_setup_entry(
                 config_subentry_id=source.id,
             )
         return
-    entities: list[BinarySensorEntity] = [SunExposureSensor(config, entry.runtime_data)]
-    if config.get(CONF_SUNSHINE):
-        entities.append(
-            SunShiningInSensor(config, entry.runtime_data, config[CONF_SUNSHINE])
-        )
-    async_add_entities(entities)
+    async_add_entities(
+        [
+            ClearSkySunSensor(config, entry.runtime_data),
+            WindowSunshineSensor(
+                config, entry.runtime_data, config.get(CONF_SUNSHINE) or None
+            ),
+        ]
+    )
 
 
-class SunExposureSensor(BinarySensorEntity):
-    """On while the sun shines through the window.
+class ClearSkySunSensor(BinarySensorEntity):
+    """On while the sun would shine through the window under a clear sky.
 
     The state comes from the window's forecast (coordinator.py): on while a
     sunlit period is running. The forecast switches it exactly at the start
@@ -168,8 +175,7 @@ class SunExposureSensor(BinarySensorEntity):
 
     _attr_should_poll = False
     _attr_has_entity_name = True
-    # The window's main entity: named just like its device
-    _attr_name = None
+    _attr_translation_key = "clear_sky_sun"
     _unrecorded_attributes = frozenset(
         {
             CONF_DESCRIPTION,
@@ -182,16 +188,13 @@ class SunExposureSensor(BinarySensorEntity):
     def __init__(
         self, config: Mapping[str, Any], forecast: SunExposureForecast
     ) -> None:
-        """Initialize from a validated window config and its forecast."""
-        self.entity_description = BinarySensorEntityDescription(
-            key="sun_exposure_sensor",
-            translation_key="sun_exposure_sensor",
-            device_class=BinarySensorDeviceClass.LIGHT,
-        )
+        """Initialize from a validated window config and its forecast.
+
+        No device class: "light" would show "Light detected", as if it were
+        measured.
+        """
         self._attr_device_info = window_device(config[CONF_NAME])
-        # Keep this format: existing entities are registered under it, and
-        # changing it would create new entities and lose their history.
-        self._attr_unique_id = "sun_exposure_" + config[CONF_NAME]
+        self._attr_unique_id = f"sun_exposure_{config[CONF_NAME]}_clear_sky_sun"
         self.forecast = forecast
         self._description = config.get(CONF_DESCRIPTION)
         self._orientation = config[CONF_ORIENTATION]
@@ -221,28 +224,30 @@ class SunExposureSensor(BinarySensorEntity):
         )
 
 
-class SunShiningInSensor(BinarySensorEntity):
-    """On while the sun can shine through the window, and actually shines.
+class WindowSunshineSensor(BinarySensorEntity):
+    """On while the sun actually shines through the window.
 
-    The window's geometry (its forecast) and a sunshine sensor, such as a
+    The window's geometry (its forecast) and its sunshine sensor, such as a
     sunshine detector: off while the sun can't shine in, whatever the sky;
     otherwise the sunshine sensor's state, and unknown while that's unknown.
+    Without a sunshine sensor the sky counts as clear: the same as Clear-sky
+    sun. The attribute `sunshine` is the sensor it follows, or None.
     """
 
     _attr_should_poll = False
     _attr_has_entity_name = True
-    _attr_translation_key = "sun_shining_in"
+    _attr_translation_key = "sunshine"
     _attr_device_class = BinarySensorDeviceClass.LIGHT
 
     def __init__(
         self,
         config: Mapping[str, Any],
         forecast: SunExposureForecast,
-        sunshine: str,
+        sunshine: str | None,
     ) -> None:
-        """Initialize for a window's forecast and a sunshine sensor."""
+        """Initialize for a window's forecast and its sunshine sensor, if any."""
         self._attr_device_info = window_device(config[CONF_NAME])
-        self._attr_unique_id = f"sun_exposure_{config[CONF_NAME]}_sun_shining_in"
+        self._attr_unique_id = f"sun_exposure_{config[CONF_NAME]}_sunshine"
         self._attr_extra_state_attributes = {CONF_SUNSHINE: sunshine}
         self.forecast = forecast
         self.sunshine = sunshine
@@ -252,6 +257,8 @@ class SunShiningInSensor(BinarySensorEntity):
         """Whether the sun shines in; None if it could, but nobody knows."""
         if self.forecast.snapshot.current is None:
             return False
+        if self.sunshine is None:
+            return True
         state = self.hass.states.get(self.sunshine)
         if state is None or state.state not in (STATE_ON, STATE_OFF):
             return None
@@ -267,6 +274,8 @@ class SunShiningInSensor(BinarySensorEntity):
         self.async_on_remove(
             self.forecast.async_add_listener(self.async_write_ha_state)
         )
+        if self.sunshine is None:
+            return
         self.async_on_remove(
             async_track_state_change_event(
                 self.hass, [self.sunshine], _sunshine_changed

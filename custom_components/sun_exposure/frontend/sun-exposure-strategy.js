@@ -2,8 +2,10 @@
  * Dashboard strategy: an overview of all windows.
  *
  * Generates three pages, with one card per window: the flat views, the wide
- * views, and today's sun (sunlit now, hours today, next and until when).
- * Then one page per sunshine detector: its verdict, its fallback sensors and
+ * views, and today's sun (sunshine now and today, and the clear-sky sun
+ * today, next and until when).
+ * Then one page per sunshine detector: its verdict, its sunshine today, its
+ * fallback sensors and
  * the last 24 hours, and for each of its sources (PV strings, light sensors)
  * its verdict, clear-sky index, calibration, what it measured against what
  * it would have under a clear sky, and the picture of its view, if it has
@@ -32,22 +34,23 @@ const ADD_WINDOW =
   "helper → Sun Exposure**";
 
 /**
- * The role of an entity in its window, from its unique ID (users may rename
- * entity IDs), or null for the ones no page shows.
+ * The role of an entity in its window, from its domain and translation key
+ * (users may rename entity IDs), or null for the ones no page shows.
  */
+const ROLES = {
+  "binary_sensor.clear_sky_sun": "clearSky",
+  "binary_sensor.sunshine": "sunshine",
+  "image.view": "view",
+  "image.wide_view": "wide",
+  "sensor.clear_sky_sun_today": "clearSkyToday",
+  "sensor.clear_sky_sun_next": "next",
+  "sensor.clear_sky_sun_until": "until",
+  "sensor.sunshine_today": "sunshineToday",
+};
+
 function role(entity) {
   const [domain] = entity.entity_id.split(".");
-  const id = entity.unique_id;
-  // The window's main sensor, or "Sun shining in" (with a sunshine sensor)
-  if (domain === "binary_sensor")
-    return entity.translation_key === "sun_shining_in" ? "shining" : "sensor";
-  if (domain === "image") return id.endsWith("_wide_view") ? "wide" : "view";
-  if (domain === "sensor") {
-    if (id.endsWith("_sunlit_today")) return "today";
-    if (id.endsWith("_next_sunlit")) return "next";
-    if (id.endsWith("_sunlit_until")) return "until";
-  }
-  return null;
+  return ROLES[`${domain}.${entity.translation_key}`] ?? null;
 }
 
 /**
@@ -78,9 +81,9 @@ function windows(entities, hass, order) {
     // Sunshine detectors aren't windows (their unique IDs start "sunshine_")
     if (entity.unique_id.startsWith("sunshine_")) continue;
     const key = entity.config_entry_id;
-    // The orientation is an attribute of the sensor, even if it's hidden
+    // The orientation is an attribute of Clear-sky sun, even if it's hidden
     const orientation =
-      role(entity) === "sensor"
+      role(entity) === "clearSky"
         ? hass.states?.[entity.entity_id]?.attributes?.orientation
         : undefined;
     if (orientation !== undefined) orientations.set(key, orientation);
@@ -125,29 +128,35 @@ function picture(entity) {
 }
 
 /**
- * Today's sun at a window, in one row: sunlit now (named after the window),
- * whether the sun actually shines in (if the window has a sunshine sensor),
- * and those of the forecast sensors that are enabled (they're disabled by
- * default): how long today, and when the sun comes next or, while it shines
- * in, until when; never both.
+ * Today's sun at a window, in one row: Sunshine now (named after the
+ * window) and today so far, then those of the clear-sky sensors that are
+ * enabled (all but "today" are disabled by default): the clear-sky sun
+ * today, and when it comes next or, while it shines in, until when; never
+ * both. Without Clear-sky sun, Sunshine stands in for it.
  */
 function sunToday(window) {
   const tile = (entity, name) => ({ type: "tile", entity, name });
+  const now = window.clearSky || window.sunshine;
   const when = (state, card) => ({
     type: "conditional",
-    conditions: [{ condition: "state", entity: window.sensor, state }],
+    conditions: [{ condition: "state", entity: now, state }],
     card,
   });
-  const cards = [tile(window.sensor, window.name)];
-  if (window.shining) cards.push(tile(window.shining, "Sun shining in"));
-  if (window.today) cards.push(tile(window.today, "Sunlit today"));
+  const cards = [];
+  if (window.sunshine) cards.push(tile(window.sunshine, window.name));
+  else if (window.clearSky) cards.push(tile(window.clearSky, window.name));
+  if (window.sunshineToday)
+    cards.push(tile(window.sunshineToday, "Sunshine today"));
+  if (window.clearSkyToday)
+    cards.push(tile(window.clearSkyToday, "Clear-sky sun today"));
   if (window.next) {
-    const next = tile(window.next, "Next sunlit");
-    // Without "Sunlit until", the next sun also while it shines in
+    const next = tile(window.next, "Clear-sky sun next");
+    // Without "until", the next sun also while it shines in
     cards.push(window.until ? when("off", next) : next);
   }
-  if (window.until) cards.push(when("on", tile(window.until, "Sunlit until")));
-  return { type: "grid", columns: 3, square: false, cards };
+  if (window.until)
+    cards.push(when("on", tile(window.until, "Clear-sky sun until")));
+  return { type: "grid", columns: 4, square: false, cards };
 }
 
 const PAGES = [
@@ -169,7 +178,7 @@ const PAGES = [
     title: "Today",
     path: "today",
     icon: "mdi:sun-clock",
-    card: (window) => window.sensor && sunToday(window),
+    card: (window) => (window.clearSky || window.sunshine) && sunToday(window),
     rows: true,
     empty: `No windows to show. ${ADD_WINDOW}.`,
   },
@@ -303,7 +312,8 @@ const deviceName = (hass, entity) => {
  * The sunshine detectors, by name: each with its name, binary sensor, and
  * its sources by name, each with its name and its entities by role (the end
  * of their unique IDs, "sunshine_<entry>_<source>_<role>"; the detector's
- * own binary sensor is "sunshine_<entry>"). Only entities that are enabled
+ * own binary sensor is "sunshine_<entry>", its Sunshine today
+ * "sunshine_<entry>_sunshine_today"). Only entities that are enabled
  * and not hidden.
  */
 function detectors(entities, hass) {
@@ -319,6 +329,7 @@ function detectors(entities, hass) {
         entryId: entity.config_entry_id,
         name: "",
         sensor: null,
+        today: null,
         sources: new Map(),
       });
     }
@@ -326,6 +337,11 @@ function detectors(entities, hass) {
     if (sourceId === undefined) {
       detector.sensor = entity.entity_id;
       detector.name = deviceName(hass, entity);
+      continue;
+    }
+    // Subentry IDs are ULIDs: never "sunshine"
+    if (sourceId === "sunshine") {
+      detector.today = entity.entity_id;
       continue;
     }
     if (!detector.sources.has(sourceId)) {
@@ -373,18 +389,19 @@ function settingsTile(detector) {
 }
 
 /**
- * The detector's own section: its verdict, a link to its page in the
+ * The detector's own section: its verdict, how long it has seen sunshine
+ * today, a link to its page in the
  * settings (sources, Add PV string, Add light sensor), the fallback sensors,
  * the last 24 hours of the detector, its sources and its fallbacks, and the
- * windows whose "Sun shining in" follows it.
+ * windows whose Sunshine follows it.
  */
 function detectorSection(detector, hass, windowsFound) {
   const fallback = attribute(hass, detector.sensor, "fallback") || [];
-  // The windows whose "Sun shining in" follows this detector
+  // The windows whose Sunshine follows this detector
   const shining = windowsFound.filter(
     (window) =>
-      window.shining &&
-      attribute(hass, window.shining, "sunshine") === detector.sensor
+      window.sunshine &&
+      attribute(hass, window.sunshine, "sunshine") === detector.sensor
   );
   const verdicts = detector.sources
     .filter((source) => source.entities.sunshine)
@@ -394,6 +411,7 @@ function detectorSection(detector, hass, windowsFound) {
     cards: [
       { type: "heading", heading: detector.name },
       tile(detector.sensor, "Sunshine"),
+      ...(detector.today ? [tile(detector.today, "Sunshine today")] : []),
       settingsTile(detector),
       ...fallback.map((entity) => tile(entity)),
       history("Last 24 hours", [
@@ -404,7 +422,7 @@ function detectorSection(detector, hass, windowsFound) {
       ...(shining.length
         ? [
             { type: "heading", heading: "Windows", heading_style: "subtitle" },
-            ...shining.map((window) => tile(window.shining, window.name)),
+            ...shining.map((window) => tile(window.sunshine, window.name)),
           ]
         : []),
     ],

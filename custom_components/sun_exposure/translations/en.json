@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Add a window or a sunshine detector",
-        "description": "Describe a window step by step, or enter the whole window at once in YAML, the same format as in the README (useful for copying an existing configuration). Or add a sunshine detector: it tells from PV strings or light sensors whether the sun is actually shining, for the windows' \"Sun shining in\" sensors.",
+        "description": "Describe a window step by step, or enter the whole window at once in YAML, the same format as in the README (useful for copying an existing configuration). Or add a sunshine detector: it tells from PV strings or light sensors whether the sun is actually shining, for the windows' \"Sunshine\" sensors.",
         "menu_options": {
           "guided": "Step by step",
           "yaml": "Enter as YAML",
@@ -281,7 +281,7 @@
           "sunshine": "Sunshine sensor (optional)"
         },
         "data_description": {
-          "sunshine": "A binary sensor that is on while the sun shines, such as a sunshine detector. The window then gets a \"Sun shining in\" sensor: on while the sun can shine in and actually does, and \"Sunshine today\": how long it has done so today."
+          "sunshine": "A binary sensor that is on while the sun shines, such as a sunshine detector. It turns the window's \"Sunshine\" and \"Sunshine today\" into measurements: on while the sun can shine in and actually does, and how long it has done so today. Without one, they assume a clear sky, the same as \"Clear-sky sun\"."
         }
       },
       "sunshine_menu": {
@@ -593,11 +593,8 @@
   },
   "entity": {
     "binary_sensor": {
-      "sun_exposure_sensor": {
-        "name": "Sun exposure"
-      },
-      "sun_shining_in": {
-        "name": "Sun shining in"
+      "clear_sky_sun": {
+        "name": "Clear-sky sun"
       },
       "sunshine": {
         "name": "Sunshine"
@@ -607,6 +604,18 @@
       }
     },
     "sensor": {
+      "clear_sky_sun_next": {
+        "name": "Clear-sky sun next"
+      },
+      "clear_sky_sun_until": {
+        "name": "Clear-sky sun until"
+      },
+      "clear_sky_sun_today": {
+        "name": "Clear-sky sun today"
+      },
+      "clear_sky_sun_tomorrow": {
+        "name": "Clear-sky sun tomorrow"
+      },
       "sunshine_today": {
         "name": "Sunshine today"
       },
@@ -635,15 +644,26 @@
       }
     },
     "image": {
+      "view": {
+        "name": "View"
+      },
+      "wide_view": {
+        "name": "Wide view"
+      },
       "source_view": {
         "name": "View"
+      }
+    },
+    "calendar": {
+      "clear_sky_sun": {
+        "name": "Clear-sky sun"
       }
     }
   },
   "issues": {
     "yaml_imported": {
       "title": "Sun Exposure: windows imported from YAML",
-      "description": "Your Sun Exposure windows configured in YAML have been imported, and now each has an entry under Settings > Devices & services > Helpers. Their sensors keep their entity IDs and history.\n\nRemove the `platform: sun_exposure` entries under `binary_sensor:` from your configuration and restart Home Assistant to dismiss this message. Changes to those YAML entries have no effect any more: edit the windows in the UI instead."
+      "description": "Your Sun Exposure windows configured in YAML have been imported, and now each has an entry under Settings > Devices & services > Helpers.\n\nRemove the `platform: sun_exposure` entries under `binary_sensor:` from your configuration and restart Home Assistant to dismiss this message. Changes to those YAML entries have no effect any more: edit the windows in the UI instead."
     }
   }
 }

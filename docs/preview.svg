@@ -168,5 +168,5 @@
 <text class="ylabel" x="713.6" y="124.0" text-anchor="start">May · Jul</text>
 <text class="fg" x="16.0" y="24.0" font-weight="600" font-size="15">Living Room: View out of the window</text>
 <text class="muted" x="16.0" y="44.0">21 December, 11:00, sun at azimuth 166°, elevation 18°</text>
-<text class="muted" x="16.0" y="62.0" font-size="12">dashed: today&#x27;s sun path · thick: it shines in · big dot: now · thin: the path in each month · pale: where it passes in a year</text>
+<text class="muted" x="16.0" y="62.0" font-size="12">dashed: today&#x27;s sun path · thick: shines in if clear · dot: now · thin: the path in each month · pale: where it passes in a year</text>
 </svg>

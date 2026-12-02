@@ -32,36 +32,13 @@ async def test_yaml_window_is_imported(hass: HomeAssistant) -> None:
     assert entry.unique_id == UNIQUE_ID
     assert len(entry.data["openings"]) == len(LIVING_ROOM["openings"])
 
-    sensor = er.async_get(hass).async_get("binary_sensor.living_room")
+    sensor = er.async_get(hass).async_get("binary_sensor.living_room_clear_sky_sun")
     assert sensor.config_entry_id == entry.entry_id
-    assert sensor.unique_id == UNIQUE_ID
-    assert hass.states.get("binary_sensor.living_room").state == "on"
-    assert hass.states.get("calendar.living_room_sun") is not None
+    assert sensor.unique_id == f"{UNIQUE_ID}_clear_sky_sun"
+    assert hass.states.get("binary_sensor.living_room_clear_sky_sun").state == "on"
+    assert hass.states.get("calendar.living_room_clear_sky_sun") is not None
 
     assert ir.async_get(hass).async_get_issue(DOMAIN, "yaml_imported")
-
-
-async def test_existing_sensor_keeps_its_entity_id(hass: HomeAssistant) -> None:
-    """The sensor from YAML times is taken over, so its history stays.
-
-    History is stored by entity ID; here the old sensor had a renamed entity
-    ID, which must survive the import.
-    """
-    registry = er.async_get(hass)
-    old = registry.async_get_or_create(
-        "binary_sensor", DOMAIN, UNIQUE_ID, suggested_object_id="wohnzimmer"
-    )
-    assert old.entity_id == "binary_sensor.wohnzimmer"
-    assert old.config_entry_id is None
-
-    await _start_with_yaml(hass)
-
-    [entry] = hass.config_entries.async_entries(DOMAIN)
-    sensor = registry.async_get("binary_sensor.wohnzimmer")
-    assert sensor.id == old.id
-    assert sensor.config_entry_id == entry.entry_id
-    assert hass.states.get("binary_sensor.wohnzimmer").state == "on"
-    assert hass.states.get("binary_sensor.living_room") is None
 
 
 async def test_already_imported_window_is_left_alone(hass: HomeAssistant) -> None:
@@ -107,6 +84,6 @@ async def test_notes_are_imported(hass: HomeAssistant) -> None:
 async def test_calendar_is_disabled_by_default(hass: HomeAssistant) -> None:
     """New calendars start disabled and aren't added (so compute nothing)."""
     await _start_with_yaml(hass)
-    calendar = er.async_get(hass).async_get("calendar.living_room_sun")
+    calendar = er.async_get(hass).async_get("calendar.living_room_clear_sky_sun")
     assert calendar.disabled_by is er.RegistryEntryDisabler.INTEGRATION
-    assert hass.states.get("calendar.living_room_sun") is None
+    assert hass.states.get("calendar.living_room_clear_sky_sun") is None

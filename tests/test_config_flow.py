@@ -16,7 +16,7 @@ from homeassistant.data_entry_flow import FlowResult, FlowResultType
 
 from .const import LIVING_ROOM
 
-ENTITY_ID = "binary_sensor.living_room"
+ENTITY_ID = "binary_sensor.living_room_clear_sky_sun"
 
 # The README's example window, as the config flow should store it.
 EXPECTED = WINDOW_SCHEMA(

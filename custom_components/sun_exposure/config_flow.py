@@ -22,8 +22,8 @@ The import step takes a window configured in YAML (see
 binary_sensor.async_setup_platform) and creates its entry in one go.
 
 The options flow edits an existing window: the orientation, the openings in
-Home Assistant's YAML editor field, and the sunshine sensor that turns on
-"Sun shining in".
+Home Assistant's YAML editor field, and the sunshine sensor that the
+window's Sunshine entities follow.
 
 The menu also adds a sunshine detector (sunshine.py): its name and fallback
 sensors (sunshine), then its first source, a PV string (sunshine_pv) or a

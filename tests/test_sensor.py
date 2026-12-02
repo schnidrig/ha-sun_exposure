@@ -18,10 +18,13 @@ import homeassistant.util.dt as dt_util
 from .const import LIVING_ROOM
 
 WINDOW = WINDOW_SCHEMA({k: v for k, v in LIVING_ROOM.items() if k != "platform"})
-NEXT, UNTIL = "sensor.living_room_next_sunlit", "sensor.living_room_sunlit_until"
+NEXT, UNTIL = (
+    "sensor.living_room_clear_sky_sun_next",
+    "sensor.living_room_clear_sky_sun_until",
+)
 TODAY, TOMORROW = (
-    "sensor.living_room_sunlit_today",
-    "sensor.living_room_sunlit_tomorrow",
+    "sensor.living_room_clear_sky_sun_today",
+    "sensor.living_room_clear_sky_sun_tomorrow",
 )
 
 
@@ -79,7 +82,7 @@ async def test_sensors_through_a_day(
     )
     assert hass.states.get(TODAY).attributes["unit_of_measurement"] == "h"
 
-    # During the first period: sunlit until its end, next is the following one.
+    # During the first period: until its end, next is the following one.
     await _move_to(hass, freezer, first_start + timedelta(seconds=1))
     assert _time(UNTIL, hass) == first_end
     following = today[1][0] if len(today) > 1 else tomorrow[0][0]
@@ -101,7 +104,7 @@ async def test_sensors_through_a_day(
 async def test_which_sensors_are_enabled_by_default(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
-    """Only Sunlit today starts enabled; the others aren't added."""
+    """Only Clear-sky sun today starts enabled; the others aren't added."""
     await _setup(hass, freezer)
     registry = er.async_get(hass)
     assert registry.async_get(TODAY).disabled_by is None
@@ -120,7 +123,7 @@ async def test_period_attributes(
     """The binary sensor lists today's and tomorrow's periods."""
     entry = await _setup(hass, freezer)
     snapshot = entry.runtime_data.snapshot
-    attributes = hass.states.get("binary_sensor.living_room").attributes
+    attributes = hass.states.get("binary_sensor.living_room_clear_sky_sun").attributes
     for name, periods in (
         ("periods_today", snapshot.today),
         ("periods_tomorrow", snapshot.tomorrow),
