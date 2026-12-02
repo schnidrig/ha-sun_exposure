@@ -30,7 +30,11 @@ from custom_components.sun_exposure.exposure import (  # noqa: E402
     Limit,
     SunExposure,
 )
-from custom_components.sun_exposure.preview import WindowView, render  # noqa: E402
+from custom_components.sun_exposure.preview import (  # noqa: E402
+    YEAR_DAYS,
+    WindowView,
+    render,
+)
 from tests.const import LIVING_ROOM  # noqa: E402
 
 LATITUDE = 47.0  # for the sun paths only
@@ -1470,18 +1474,6 @@ def sun_position(when: datetime) -> tuple[float, float]:
     """(azimuth, elevation) of the sun at LATITUDE, longitude 0."""
     observer = astral.Observer(latitude=LATITUDE, longitude=0.0)
     return astral.sun.azimuth(observer, when), astral.sun.elevation(observer, when)
-
-
-# The days of the year's sun paths, as image.py's YEAR_DAYS
-YEAR_DAYS = (
-    ("Dec", 12, 21),
-    ("Jan · Nov", 1, 21),
-    ("Feb · Oct", 2, 20),
-    ("Mar · Sep", 3, 20),
-    ("Apr · Aug", 4, 20),
-    ("May · Jul", 5, 21),
-    ("Jun", 6, 21),
-)
 
 
 def year_paths(year: int) -> list[tuple[str, list[tuple[float, float]]]]:

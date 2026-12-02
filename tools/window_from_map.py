@@ -1066,11 +1066,9 @@ def fit_error(window_config, az, lower, upper, lat, lon) -> tuple[float, float]:
     return raw / 6, differ / 6
 
 
-def render(window_config, out: Path, slug: str, lat, lon, day: date, tz: ZoneInfo):
-    """The two preview images, as Home Assistant draws them, for `day`."""
-    exposure, preview = integration()
-    ex = exposure.SunExposure(window_config)
-    obs = astral.Observer(lat, lon, 0)
+def sun_day(obs: astral.Observer, day: date, tz: ZoneInfo):
+    """The sun's path on a local day (a little below the horizon too), and
+    the sun at each full hour while it's up."""
     path, hours = [], []
     t = datetime(day.year, day.month, day.day, tzinfo=tz)
     while t.day == day.day:
@@ -1080,6 +1078,20 @@ def render(window_config, out: Path, slug: str, lat, lon, day: date, tz: ZoneInf
         if e > 0 and t.minute == 0:
             hours.append((f"{t:%H:%M}", (a, e)))
         t += timedelta(minutes=5)
+    return path, hours
+
+
+def render(window_config, out: Path, slug: str, lat, lon, day: date, tz: ZoneInfo):
+    """The two preview images, as Home Assistant draws them, for `day`, with
+    the year's sun paths."""
+    exposure, preview = integration()
+    ex = exposure.SunExposure(window_config)
+    obs = astral.Observer(lat, lon, 0)
+    path, hours = sun_day(obs, day, tz)
+    year = [
+        (label, sun_day(obs, date(day.year, month, d), tz)[0])
+        for label, month, d in preview.YEAR_DAYS
+    ]
     try:
         import cairosvg  # noqa: PLC0415  (optional: needs the cairo library)
     except (ImportError, OSError):
@@ -1093,6 +1105,7 @@ def render(window_config, out: Path, slug: str, lat, lon, day: date, tz: ZoneInf
             hours=hours,
             caption=f"{day:%Y-%m-%d}",
             compact=True,
+            year=year,
         )
         (out / f"{slug}_{kind}.svg").write_text(svg)
         if cairosvg is not None:

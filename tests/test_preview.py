@@ -299,3 +299,14 @@ def test_year_labels_keep_clear() -> None:
     ]
     assert len(boxes) == 5
     assert not any(_overlaps(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1 :])
+
+
+def test_year_path_just_outside_the_flat_view() -> None:
+    """A path that only passes just beyond the flat view's side is left out."""
+    view = WindowView(SunExposure(LIVING_ROOM))
+    edge = view.orientation + view.span + 2  # within the margin, outside
+    year = [("Dec", [(edge, 5.0), (edge + 1, 4.0)]), *YEAR[1:]]
+    svg = render(SunExposure(LIVING_ROOM), "w", year=year)
+    labels = {e.text for e in ET.fromstring(svg).iter(f"{SVG}text")}
+    assert "Dec" not in labels
+    assert "Mar · Sep" in labels

@@ -42,7 +42,7 @@ import homeassistant.util.dt as dt_util
 from .coordinator import SunExposureForecast, daylight, sun_position
 from .entity import source_device, window_device
 from .exposure import SunExposure
-from .preview import HourMark, Sun, YearPath, render
+from .preview import YEAR_DAYS, HourMark, Sun, YearPath, render
 from .schema import is_sunshine
 from .sunshine import Source, SunshineMonitor
 
@@ -51,19 +51,6 @@ REFRESH_INTERVAL = timedelta(minutes=10)
 
 # Spacing of the points on the sun path
 PATH_STEP = timedelta(minutes=5)
-
-# The days of the year's sun paths, lowest to highest (in the north): one in
-# each month, when the sun takes the same path as a month as far from the
-# solstice on the other side (21 January as 21 November)
-YEAR_DAYS = (
-    ("Dec", 12, 21),
-    ("Jan · Nov", 1, 21),
-    ("Feb · Oct", 2, 20),
-    ("Mar · Sep", 3, 20),
-    ("Apr · Aug", 4, 20),
-    ("May · Jul", 5, 21),
-    ("Jun", 6, 21),
-)
 
 
 async def async_setup_entry(

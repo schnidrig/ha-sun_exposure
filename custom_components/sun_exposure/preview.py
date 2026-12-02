@@ -205,6 +205,19 @@ def hour_marks(
 
 type YearPath = tuple[str, Sequence[Sun]]  # ("Jan · Nov", the sun that day)
 
+# The days of the year's sun paths, lowest to highest (in the north): one in
+# each month, when the sun takes the same path as a month as far from the
+# solstice on the other side (21 January as 21 November)
+YEAR_DAYS = (
+    ("Dec", 12, 21),
+    ("Jan · Nov", 1, 21),
+    ("Feb · Oct", 2, 20),
+    ("Mar · Sep", 3, 20),
+    ("Apr · Aug", 4, 20),
+    ("May · Jul", 5, 21),
+    ("Jun", 6, 21),
+)
+
 # The id of the clip path that keeps the year's paths in the picture
 YEAR_CLIP = "year-clip"
 
@@ -344,7 +357,9 @@ def year_layer(
     paths: list[str] = []
     labels: list[str] = []
     taken = list(avoid)
-    for label, line_runs in lines:
+    for label, all_runs in lines:
+        # a run just outside the picture's sides is cut to nothing
+        line_runs = [run for run in all_runs if len(run) > 1]
         paths += [tag("polyline", "ypath", points=pts(run)) for run in line_runs]
         if not line_runs:
             continue
