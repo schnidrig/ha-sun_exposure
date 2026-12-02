@@ -11,6 +11,11 @@ Timestamps work directly as time triggers (`trigger: time`, `at:` the sensor).
 Sunlit today is enabled by default. The others are disabled by default, like the
 calendar: users enable what they need.
 
+A window with a sunshine sensor (CONF_SUNSHINE) also gets Sunshine today
+(duration): how long the sun has actually shone in so far today, the time
+its "Sun shining in" sensor was on. At startup it's worked out from the
+sunshine sensor's recorded history since midnight, then followed live.
+
 Each source of a sunshine detector (sunshine.py) has sensors instead,
 updated every minute:
 
@@ -28,6 +33,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+import logging
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -40,18 +46,36 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     LIGHT_LUX,
     PERCENTAGE,
+    STATE_ON,
     EntityCategory,
     UnitOfPower,
     UnitOfTime,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_interval,
+)
+import homeassistant.util.dt as dt_util
 
-from .const import SOURCE_LUX, SOURCE_PV
+from .const import CONF_SUNSHINE, SOURCE_LUX, SOURCE_PV
 from .coordinator import Snapshot, SunExposureForecast
 from .entity import source_device, window_device
+from .forecast import Change, sunshine_within
 from .schema import is_sunshine
 from .sunshine import Source, SunshineMonitor
+
+_LOGGER = logging.getLogger(__name__)
+
+# How often Sunshine today counts up while the sun shines in
+SUNSHINE_TICK = timedelta(minutes=1)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -213,9 +237,13 @@ async def async_setup_entry(
                 config_subentry_id=source.id,
             )
         return
-    async_add_entities(
+    entities: list[SensorEntity] = [
         ForecastSensor(entry.runtime_data, description) for description in SENSORS
-    )
+    ]
+    sunshine = {**entry.data, **entry.options}.get(CONF_SUNSHINE)
+    if sunshine:
+        entities.append(SunshineTodaySensor(entry.runtime_data, sunshine))
+    async_add_entities(entities)
 
 
 class ForecastSensor(SensorEntity):
@@ -244,6 +272,127 @@ class ForecastSensor(SensorEntity):
         self.async_on_remove(
             self.forecast.async_add_listener(self.async_write_ha_state)
         )
+
+
+def _is_on(state: State | None) -> bool:
+    """Whether a sunshine sensor's state says the sun shines (unknown: no)."""
+    return state is not None and state.state == STATE_ON
+
+
+class SunshineTodaySensor(SensorEntity):
+    """How long the sun has shone in today, so far.
+
+    The window's sunlit periods today (from the forecast) within the times
+    its sunshine sensor was on: the time "Sun shining in" was on. Unknown or
+    unavailable counts as no sunshine. The sunshine sensor's changes since
+    midnight come from the recorder at startup (without the recorder, it
+    counts from its current state), later ones as they happen. It counts up
+    every SUNSHINE_TICK and starts at 0 again at midnight.
+    """
+
+    _attr_should_poll = False
+    _attr_has_entity_name = True
+    _attr_translation_key = "sunshine_today"
+    _attr_icon = "mdi:weather-sunny"
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_suggested_unit_of_measurement = UnitOfTime.HOURS
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, forecast: SunExposureForecast, sunshine: str) -> None:
+        """Initialize for a window's forecast and its sunshine sensor."""
+        self.forecast = forecast
+        self.sunshine = sunshine
+        self._attr_device_info = window_device(forecast.name)
+        self._attr_unique_id = f"sun_exposure_{forecast.name}_sunshine_today"
+        self._attr_extra_state_attributes = {CONF_SUNSHINE: sunshine}
+        # The sunshine sensor's changes since midnight, in time order
+        self._changes: list[Change] = []
+
+    @property
+    def native_value(self) -> float:
+        """Minutes of sunshine through the window since midnight."""
+        now = dt_util.now()
+        return _minutes(
+            sunshine_within(
+                self.forecast.snapshot.today,
+                self._changes,
+                dt_util.start_of_local_day(now),
+                now,
+            )
+        )
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the sunshine sensor, after reading today's history."""
+
+        @callback
+        def _changed(event: Event[EventStateChangedData]) -> None:
+            new = event.data["new_state"]
+            when = new.last_changed if new is not None else dt_util.utcnow()
+            self._changes.append((when, _is_on(new)))
+            self.async_write_ha_state()
+
+        @callback
+        def _tick(*_args: Any) -> None:
+            self._forget_yesterday()
+            self.async_write_ha_state()
+
+        # Follow the changes from now on, so none is missed while reading
+        # the history; those go after it.
+        self.async_on_remove(
+            async_track_state_change_event(self.hass, [self.sunshine], _changed)
+        )
+        self.async_on_remove(self.forecast.async_add_listener(_tick))
+        self.async_on_remove(async_track_time_interval(self.hass, _tick, SUNSHINE_TICK))
+        history = await self._async_history(dt_util.start_of_local_day())
+        if history is None:
+            state = self.hass.states.get(self.sunshine)
+            history = [(state.last_changed, _is_on(state))] if state else []
+        self._changes = sorted([*history, *self._changes], key=lambda c: c[0])
+        self._forget_yesterday()
+
+    @callback
+    def _forget_yesterday(self) -> None:
+        """Drop the changes before midnight, keeping the state at midnight."""
+        midnight = dt_util.start_of_local_day()
+        before = [on for when, on in self._changes if when <= midnight]
+        self._changes = [
+            *([(midnight, before[-1])] if before else []),
+            *((when, on) for when, on in self._changes if when > midnight),
+        ]
+
+    async def _async_history(self, start: datetime) -> list[Change] | None:
+        """The sunshine sensor's changes since start, with its state then.
+
+        None without the recorder, or if the history can't be read.
+        """
+        if "recorder" not in self.hass.config.components:
+            return None
+        # Imported here: the recorder is optional (after_dependencies).
+        from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+        from homeassistant.components.recorder.history import (  # noqa: PLC0415
+            state_changes_during_period,
+        )
+
+        try:
+            states = await get_instance(self.hass).async_add_executor_job(
+                state_changes_during_period,
+                self.hass,
+                start,
+                None,
+                self.sunshine,
+                True,  # no attributes
+                False,
+                None,
+                True,  # with the state at start
+            )
+        except Exception:
+            _LOGGER.exception(
+                "%s: can't read the history of %s", self.forecast.name, self.sunshine
+            )
+            return None
+        return [(s.last_changed, _is_on(s)) for s in states.get(self.sunshine, [])]
 
 
 class SourceSensor(SensorEntity):

@@ -281,7 +281,7 @@
           "sunshine": "Sunshine sensor (optional)"
         },
         "data_description": {
-          "sunshine": "A binary sensor that is on while the sun shines, such as a sunshine detector. The window then gets a \"Sun shining in\" sensor: on while the sun can shine in and actually does."
+          "sunshine": "A binary sensor that is on while the sun shines, such as a sunshine detector. The window then gets a \"Sun shining in\" sensor: on while the sun can shine in and actually does, and \"Sunshine today\": how long it has done so today."
         }
       },
       "sunshine_menu": {
@@ -607,6 +607,9 @@
       }
     },
     "sensor": {
+      "sunshine_today": {
+        "name": "Sunshine today"
+      },
       "clear_sky_index": {
         "name": "Clear-sky index"
       },

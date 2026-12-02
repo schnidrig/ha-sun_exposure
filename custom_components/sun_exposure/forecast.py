@@ -92,3 +92,31 @@ def merge(periods: list[Period]) -> list[Period]:
         else:
             merged.append((start, end))
     return merged
+
+
+# A change of a sunshine sensor: when, and whether it's on from then
+type Change = tuple[datetime, bool]
+
+
+def sunshine_within(
+    periods: list[Period], changes: list[Change], start: datetime, end: datetime
+) -> timedelta:
+    """How long, between start and end, the sun shone within the periods.
+
+    changes: a sunshine sensor's changes in time order; it's on from each
+    change marked on until the next change (or `end`). Before the first
+    change, it counts as off.
+    """
+    total = timedelta()
+    if not changes:
+        return total
+    ends = [when for when, _on in changes[1:]] + [end]
+    for (since, on), until in zip(changes, ends, strict=True):
+        if not on:
+            continue
+        a, b = max(since, start), min(until, end)
+        for p_start, p_end in periods:
+            lo, hi = max(a, p_start), min(b, p_end)
+            if hi > lo:
+                total += hi - lo
+    return total

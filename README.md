@@ -430,7 +430,11 @@ openings:
   and two-point edges, `orientation` doesn't matter, but it's still required.
 
 For a plant, the number you usually want is the hours of direct sun per day:
-`sensor.<name>_sunlit_today`. For the hours so far today, use Home Assistant's `history_stats` integration to count the hours from the sensor:
+`sensor.<name>_sunlit_today`, under a clear sky. With a
+[sunshine sensor](#sunshine-detector) in the plant's options, *Sunshine today*
+(`sensor.<name>_sunshine_today`) gives the hours it actually got so far today.
+Without one, use Home Assistant's `history_stats` integration to count the
+clear-sky hours so far today from the sensor:
 
 ```yaml
 sensor:
@@ -655,8 +659,14 @@ that is on while the sun shines, such as a
 **Sun shining in** (e.g. `binary_sensor.living_room_sun_shining_in`): on while
 the sun can shine in and actually does, off while it can't or the sky is
 cloudy, and unknown while the sun could shine in but the sunshine sensor
-doesn't know. The window's main sensor, calendar and forecast stay pure
-geometry.
+doesn't know. It also gets **Sunshine today** (e.g.
+`sensor.living_room_sunshine_today`): how long the sun has actually shone in
+so far today, in hours, the time *Sun shining in* was on (unknown counts as
+no sunshine). It counts up every minute while the sun shines in, starts at 0
+at midnight, and keeps long-term statistics, so it also gives the sunshine
+per day over months. After a restart it picks up today's sunshine from the
+sunshine sensor's recorded history. The window's main sensor, calendar and
+forecast stay pure geometry.
 
 **With a template sensor** instead, you combine the two yourself, for
 example with any sensor that measures sunshine.

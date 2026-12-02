@@ -4,7 +4,7 @@ The clock starts at 10:00 on 21 December in San Diego (see conftest): the sun
 is about 150° and 28° high, well on planes facing south.
 """
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -18,6 +18,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.sun_exposure import detection
 from custom_components.sun_exposure.config_flow import SunExposureConfigFlow
 from custom_components.sun_exposure.const import DOMAIN
+from custom_components.sun_exposure.forecast import sunshine_within
 from custom_components.sun_exposure.sunshine import (
     DEFAULT_PERFORMANCE_RATIO,
     Source,
@@ -28,6 +29,7 @@ from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+import homeassistant.util.dt as dt_util
 
 from .const import LIVING_ROOM
 
@@ -525,6 +527,124 @@ async def test_window_with_detector(hass: HomeAssistant) -> None:
     hass.states.async_set(FALLBACK, STATE_OFF)
     await hass.async_block_till_done()
     assert hass.states.get(SHINING_IN).state == STATE_OFF  # the fallback says so
+
+
+# --------------------------------------------------------------------------
+# The window's "Sunshine today" sensor
+
+SUNSHINE_TODAY = "sensor.living_room_sunshine_today"
+
+
+def _minutes_today(hass: HomeAssistant) -> float:
+    """Sunshine today in minutes (it shows hours, its suggested unit)."""
+    return round(float(hass.states.get(SUNSHINE_TODAY).state) * 60, 1)
+
+
+TODAY_HISTORY = (
+    "custom_components.sun_exposure.sensor.SunshineTodaySensor._async_history"
+)
+
+
+def test_sunshine_within() -> None:
+    """Sunshine counts only within the periods, between start and end."""
+    t0 = datetime(2026, 12, 21, 0, 0, tzinfo=UTC)
+
+    def at(hours: float) -> datetime:
+        return t0 + timedelta(hours=hours)
+
+    periods = [(at(8), at(10)), (at(12), at(14))]
+    changes = [(at(-2), True), (at(9), False), (at(9.5), True), (at(13), False)]
+    # 8-9, 9.5-10 and 12-13
+    assert sunshine_within(periods, changes, at(0), at(24)) == timedelta(hours=2.5)
+    # only up to the end: 8-9 and 9.5-9.75
+    assert sunshine_within(periods, changes, at(0), at(9.75)) == timedelta(hours=1.25)
+    # from the start on
+    assert sunshine_within(periods, changes, at(9.75), at(24)) == timedelta(hours=1.25)
+    assert sunshine_within(periods, [], at(0), at(24)) == timedelta()
+
+
+async def test_window_without_sunshine_has_no_sunshine_today(
+    hass: HomeAssistant,
+) -> None:
+    """Without a sunshine sensor, a window has no "Sunshine today"."""
+    await _setup_window(hass)
+    assert hass.states.get(SUNSHINE_TODAY) is None
+
+
+async def test_sunshine_today(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """It counts while the sun can shine in and shines, and starts over at
+    midnight."""
+    sunny = "binary_sensor.sunny"
+    hass.states.async_set(sunny, STATE_ON)
+    entry = await _setup_window(hass, sunshine=sunny)
+    state = hass.states.get(SUNSHINE_TODAY)
+    assert _minutes_today(hass) == 0
+    assert state.attributes["device_class"] == "duration"
+    assert state.attributes["state_class"] == "total_increasing"
+    assert state.attributes["unit_of_measurement"] == "h"
+    assert state.attributes["sunshine"] == sunny
+
+    async def move(minutes: float) -> None:
+        now = dt_util.utcnow() + timedelta(minutes=minutes)
+        freezer.move_to(now)
+        async_fire_time_changed(hass, now)
+        await hass.async_block_till_done()
+
+    await move(30)
+    assert _minutes_today(hass) == 30
+    hass.states.async_set(sunny, STATE_OFF)
+    await move(20)
+    assert _minutes_today(hass) == 30
+    hass.states.async_set(sunny, "unavailable")
+    await move(5)
+    assert _minutes_today(hass) == 30
+    hass.states.async_set(sunny, STATE_ON)
+    await move(10)
+    assert _minutes_today(hass) == 40
+
+    # Once the sun can't shine in any more, it stops counting.
+    _, end = entry.runtime_data.snapshot.current
+    left = (end - dt_util.utcnow()).total_seconds() / 60
+    await move(left + 30)
+    assert _minutes_today(hass) == pytest.approx(40 + left, abs=0.2)
+
+    # At midnight it starts over.
+    midnight = dt_util.start_of_local_day() + timedelta(days=1)
+    await move((midnight - dt_util.utcnow()).total_seconds() / 60 + 1)
+    assert _minutes_today(hass) == 0
+
+
+async def test_sunshine_today_from_history(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """At startup, what happened since midnight comes from the history."""
+    sunny = "binary_sensor.sunny"
+    hass.states.async_set(sunny, STATE_ON)
+    midnight = dt_util.start_of_local_day()
+    now = dt_util.utcnow()
+    history = [
+        (midnight, False),
+        (now - timedelta(minutes=45), True),
+        (now - timedelta(minutes=30), False),
+        (now - timedelta(minutes=10), True),
+    ]
+    with patch(TODAY_HISTORY, return_value=history):
+        entry = await _setup_window(hass, sunshine=sunny)
+    # the window has been sunlit since before 09:15 (conftest: 10:00 now)
+    start, _ = entry.runtime_data.snapshot.current
+    assert start < now - timedelta(minutes=45)
+    assert _minutes_today(hass) == 25
+
+
+async def test_sunshine_today_without_recorder(hass: HomeAssistant) -> None:
+    """Without the recorder, it counts from the sunshine sensor's last change."""
+    sunny = "binary_sensor.sunny"
+    hass.states.async_set(sunny, STATE_ON)
+    with patch(TODAY_HISTORY, return_value=None):
+        await _setup_window(hass, sunshine=sunny)
+    assert _minutes_today(hass) == 0
 
 
 # --------------------------------------------------------------------------
