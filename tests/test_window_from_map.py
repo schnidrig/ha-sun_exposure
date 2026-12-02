@@ -1,0 +1,239 @@
+"""Tests for tools/window_from_map.py: the geometry, without downloading anything."""
+
+import importlib.util
+import json
+import math
+from pathlib import Path
+import sys
+
+import numpy as np
+import pytest
+
+from custom_components.sun_exposure.exposure import HorizontalEdge, InclinedEdge
+
+_PATH = Path(__file__).parent.parent / "tools" / "window_from_map.py"
+_spec = importlib.util.spec_from_file_location("window_from_map", _PATH)
+wfm = importlib.util.module_from_spec(_spec)
+sys.modules["window_from_map"] = wfm
+_spec.loader.exec_module(wfm)
+
+
+def test_lv95_round_trip() -> None:
+    """The approximate formulas agree with each other to well under a metre."""
+    # swisstopo's example: 46°02'38.87" 8°43'49.79" -> 2 699 999.76 / 1 099 999.97
+    e, n = wfm.wgs84_to_lv95(46 + 2 / 60 + 38.87 / 3600, 8 + 43 / 60 + 49.79 / 3600)
+    assert e == pytest.approx(2699999.76, abs=1)
+    assert n == pytest.approx(1099999.97, abs=1)
+    lat, lon = wfm.lv95_to_wgs84(2655000, 1250000)
+    assert wfm.wgs84_to_lv95(lat, lon) == pytest.approx((2655000, 1250000), abs=0.5)
+
+
+def test_fit_recovers_an_inclined_edge() -> None:
+    """A straight edge comes back as a line through the same great circle."""
+    edge = InclinedEdge(
+        240, [{"azimuth": 200, "elevation": 20}, {"azimuth": 260, "elevation": 10}]
+    )
+    az = np.arange(190.0, 280.0, 0.25)
+    e = np.array([edge.elevation_at(a) for a in az])
+    kind, params, err = wfm.fit(az, e, np.full_like(az, -90), np.full_like(az, 90))
+    assert kind == "line"
+    assert err < 0.01
+    pts = wfm.points(kind, params, az[0], az[-1])
+    again = InclinedEdge(240, pts)
+    assert again.elevation_at(230) == pytest.approx(edge.elevation_at(230), abs=0.1)
+
+
+def test_fit_prefers_a_horizontal_edge() -> None:
+    """A balcony edge parallel to the wall is written as one point."""
+    edge = HorizontalEdge(150, 150, 60)
+    az = np.arange(80.0, 220.0, 0.25)
+    e = np.array([edge.elevation_at(a) for a in az])
+    kind, params, err = wfm.fit(
+        az, e, np.full_like(az, -90), np.full_like(az, 90), False, 150
+    )
+    assert kind == "hline"
+    assert wfm.points(kind, params, az[0], az[-1]) == [
+        {"azimuth": 150.0, "elevation": 60.0}
+    ]
+
+
+def test_dont_care_where_the_sun_never_is() -> None:
+    """Below the sun's lowest elevation, any lower value fits."""
+    az = np.arange(100.0, 200.0, 0.25)
+    e = np.where(az < 150, 1.0, 8.0)  # a step, but only below the sun
+    kind, params, err = wfm.fit(az, e, np.full_like(az, 10), np.full_like(az, 90))
+    assert err == 0
+    assert kind == "horizon"
+
+
+def test_ray_box() -> None:
+    assert wfm.ray_box(0, 0, 1, 0, -1, 2, -1, 1) == (0.0, 2.0)  # starts inside
+    assert wfm.ray_box(-3, 0, 1, 0, -1, 2, -1, 1) == (2.0, 5.0)
+    assert wfm.ray_box(-3, 5, 1, 0, -1, 2, -1, 1) is None
+
+
+def _house() -> wfm.Building:
+    """A house with its axis to the north: u north, v east."""
+    b = wfm.Building(np.array([0.0, 0.0]), 0.0, 400.0, (-5.0, 5.0, -4.0, 4.0))
+    b.boxes.append(wfm.Box(-6.0, 6.0, -5.0, 5.0, lambda v: 6.0 - 0.7 * abs(v)))
+    b.boxes.append(wfm.slab_box(b, {"facing": 180, "depth": 1.0, "underside": 2.5}))
+    return b
+
+
+def test_walls_and_the_right_hand_side() -> None:
+    b = _house()
+    assert b.wall(185) == (180.0, "-u")
+    assert b.wall(92) == (90.0, "+v")
+    # a window in the south wall, 1 m to the right looking out (= west)
+    win = wfm.place_window(
+        b,
+        {"name": "W", "facing": 180, "offset": 1, "width": 0.01, "bottom": 0, "top": 1},
+    )
+    u, v, _ = np.mean(win.points, axis=0)
+    assert (u, v) == pytest.approx((-4.9, -1.0))
+    assert win.orientation == 180
+
+
+def test_overhead_balcony_and_roof() -> None:
+    b = _house()
+    # straight out of the south wall at the floor: the balcony edge, 1.1 m out
+    el = b.overhead(-4.9, 0.0, 0.0, np.array([180.0]))[0]
+    assert el == pytest.approx(math.degrees(math.atan2(2.5, 1.1)))
+    # above the balcony: the roof edge, 1.1 m out, at 6 m
+    el = b.overhead(-4.9, 0.0, 3.0, np.array([180.0]))[0]
+    assert el == pytest.approx(math.degrees(math.atan2(3.0, 1.1)))
+    # to the east, the eaves: 1 m beyond the wall, at 6 - 3.5 = 2.5 m
+    el = b.overhead(0.0, 3.9, 1.0, np.array([90.0]))[0]
+    assert el == pytest.approx(math.degrees(math.atan2(1.5, 1.1)))
+
+
+def test_openings_from_limits() -> None:
+    """A low horizon and a balcony give one opening with both limits."""
+    orientation = 180.0
+    az = np.round(np.arange(orientation - 89.75, orientation + 89.76, 0.25), 2)
+    lower = np.full(len(az), 5.0)
+    edge = HorizontalEdge(orientation, orientation, 55)
+    upper = np.array([edge.elevation_at(a) for a in az])
+    lo, hi = wfm.sun_range(47.0, 8.0, az)
+    ops = wfm.openings(az, lower, upper, lo, hi, 0.5, orientation)
+    assert len(ops) == 2
+    assert ops[0]["above"] == [{"elevation": 5.0}]
+    assert ops[0]["below"] == [{"azimuth": 180.0, "elevation": 55.0}]
+
+
+def test_pv_string_parts_and_all_lit() -> None:
+    """A PV string: several rectangles in the roof, lit only if all of it is."""
+    b = _house()
+    b.pitch, b.ridge = 35.0, 6.0
+    spec = {
+        "name": "PV",
+        "roof": 90,
+        "setback": -0.15,
+        "parts": [
+            {"along": 0, "height": 5.0, "width": 4.0, "length": 1.1},
+            {"along": 1, "height": 4.0, "width": 2.0, "length": 1.1},
+        ],
+    }
+    any_lit = wfm.place_window(b, spec)
+    all_lit = wfm.place_window(b, {**spec, "sunlit": "all"})
+    assert not any_lit.all_lit and all_lit.all_lit
+    # points across both parts: 7 x 3 and 4 x 3
+    assert len(all_lit.points) == 21 + 12
+    zs = [z for _, _, z in all_lit.points]
+    assert min(zs) < 4.0 < 5.0 < max(zs)
+    # the further down, the higher the horizon (here: 410 m minus the level)
+    flat = wfm.Grid(np.zeros((40, 40)), -10.0, 10.0)
+
+    def far_of(level, azimuths):
+        return np.full(len(azimuths), 410.0 - level)
+
+    low_any, _ = wfm.limits(any_lit, b, flat, far_of, 5)
+    low_all, _ = wfm.limits(all_lit, b, flat, far_of, 5)
+    i = int(np.flatnonzero(all_lit.azimuths == 90.0)[0])
+    assert low_any[i] == pytest.approx(410.0 - 400.0 - max(zs))
+    assert low_all[i] == pytest.approx(410.0 - 400.0 - min(zs))
+
+
+def test_measured_horizon() -> None:
+    """Straight between the measured points; nothing outside them."""
+    points = [{"azimuth": 120, "elevation": 20}, {"azimuth": 100, "elevation": 10}]
+    el = wfm.measured(points, np.array([90.0, 100.0, 110.0, 120.0, 130.0]))
+    assert list(el) == [-90.0, 10.0, 15.0, 20.0, -90.0]
+    with pytest.raises(SystemExit):
+        wfm.measured(points[:1], np.array([100.0]))
+
+
+def test_pvgis_horizon(tmp_path: Path) -> None:
+    """PVGIS counts from the south, east negative."""
+    profile = [{"A": a, "H_hor": h} for a, h in ((-180, 1), (-90, 2), (0, 3), (90, 4))]
+    lat, lon = 47.0, 11.0
+    (tmp_path / f"pvgis_{lat:.4f}_{lon:.4f}.json").write_text(
+        json.dumps({"outputs": {"horizon_profile": profile}})
+    )
+    az, el = wfm.pvgis_horizon(lat, lon, tmp_path)
+    assert list(az) == [0, 90, 180, 270]  # north, east, south, west
+    assert list(el) == [1, 2, 3, 4]
+
+
+def test_gable_from_the_house_file() -> None:
+    """Without map data, the roof comes from the house file, the walls
+    centred on the location."""
+    spec = {
+        "axis": 90,
+        "walls": {"length": 10.0, "width": 8.0},
+        "roof": {
+            "pitch": 30,
+            "ridge": 7.5,
+            "eaves": 0.8,
+            "verges": {90: 0.9, 270: 0.5},
+        },
+    }
+    b, _ = wfm.build_building(spec, None, None, 0.0, 0.0, lambda e, n: 0.0)
+    assert b.pitch == 30 and b.ridge == 7.5
+    u0, u1, v0, v1 = b.walls
+    # walls centred on the location (the building's origin is the roof's centre)
+    centre = b.world((u0 + u1) / 2, 0.0)
+    assert centre == pytest.approx((0.0, 0.0), abs=1e-9)
+    roof = b.boxes[0]
+    assert (roof.u1 - u1, u0 - roof.u0) == pytest.approx((0.9, 0.5))
+    assert (roof.v0, roof.v1) == pytest.approx((-4.8, 4.8))
+    spec["roof"]["pitch"] = "auto"
+    with pytest.raises(SystemExit, match="pitch"):
+        wfm.build_building(spec, None, None, 0.0, 0.0, lambda e, n: 0.0)
+
+
+def test_limits_without_map_data() -> None:
+    """Only the own building and the measured horizons block the sun."""
+    b = _house()
+    win = wfm.place_window(
+        b,
+        {
+            "name": "W",
+            "facing": 180,
+            "width": 1,
+            "bottom": 3,
+            "top": 4,
+            "horizon": [
+                {"azimuth": 170, "elevation": 30},
+                {"azimuth": 190, "elevation": 30},
+            ],
+        },
+    )
+    house = [{"azimuth": 120, "elevation": 5}, {"azimuth": 140, "elevation": 5}]
+    lower, _ = wfm.limits(win, b, None, None, 400, house)
+    at = dict(zip(win.azimuths, lower, strict=True))
+    assert at[100.0] == -90 and at[130.0] == 5 and at[180.0] == 30
+
+
+def test_grid_turned_to_true_north() -> None:
+    """A raster whose grid north is off true north is read in local
+    coordinates, true north up, around its centre."""
+    data = np.zeros((20, 20))
+    data[10, 15] = 1.0  # one pixel east of the middle (in the grid)
+    grid = wfm.Grid(data, 0.0, 10.0, 0.5, (5.25, 4.75), north=90.0)
+    # true north is the grid's east (grid azimuth 90°)
+    e, n = grid.pixels(np.array(10), np.array(15))
+    assert (e, n) == pytest.approx((0.0, 2.5))
+    assert grid.at(0.0, 2.5) == pytest.approx(1.0)
+    x, y = grid.native(*grid.local(3.0, 7.0))
+    assert (x, y) == pytest.approx((3.0, 7.0))

@@ -346,6 +346,37 @@ where the sun first reaches any part of the window, and the one where it leaves
 the last part. Measuring at the window, sight from the corner that sees the most
 sky past each edge.
 
+**Generate it from your plans and map data.** Your own house comes from your
+plans: the wall sizes, balconies and windows, written into a small house file.
+What blocks the sun from below depends on where you live:
+
+- **In Switzerland**, open data of swisstopo describes every house and tree (a
+  lidar surface model) and the terrain. The script downloads it, and the roof's
+  direction, pitch and height can come from the lidar too.
+- **Elsewhere, with open lidar data** (many countries and regions publish a
+  surface and terrain model), download the tiles around your house and name the
+  files in the house file. The hills further away come from the
+  [PVGIS](https://re.jrc.ec.europa.eu/pvg_tools/en/) terrain horizon.
+- **Without lidar data**, the script uses the PVGIS horizon for the hills; add
+  what's closer (neighbours, trees) as measured horizon points, for the whole
+  house or for one window.
+
+The script in `tools/` turns the house file into one window definition per
+window, ready for *Enter as YAML*, with both preview images:
+
+```bash
+uv run tools/window_from_map.py tools/house_example.yaml --out my-windows
+```
+
+[`tools/house_example.yaml`](tools/house_example.yaml) explains the
+format. The windows take the worst case over the whole glass. As with any
+measurement, compare their previews with the real view: trees grow, and the
+lidar doesn't know what's under a roof.
+
+**Let an AI assistant do it from your plans.** Writing the house file from the
+plans is the tedious part. [docs/windows-with-claude-code.md](docs/windows-with-claude-code.md)
+has instructions to paste into Claude Code, in and outside Switzerland.
+
 ### Plants and gardens
 
 Nothing in the geometry needs a window. For a plant, the openings can go all the
@@ -998,6 +1029,11 @@ After changing the example or the geometry, regenerate them:
 ```
 
 The plan and side views are drawn by hand.
+
+`tools/window_from_map.py` (windows from house plans and map data) is a standalone script
+with its dependencies in its header, for `uv run`; it uses `exposure.py` and
+`preview.py` directly. Its geometry is tested in
+`tests/test_window_from_map.py` (without downloads).
 
 ## License
 
