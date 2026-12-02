@@ -543,7 +543,10 @@ def real_view(exposure: SunExposure, day: datetime, hour: int) -> str:
 
 
 def sky_chart(exposure: SunExposure) -> str:
-    """Limits, sunlit areas and sun paths on an azimuth/elevation chart."""
+    """Limits, open sky and sun paths on an azimuth/elevation chart.
+
+    The open sky is coloured like the sky in the preview, under the grid.
+    """
     bounds = [opening.start for opening in exposure.openings]
     lim = limits(exposure)
     az_min, az_max, el_max = 105.0, 255.0, 70.0
@@ -602,6 +605,7 @@ def sky_chart(exposure: SunExposure) -> str:
             f'height="{y0 - y1}"/>'
         )
 
+    sky: list[str] = []
     for start, end in zip(bounds, bounds[1:], strict=False):
         above = exposure.opening_at(start).above
         below = exposure.opening_at(start).below
@@ -609,13 +613,14 @@ def sky_chart(exposure: SunExposure) -> str:
         lo = [above.elevation_at(a) if above else 0.0 for a in azs]
         hi = [below.elevation_at(a) if below else el_max for a in azs]
         poly = list(zip(azs, lo, strict=True)) + list(zip(azs, hi, strict=True))[::-1]
-        parts.append(
+        sky.append(
             f'<polygon class="lit" points="{pts((x(a), y(e)) for a, e in poly)}"/>'
         )
         for limit in (above, below):
             if limit:
                 parts.append(line([(a, limit.elevation_at(a)) for a in azs], "limit"))
 
+    parts = sky + parts
     for i, az in enumerate(bounds):
         parts.append(
             f'<line class="sect" x1="{x(az)}" y1="{y0}" x2="{x(az)}" y2="{y1 - 8}"/>'
@@ -697,7 +702,7 @@ def sky_chart(exposure: SunExposure) -> str:
         text(
             16,
             44,
-            f"shaded: sensor on · orange: sun paths at {LATITUDE:.0f}° N,"
+            f"blue: open sky, sensor on · orange: sun paths at {LATITUDE:.0f}° N,"
             " thick while the sensor is on",
             "muted",
         )
@@ -707,7 +712,7 @@ def sky_chart(exposure: SunExposure) -> str:
     style = """
 .grid{stroke:#d1d9e0;stroke-width:1}.axis{stroke:#818b98;stroke-width:1.5}
 .never{fill:#818b98;fill-opacity:.14}
-.lit{fill:#f2b600;fill-opacity:.32}
+.lit{fill:#ddf4ff}
 .limit{stroke:#8c6a4f;stroke-width:2.5;fill:none}.pt{fill:#8c6a4f}
 .path{stroke:#e8590c;stroke-width:1.5;fill:none;stroke-dasharray:5 4}
 .pathlit{stroke:#e8590c;stroke-width:4;fill:none;stroke-linecap:round}
@@ -715,12 +720,12 @@ def sky_chart(exposure: SunExposure) -> str:
 @media (prefers-color-scheme: dark){
   .grid{stroke:#262c36}.axis{stroke:#656c76}
   .never{fill:#9198a1;fill-opacity:.12}
-  .lit{fill:#f2cc60;fill-opacity:.24}
+  .lit{fill:#0c2d6b}
   .limit{stroke:#c69c72}.pt{fill:#c69c72}
   .path,.pathlit{stroke:#ff8c42}.patht{fill:#ff9d5c}
 }
 """
-    return svg(width, height, "Sky chart: sunlit areas and sun paths", style, parts)
+    return svg(width, height, "Sky chart: open sky and sun paths", style, parts)
 
 
 # --------------------------------------------------------------------------
@@ -1467,6 +1472,37 @@ def sun_position(when: datetime) -> tuple[float, float]:
     return astral.sun.azimuth(observer, when), astral.sun.elevation(observer, when)
 
 
+# The days of the year's sun paths, as image.py's YEAR_DAYS
+YEAR_DAYS = (
+    ("Dec", 12, 21),
+    ("Jan · Nov", 1, 21),
+    ("Feb · Oct", 2, 20),
+    ("Mar · Sep", 3, 20),
+    ("Apr · Aug", 4, 20),
+    ("May · Jul", 5, 21),
+    ("Jun", 6, 21),
+)
+
+
+def year_paths(year: int) -> list[tuple[str, list[tuple[float, float]]]]:
+    """The sun's path on a day in each month, at 47° N, as the preview shows them."""
+    return [
+        (
+            label,
+            [
+                p
+                for p in (
+                    sun_position(datetime(year, month, day, tzinfo=UTC) + i * step)
+                    for i in range(24 * 12 + 1)
+                )
+                if p[1] > -1
+            ],
+        )
+        for label, month, day in YEAR_DAYS
+        for step in [timedelta(minutes=5)]
+    ]
+
+
 def preview_figure(exposure: SunExposure, day: datetime, hour: int) -> str:
     """image.living_room_view at a full hour of a day, at 47° N.
 
@@ -1485,7 +1521,13 @@ def preview_figure(exposure: SunExposure, day: datetime, hour: int) -> str:
         f" sun at azimuth {sun[0]:.0f}°, elevation {sun[1]:.0f}°"
     )
     return render(
-        exposure, "Living Room", path=path, hours=hours, sun=sun, caption=caption
+        exposure,
+        "Living Room",
+        path=path,
+        hours=hours,
+        sun=sun,
+        caption=caption,
+        year=year_paths(day.year),
     )
 
 

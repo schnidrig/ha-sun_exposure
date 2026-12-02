@@ -46,6 +46,8 @@ async def test_serves_the_view_as_svg(hass: HomeAssistant, hass_client) -> None:
     assert "Living Room: View out of the window" in body
     assert 'class="sun"' in body
     assert 'class="pathlit"' in body
+    assert 'class="ypath"' in body  # the year's sun paths
+    assert ">Mar · Sep</text>" in body
     assert ">12:00</text>" in body  # the sun at noon, marked on its path
     # Just the name and the time as the header, no legend or sun position
     assert ">Living Room</text>" in body

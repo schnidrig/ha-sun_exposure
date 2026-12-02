@@ -12,14 +12,16 @@ works for a [plant in the garden](#plants-and-gardens) too.
 above, the own roof, a neighbour's house, a distant forest and a wall at each
 side. The next picture shows how the integration sees it.*
 
-![Preview image of the example window "Living Room" at 11:00 on 21 December: the flat view out of the window with the balcony and the own roof in grey at the top, the forest and the neighbour's house in green at the bottom, and walls at both sides. Today's sun path crosses from left to right low over the forest, with a dot and the time at each full hour from 08:00 to 16:00. It's thick from about 08:10 to 14:08, while the sun shines in under the balcony, and dashed before, and after it goes behind the neighbour's roof. A big dot marks the sun now, at azimuth 166° and elevation 18°.](docs/preview.svg)
+![Preview image of the example window "Living Room" at 11:00 on 21 December: the flat view out of the window with the balcony and the own roof in grey at the top, the forest and the neighbour's house in green at the bottom, and walls at both sides. Today's sun path crosses from left to right low over the forest, with a dot and the time at each full hour from 08:00 to 16:00. It's thick from about 08:10 to 14:08, while the sun shines in under the balcony, and dashed before, and after it goes behind the neighbour's roof. A big dot marks the sun now, at azimuth 166° and elevation 18°. Behind it, thin lines show the sun's path in each month of the year, labelled at their right end, from December low over the forest up to May and July above the balcony; the open sky between the December and the June path, where the sun passes at some time of year, is pale yellow instead of blue.](docs/preview.svg)
 
 *The preview image of a window in Home Assistant on 21 December: the obstacles
 as seen through the glass, today's sun path with the full hours, thick while the
 sun shines in, and the sun right now. The low winter sun comes in under the
-balcony from 08:10 until it goes behind the neighbour's roof at 14:08.*
+balcony from 08:10 until it goes behind the neighbour's roof at 14:08. The thin
+lines are the sun's path in the other months, and the pale yellow sky the part
+it passes through in a year.*
 
-![Preview image of the same window at 13:00 on 15 August. The sun path now runs high, above the balcony, from 09:00 on the left to 15:00 on the right. It's dashed nearly all day, and thick only from about 12:30 to 13:50, where it passes through the gap between the end of the balcony and the own roof. A big dot marks the sun now in that gap, at azimuth 204° and elevation 55°.](docs/preview-summer.svg)
+![Preview image of the same window at 13:00 on 15 August. The sun path now runs high, above the balcony, from 09:00 on the left to 15:00 on the right. It's dashed nearly all day, and thick only from about 12:30 to 13:50, where it passes through the gap between the end of the balcony and the own roof. A big dot marks the sun now in that gap, at azimuth 204° and elevation 55°. The thin lines of the sun's path in each month are the same as in December.](docs/preview-summer.svg)
 
 *The same window on 15 August. The high summer sun passes over the balcony and
 gets in only through the gap between the balcony and the roof, for about an
@@ -211,10 +213,10 @@ edge of your own pitched roof above a window in the gable wall,
 ### 4. The result over the year: the sky chart
 
 The same limits on a chart of azimuth and elevation, the numbers `sun.sun`
-reports. Shaded is where the sensor turns on; the orange lines are the sun's
+reports. The blue open sky is where the sensor turns on; the orange lines are the sun's
 path on three days (at 47° N), thick while the window is lit:
 
-![Sky chart with azimuth across and elevation up. Shaded areas: opening 1 between the 3° forest line and the curved balcony line peaking at 50°; opening 2 between the forest and the falling roof line; opening 3 between the rising neighbour's roof line and the roof line. The June sun path runs above all shaded areas; the March path runs through all of them; the December path is inside from about 130° to 210°.](docs/sky-chart.svg)
+![Sky chart with azimuth across and elevation up. Blue areas of open sky: opening 1 between the 3° forest line and the curved balcony line peaking at 50°; opening 2 between the forest and the falling roof line; opening 3 between the rising neighbour's roof line and the roof line. The June sun path runs above all blue areas; the March path runs through all of them; the December path is inside from about 130° to 210°.](docs/sky-chart.svg)
 
 The straight edges look curved here, like straight lines in a panorama photo: the
 chart spreads azimuth and elevation evenly, while the view out of the window keeps
@@ -580,6 +582,10 @@ Each window also has two images of its view as described in
 obstacles you configured as seen through the glass, today's sun path (thick
 while the sun shines in, with a dot and the time at each full hour) and where
 the sun is right now, as in the picture [at the top](#sun-exposure-for-home-assistant).
+Behind today's path, thin lines show the sun's path around the 21st of each
+month (January and November, February and October, and so on, share a path),
+labelled at one end, and the open sky between the lowest and the highest of
+them is pale yellow: where the sun passes at some time of year.
 Use them to check a new window against what you actually see, or show them on a
 dashboard:
 
@@ -595,7 +601,7 @@ Whatever lies outside the flat view is cut off. Openings that reach behind the
 wall plane, such as a plant's all around, can't be shown in a view out of a
 window at all: there, `image.<name>_wide_view` is a
 [sky chart](#4-the-result-over-the-year-the-sky-chart) instead, with today's
-sun path, and the flat view shows what lies towards `orientation`.
+sun path and the year's, and the flat view shows what lies towards `orientation`.
 
 ```yaml
 type: picture-entity
@@ -770,7 +776,7 @@ detector's, with:
 - its calibration (see below), and a **Recalibrate** button;
 - if it has a view (see above), a **View** image: its obstacles in the wide
   view, like a window's, with today's sun path, thick while the source sees
-  the sun.
+  the sun, and the year's.
 
 The [overview dashboard](#overview-dashboard) has a page per detector with all
 of this.

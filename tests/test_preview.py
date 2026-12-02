@@ -229,3 +229,73 @@ def test_sky_chart_across_north() -> None:
     xs = [float(p.split(",")[0]) for p in lines[0].get("points").split()]
     assert xs == sorted(xs)
     assert "sun" in _classes(svg, "circle")
+
+
+def _arc(az0: float, az1: float, peak: float) -> list[tuple[float, float]]:
+    """A sun path from rising at az0 to setting at az1, highest halfway."""
+    return [
+        (az0 + (az1 - az0) * i / 60, peak * math.sin(math.pi * i / 60))
+        for i in range(61)
+    ]
+
+
+# Sun paths at about 47° N: December, the equinox, June
+YEAR = [
+    ("Dec", _arc(127, 233, 20)),
+    ("Mar · Sep", _arc(90, 270, 43)),
+    ("Jun", _arc(54, 306, 66)),
+]
+
+
+@pytest.mark.parametrize(
+    ("config", "wide"),
+    [(LIVING_ROOM, False), (LIVING_ROOM, True), (ROSE, True), (NORTH, False)],
+)
+def test_year_paths(config: dict, wide: bool) -> None:
+    """The year's paths: a band under the obstacles, labelled lines over them."""
+    svg = render(SunExposure(config), "w", wide=wide, year=YEAR)
+    root = ET.fromstring(svg)
+    classes = [e.get("class", "") for e in root.iter()]
+    assert "yband" in classes
+    assert "ypath" in classes
+    # the band lies under the obstacles, the lines over them
+    if "low" in classes:
+        assert classes.index("yband") < classes.index("low")
+        assert classes.index("ypath") > classes.index("low")
+    labels = {e.text for e in root.iter(f"{SVG}text") if e.get("class") == "ylabel"}
+    assert labels <= {"Dec", "Mar · Sep", "Jun"}
+    assert labels
+
+
+def test_no_year_paths_by_default() -> None:
+    """Without the year's paths, the picture is as before."""
+    svg = render(SunExposure(LIVING_ROOM), "w")
+    classes = {e.get("class") for e in ET.fromstring(svg).iter()}
+    assert not classes & {"yband", "ypath", "ylabel"}
+
+
+def test_year_band_behind_a_north_window() -> None:
+    """Facing north, the band passes behind the wall between morning and
+    evening: two separate parts, not one across the picture."""
+    from custom_components.sun_exposure.preview import _clip_strip, _year_band
+
+    parts = _clip_strip(_year_band(YEAR), 0, 75)
+    assert len(parts) == 2
+    for part in parts:
+        sides = {math.copysign(1, (a + 180) % 360 - 180) for a, _e in part}
+        assert len(sides) == 1  # each on one side of north
+
+
+def test_year_labels_keep_clear() -> None:
+    """Labels of lines ending close together don't overlap."""
+    from custom_components.sun_exposure.preview import _label_box, _overlaps
+
+    close = [(f"L{i}", _arc(120 + i, 240 + i, 10 + i)) for i in range(5)]
+    svg = render(SunExposure(LIVING_ROOM), "w", year=close)
+    boxes = [
+        _label_box(float(e.get("x")), float(e.get("y")), e.text, e.get("text-anchor"))
+        for e in ET.fromstring(svg).iter(f"{SVG}text")
+        if e.get("class") == "ylabel"
+    ]
+    assert len(boxes) == 5
+    assert not any(_overlaps(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1 :])

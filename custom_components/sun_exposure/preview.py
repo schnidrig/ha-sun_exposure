@@ -23,6 +23,10 @@ are cropped to what they can show, whatever lies outside is cut off:
   (more than 90° to a side), e.g. a plant's all around.
 
 All of them show today's sun path, with a dot and the time at each full hour.
+They can also show the year's sun paths, faintly, behind today's: a band
+between the lowest and the highest path of the year, under the obstacles, so
+it shows where the sky is open to the sun at some time of year, and a thin
+line for a day in each month, over the obstacles, labelled at one end.
 """
 
 from __future__ import annotations
@@ -67,11 +71,14 @@ STYLE = """
 .circle{stroke:#818b98;stroke-width:1;stroke-dasharray:1 4;fill:none}
 .grid{stroke:#d1d9e0;stroke-width:1}.axis{stroke:#818b98;stroke-width:1.5}
 .never{fill:#818b98;fill-opacity:.14}
-.lit{fill:#f2b600;fill-opacity:.32}
+.lit{fill:#ddf4ff}
 .limit{stroke:#8c6a4f;stroke-width:2.5;fill:none}
 .hour{fill:#c4470a}.hourt{fill:#c4470a;font-size:10px;font-weight:600}
 .elev{stroke:#0969da;stroke-opacity:.55;stroke-width:1;stroke-dasharray:1 3;fill:none}
 .elevt{fill:#0969da;font-size:11px}.pt{fill:#8c6a4f}
+.yband{fill:#fdf0c4}
+.ypath{stroke:#c4470a;stroke-opacity:.4;stroke-width:1;fill:none}
+.ylabel{fill:#c4470a;fill-opacity:.75;font-size:10px}
 @media (prefers-color-scheme: dark){
   .bg{fill:#0d1117}.fg{fill:#e6edf3}.muted{fill:#9198a1}
   .sect{stroke:#9198a1}.tick{stroke:#656c76}
@@ -84,9 +91,11 @@ STYLE = """
   .elev{stroke:#4493f8}.elevt{fill:#4493f8}.pt{fill:#c69c72}
   .grid{stroke:#262c36}.axis{stroke:#656c76}
   .never{fill:#9198a1;fill-opacity:.12}
-  .lit{fill:#f2cc60;fill-opacity:.24}
+  .lit{fill:#0c2d6b}
   .limit{stroke:#c69c72}
   .hour{fill:#ff9d5c}.hourt{fill:#ff9d5c}
+  .yband{fill:#2b3445}
+  .ypath{stroke:#ff9d5c;stroke-opacity:.4}.ylabel{fill:#ff9d5c}
 }
 """
 
@@ -192,6 +201,189 @@ def hour_marks(
             parts.append(tag("circle", "hour", cx=px, cy=py, r=3))
             parts.append(text(px, py - 7, label, "hourt", text_anchor="middle"))
     return parts
+
+
+type YearPath = tuple[str, Sequence[Sun]]  # ("Jan · Nov", the sun that day)
+
+# The id of the clip path that keeps the year's paths in the picture
+YEAR_CLIP = "year-clip"
+
+
+def _year_band(year: Sequence[YearPath]) -> list[Sun]:
+    """The sky between the year's first and last sun path, as a polygon.
+
+    One path forwards, the other backwards; the sun below the horizon is
+    put on it, so the two are joined along the horizon. Empty if either
+    path is (polar night).
+    """
+    if len(year) < 2 or not year[0][1] or not year[-1][1]:
+        return []
+    return [(a, max(e, 0.0)) for a, e in [*year[-1][1], *reversed(year[0][1])]]
+
+
+def _clip_strip(
+    polygon: Sequence[Sun], orientation: float, span: float
+) -> list[list[Sun]]:
+    """A polygon on the sky cut to the directions within `span` of straight out.
+
+    Its edges are first split into steps of at most 1° of azimuth, so the
+    cut is simple: no edge can cross the strip. Where the polygon leaves on
+    one side and comes back on the other, it went round behind the window:
+    the parts in front are separate polygons. The cut follows the strip's
+    edges in steps of 2° of elevation, so it stays on them in projections
+    that bend them.
+    """
+    if not polygon:
+        return []
+    rel: list[Sun] = []
+    for (a0, e0), (a1, e1) in pairwise([*polygon, polygon[0]]):
+        r0 = _relative(a0, orientation)
+        d = (a1 - a0 + 180) % 360 - 180
+        n = max(1, math.ceil(abs(d)))
+        rel += [
+            ((r0 + d * i / n + 180) % 360 - 180, e0 + (e1 - e0) * i / n)
+            for i in range(n)
+        ]
+    out: list[Sun] = []
+    for p, q in pairwise([*rel, rel[0]]):
+        p_in, q_in = abs(p[0]) <= span, abs(q[0]) <= span
+        if p_in:
+            out.append(p)
+        if p_in != q_in:
+            edge = math.copysign(span, (q if p_in else p)[0])
+            t = (edge - p[0]) / (q[0] - p[0])
+            out.append((edge, p[1] + (q[1] - p[1]) * t))
+    if not out:
+        return []
+
+    def round_behind(i: int) -> bool:
+        p, q = out[i], out[(i + 1) % len(out)]
+        return abs(p[0]) == span and q[0] == -p[0]
+
+    cuts = [i for i in range(len(out)) if round_behind(i)]
+    if cuts:
+        start = cuts[0] + 1
+        out = out[start:] + out[:start]
+        cuts = [(i - start) % len(out) for i in cuts]
+    pieces = [out[a + 1 : b + 1] for a, b in pairwise([-1, *sorted(cuts)])]
+    if not cuts:
+        pieces = [out]
+    result = []
+    for piece in pieces:
+        edged: list[Sun] = []
+        for p, q in pairwise([*piece, piece[0]]):
+            edged.append(p)
+            if abs(p[0]) == span and q[0] == p[0]:
+                edged += [(p[0], e) for e in frange(p[1], q[1], 2)[1:-1]]
+        result.append([(orientation + r, e) for r, e in edged])
+    return result
+
+
+# Size of a year label (10px), to keep them apart: width per character, height
+LABEL_CHAR = 5.6
+LABEL_HEIGHT = 11.0
+
+type Box = tuple[float, float, float, float]  # x0, y0, x1, y1
+
+
+def _label_box(px: float, py: float, label: str, anchor: str) -> Box:
+    """The box a label takes, at its baseline point and anchor."""
+    w = LABEL_CHAR * len(label)
+    left = {"start": px, "middle": px - w / 2, "end": px - w}[anchor]
+    return left, py - LABEL_HEIGHT + 2, left + w, py + 2
+
+
+def _overlaps(a: Box, b: Box) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _today_boxes(hours: Iterable[XY], sun: XY | None) -> list[Box]:
+    """What the year's labels keep clear of: today's hour labels, the sun now."""
+    boxes = [_label_box(px, py - 7, "00:00", "middle") for px, py in hours]
+    if sun is not None:
+        boxes.append((sun[0] - 11, sun[1] - 11, sun[0] + 11, sun[1] + 11))
+    return boxes
+
+
+def year_layer(
+    clip: str,
+    band: Sequence[Sequence[XY]],
+    lines: Sequence[tuple[str, Sequence[Sequence[XY]]]],
+    within: Callable[[XY], bool],
+    place: Callable[[XY], tuple[float, float, str, bool]],
+    avoid: Sequence[Box] = (),
+    band_clip: str | None = None,
+) -> tuple[list[str], list[str], list[str]]:
+    """The year's sun paths, drawn: (the band, the lines, their labels).
+
+    - clip: an SVG shape without class, the picture's outline
+    - band: the band's parts, projected
+    - lines: (label, runs of projected points) for each path
+    - within: is a point in the picture?
+    - place: where a label goes for a line ending at a point: x, y, the text
+      anchor, and whether that's outside the picture (and so free)
+    - avoid: boxes the labels keep clear of (_today_boxes)
+    - band_clip: SVG shapes to cut the band to, if not the picture's outline
+      (the sky chart's open sky)
+
+    Each line is labelled at the end of its longest run, the evening end if
+    that's in the picture, else the morning end. A label inside the picture
+    moves up until it's clear of the others and of today's hour labels.
+    """
+    under = [f'<clipPath id="{YEAR_CLIP}">{clip}</clipPath>']
+    band_id = YEAR_CLIP
+    if band_clip is not None:
+        band_id = f"{YEAR_CLIP}-band"
+        under.append(f'<clipPath id="{band_id}">{band_clip}</clipPath>')
+    if band:
+        under.append(
+            f'<g clip-path="url(#{band_id})">'
+            + "".join(tag("polygon", "yband", points=pts(part)) for part in band)
+            + "</g>"
+        )
+    paths: list[str] = []
+    labels: list[str] = []
+    taken = list(avoid)
+    for label, line_runs in lines:
+        paths += [tag("polyline", "ypath", points=pts(run)) for run in line_runs]
+        if not line_runs:
+            continue
+        longest = max(line_runs, key=len)
+        end = next((p for p in (longest[-1], longest[0]) if within(p)), None)
+        if end is None:
+            continue
+        px, py, anchor, outside = place(end)
+        box = _label_box(px, py, label, anchor)
+        for _ in range(12):
+            if not any(_overlaps(box, t) for t in taken):
+                break
+            py -= LABEL_HEIGHT if not outside else -LABEL_HEIGHT
+            box = _label_box(px, py, label, anchor)
+        taken.append(box)
+        labels.append(text(px, py, label, "ylabel", text_anchor=anchor))
+    over = [f'<g clip-path="url(#{YEAR_CLIP})">', *paths, "</g>"]
+    return under, over, labels
+
+
+def _trim_x(run: Sequence[XY], lo: float, hi: float) -> list[XY]:
+    """A line cut where it crosses x = lo or x = hi, keeping what's between.
+
+    For lines whose ends lie just outside, so they end exactly on the edge.
+    """
+    inside = [i for i, (px, _py) in enumerate(run) if lo <= px <= hi]
+    if not inside:
+        return []
+    first, last = inside[0], inside[-1]
+    out = list(run[first : last + 1])
+    ends: list[list[XY]] = []
+    for outer, inner in ((first - 1, first), (last + 1, last)):
+        ends.append([])
+        if 0 <= outer < len(run):
+            (px, py), (qx, qy) = run[inner], run[outer]
+            edge = hi if qx > hi else lo
+            t = (edge - px) / (qx - px)
+            ends[-1].append((edge, py + (qy - py) * t))
+    return [*ends[0], *out, *ends[1]]
 
 
 def _relative(azimuth: float, orientation: float) -> float:
@@ -334,8 +526,12 @@ class WindowView:
             for az in frange(a, b, step)
         ]
 
-    def scene(self, classes: Callable[[int, str], str] | None = None) -> list[str]:
-        """Sky, obstacles, walls and frame.
+    def scene(
+        self,
+        classes: Callable[[int, str], str] | None = None,
+        under: Sequence[str] = (),
+    ) -> list[str]:
+        """Sky, obstacles, walls and frame; `under` goes between sky and obstacles.
 
         In each opening, what blocks the sun from above fills the view above
         its `below` limit, and what blocks it from below fills the view under
@@ -375,6 +571,7 @@ class WindowView:
         ]
         return [
             tag("rect", "sky", x=x0, y=top, width=x1 - x0, height=base - top),
+            *under,
             *fills,
             *edges,
             *walls,
@@ -530,6 +727,69 @@ class WindowView:
                 parts.append(tag("polyline", cls, points=pts(xy)))
         return parts
 
+    def year(
+        self,
+        year: Sequence[YearPath],
+        hours: Iterable[HourMark] = (),
+        sun: Sun | None = None,
+    ) -> tuple[list[str], list[str], list[str]]:
+        """The year's sun paths: (the band, the lines), see year_layer.
+
+        Labels of lines that leave on the right go outside the picture.
+        """
+
+        def project(azimuth: float, elevation: float) -> XY:
+            return self.x(azimuth), self._height(azimuth, elevation)
+
+        def within(p: XY) -> bool:
+            return (
+                self.x0 - 0.5 <= p[0] <= self.x1 + 0.5
+                and self.top - 0.5 <= p[1] <= self.base + 0.5
+            )
+
+        def place(p: XY) -> tuple[float, float, str, bool]:
+            px, py = p
+            if px >= self.x1 - 0.5:
+                return px + 5, max(py, self.top + 8) + 4, "start", True
+            if px > (self.x0 + self.x1) / 2:
+                return px - 4, min(py, self.base) - 4, "end", False
+            return px + 4, min(py, self.base) - 4, "start", False
+
+        def reach(azimuth: float) -> bool:
+            """Just beyond the sides, so lines can be cut on them."""
+            return abs(_relative(azimuth, self.orientation)) <= min(self.span + 4, 89)
+
+        band = _clip_strip(_year_band(year), self.orientation, self.span)
+        lines = [
+            (
+                label,
+                [
+                    _trim_x([project(*p) for p in run], self.x0, self.x1)
+                    for run in runs(path, lambda p: p[1] > 0 and reach(p[0]))
+                ],
+            )
+            for label, path in year
+        ]
+        clip = tag(
+            "rect",
+            "",
+            x=self.x0,
+            y=self.top,
+            width=self.x1 - self.x0,
+            height=self.base - self.top,
+        )
+        return year_layer(
+            clip,
+            [[project(*p) for p in part] for part in band],
+            lines,
+            within,
+            place,
+            _today_boxes(
+                [project(*s) for _label, s in hours if self.inside(s)],
+                project(*sun) if sun and self.inside(sun) else None,
+            ),
+        )
+
     def sun(self, sun: Sun) -> list[str]:
         """The sun now, if it's in the picture."""
         if not self.inside(sun):
@@ -600,16 +860,24 @@ class FisheyeView:
         azimuth, elevation = sun
         return elevation > 0 and abs(_relative(azimuth, self.orientation)) <= 90
 
-    def scene(self) -> list[str]:
-        """Sky, elevation circles, obstacles, walls and the rim."""
-        o = self.orientation
-        left, right = o - 90, o + 90
-        dome = [
+    def _dome(self) -> list[Sun]:
+        """The outline of the picture: the horizon and the wall plane."""
+        left, right = self.orientation - 90, self.orientation + 90
+        return [
             *self._circle(0, left, right),
             *self._meridian(right, 0, 90),
             *self._meridian(left, 90, 0),
         ]
-        parts = [tag("polygon", "sky", points=self._poly(dome))]
+
+    def scene(self, under: Sequence[str] = ()) -> list[str]:
+        """Sky, elevation circles, obstacles, walls and the rim.
+
+        `under` goes between the sky and the obstacles.
+        """
+        o = self.orientation
+        left, right = o - 90, o + 90
+        dome = self._dome()
+        parts = [tag("polygon", "sky", points=self._poly(dome)), *under]
         for el in (30, 60):
             parts.append(
                 tag(
@@ -714,6 +982,65 @@ class FisheyeView:
                 parts.append(tag("polyline", cls, points=self._poly(run)))
         return parts
 
+    def year(
+        self,
+        year: Sequence[YearPath],
+        hours: Iterable[HourMark] = (),
+        sun: Sun | None = None,
+    ) -> tuple[list[str], list[str], list[str]]:
+        """The year's sun paths: (the band, the lines), see year_layer.
+
+        Labels of lines that leave through the rim go outside it.
+        """
+
+        def within(_p: XY) -> bool:
+            return True  # the runs are in the picture
+
+        def place(p: XY) -> tuple[float, float, str, bool]:
+            px, py = p
+            right = px >= self.cx
+            if math.hypot(px - self.cx, py - self.base) >= self.radius - 0.5:
+                return (
+                    (px + 5, py + 4, "start", True)
+                    if right
+                    else (
+                        px - 5,
+                        py + 4,
+                        "end",
+                        True,
+                    )
+                )
+            return (
+                (px - 4, py - 4, "end", False)
+                if right
+                else (
+                    px + 4,
+                    py - 4,
+                    "start",
+                    False,
+                )
+            )
+
+        band = _clip_strip(_year_band(year), self.orientation, MAX_FISHEYE)
+        lines = [
+            (
+                label,
+                [[self.project(*p) for p in run] for run in runs(path, self.inside)],
+            )
+            for label, path in year
+        ]
+        return year_layer(
+            tag("polygon", "", points=self._poly(self._dome())),
+            [[self.project(*p) for p in part] for part in band],
+            lines,
+            within,
+            place,
+            _today_boxes(
+                [self.project(*s) for _label, s in hours if self.inside(s)],
+                self.project(*sun) if sun and self.inside(sun) else None,
+            ),
+        )
+
     def sun(self, sun: Sun) -> list[str]:
         """The sun now, if it's in the picture."""
         if not self.inside(sun):
@@ -792,10 +1119,37 @@ class SkyChart:
             out.append(turned[start:])
         return out
 
-    def scene(self) -> list[str]:
-        """Grid, walls, sunlit areas, limits and opening boundaries."""
+    def _open_sky(self) -> list[list[XY]]:
+        """Each opening's open sky, between its limits, as a polygon."""
+        out = []
+        for a, b, i in _spans(self.exposure):
+            opening = self.exposure.openings[i]
+            azs = frange(a, b, 0.5)
+            lo = [
+                opening.above.elevation_at(az) if opening.above else 0.0 for az in azs
+            ]
+            hi = [
+                opening.below.elevation_at(az) if opening.below else self.el_max
+                for az in azs
+            ]
+            poly = [
+                *zip(azs, lo, strict=True),
+                *reversed(list(zip(azs, hi, strict=True))),
+            ]
+            out.append([(self.x(az), self.y(e)) for az, e in poly])
+        return out
+
+    def scene(self, under: Sequence[str] = ()) -> list[str]:
+        """Open sky, grid, walls, limits and opening boundaries.
+
+        The open sky is coloured like the sky in the views; `under` goes
+        right on it, under the grid.
+        """
         x0, x1, top, base = self.x0, self.x1, self.top, self.base
-        parts: list[str] = []
+        parts: list[str] = [
+            tag("polygon", "lit", points=pts(sky)) for sky in self._open_sky()
+        ]
+        parts += under
         for el in range(0, int(self.el_max) + 1, 10):
             parts.append(
                 f'<line class="grid" x1="{x0:.1f}" y1="{self.y(el):.1f}" '
@@ -833,19 +1187,6 @@ class SkyChart:
         for a, b, i in _spans(self.exposure):
             opening = self.exposure.openings[i]
             azs = frange(a, b, 0.5)
-            lo = [
-                opening.above.elevation_at(az) if opening.above else 0.0 for az in azs
-            ]
-            hi = [
-                opening.below.elevation_at(az) if opening.below else self.el_max
-                for az in azs
-            ]
-            poly = [
-                *zip(azs, lo, strict=True),
-                *reversed(list(zip(azs, hi, strict=True))),
-            ]
-            xy = ((self.x(az), self.y(e)) for az, e in poly)
-            parts.append(tag("polygon", "lit", points=pts(xy)))
             for limit in (opening.above, opening.below):
                 if limit:
                     parts.append(
@@ -891,6 +1232,67 @@ class SkyChart:
             marks, self.inside, lambda a, e: (self.x(self.turn((a, e))[0]), self.y(e))
         )
 
+    def year(
+        self,
+        year: Sequence[YearPath],
+        hours: Iterable[HourMark] = (),
+        sun: Sun | None = None,
+    ) -> tuple[list[str], list[str], list[str]]:
+        """The year's sun paths: (the band, the lines), see year_layer.
+
+        No band where it would have to be cut at the chart's ends (it jumps
+        a turn).
+        """
+
+        def project(p: Sun) -> XY:
+            return self.x(p[0]), self.y(p[1])
+
+        band = [self.turn(p) for p in _year_band(year)]
+        if any(abs(b[0] - a[0]) > 180 for a, b in pairwise(band)):
+            band = []
+        lines = [
+            (
+                label,
+                [
+                    [project(p) for p in run]
+                    for run in self._sun_runs(path, lambda p: p[1] > 0)
+                ],
+            )
+            for label, path in year
+        ]
+        clip = tag(
+            "rect",
+            "",
+            x=self.x0,
+            y=self.top,
+            width=self.x1 - self.x0,
+            height=self.base - self.top,
+        )
+
+        def within(_p: XY) -> bool:
+            return True  # the runs are on the chart
+
+        def place(p: XY) -> tuple[float, float, str, bool]:
+            px, py = p
+            if px > (self.x0 + self.x1) / 2:
+                return px - 4, min(py, self.base) - 4, "end", False
+            return px + 4, min(py, self.base) - 4, "start", False
+
+        return year_layer(
+            clip,
+            [[project(p) for p in band]] if band else [],
+            lines,
+            within,
+            place,
+            _today_boxes(
+                [project(self.turn(s)) for _label, s in hours if self.inside(s)],
+                project(self.turn(sun)) if sun and self.inside(sun) else None,
+            ),
+            band_clip="".join(
+                tag("polygon", "", points=pts(sky)) for sky in self._open_sky()
+            ),
+        )
+
     def sun(self, sun: Sun) -> list[str]:
         """The sun now, if it's above the horizon and on the chart."""
         if not self.inside(sun):
@@ -913,6 +1315,7 @@ def render(
     sun: Sun | None = None,
     caption: str = "",
     compact: bool = False,
+    year: Sequence[YearPath] = (),
 ) -> str:
     """A preview of a window as SVG: its view with today's sun.
 
@@ -925,29 +1328,38 @@ def render(
     - caption: shown under the title, e.g. the time of the picture
     - compact: only the name as the title and the caption in small print, no
       legend (for the live images; the README's pictures explain themselves)
+    - year: the year's sun paths, lowest to highest (or the other way round),
+      each with its label, e.g. one day in each month
     """
     parts: list[str] = []
     # The compact header has one line less
     shift = 18 if compact else 0
     picture: WindowView | FisheyeView | SkyChart
     if wide and WindowView.reach(exposure) > MAX_FISHEYE:
-        el_max = max([60.0, *(e + 5 for _a, e in path)])
+        everything = [*path, *(p for _label, day in year for p in day)]
+        el_max = max([60.0, *(e + 5 for _a, e in everything)])
         picture = SkyChart(
             exposure, top=112 - shift, el_max=min(90.0, math.ceil(el_max / 10) * 10)
         )
-        parts += picture.scene()
+        under, over, labels = picture.year(year, hours, sun) if year else ([], [], [])
+        parts += picture.scene(under=under)
+        parts += over
         kind = "Sky chart (azimuth × elevation)"
         bottom = picture.base + 40
     elif wide:
         picture = FisheyeView(exposure, top=96 - shift)
-        parts += picture.scene()
+        under, over, labels = picture.year(year, hours, sun) if year else ([], [], [])
+        parts += picture.scene(under=under)
+        parts += over
         parts += picture.scales()
         kind = "View out of the window (wide angle)"
         bottom = picture.base + 56
     else:
         picture = WindowView(exposure, top=112 - shift)
-        parts += picture.scene()
+        under, over, labels = picture.year(year, hours, sun) if year else ([], [], [])
+        parts += picture.scene(under=under)
         parts += picture.elevation_lines()
+        parts += over
         parts += picture.scales()
         kind = "View out of the window"
         bottom = picture.base + 34
@@ -955,7 +1367,9 @@ def render(
     parts += picture.hours(hours)
     if sun is not None:
         parts += picture.sun(sun)
-    width = picture.x1 + 30
+    parts += labels
+    # room for the year's labels outside on the right
+    width = picture.x1 + (64 if year and not isinstance(picture, SkyChart) else 30)
     if compact:
         parts.append(text(16, 24, name, "fg", font_weight="600", font_size="15"))
         parts.append(text(16, 42, caption, "muted", font_size="12"))
@@ -964,8 +1378,15 @@ def render(
         text(16, 24, f"{name}: {kind}", "fg", font_weight="600", font_size="15")
     )
     legend = (
-        "dashed: today's sun path, with the full hours"
-        " · thick: the sun shines in · big dot: the sun now"
+        (
+            "dashed: today's sun path · thick: it shines in · big dot: now"
+            " · thin: the path in each month · pale: where it passes in a year"
+        )
+        if year
+        else (
+            "dashed: today's sun path, with the full hours"
+            " · thick: the sun shines in · big dot: the sun now"
+        )
     )
     parts.append(text(16, 44, caption or legend, "muted"))
     if caption:

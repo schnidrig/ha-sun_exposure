@@ -9,8 +9,11 @@ in, and the sun's current position:
 - image.<name>_wide_view: a wide-angle (fisheye) view of everything in front
   of the wall; a sky chart for openings that reach behind it (a plant's)
 
-Both mark the sun at each full hour on its path. The title is just the
-window's name, with the time of the picture in small print.
+Both mark the sun at each full hour on its path, and show the year's sun
+paths faintly behind it: one line for a day in each month, and a band
+between the lowest and the highest, where the sky is open to the sun at
+some time of year. The title is just the window's name, with the time of
+the picture in small print.
 
 A source of a sunshine detector that has a view (sunshine.py) gets one
 image too, image.<source>_view: the wide view of its obstacles, today's sun
@@ -24,7 +27,7 @@ state (the image's update time) for the recorder.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, tzinfo
+from datetime import date, datetime, timedelta, tzinfo
 
 import astral
 
@@ -39,7 +42,7 @@ import homeassistant.util.dt as dt_util
 from .coordinator import SunExposureForecast, daylight, sun_position
 from .entity import source_device, window_device
 from .exposure import SunExposure
-from .preview import HourMark, Sun, render
+from .preview import HourMark, Sun, YearPath, render
 from .schema import is_sunshine
 from .sunshine import Source, SunshineMonitor
 
@@ -48,6 +51,19 @@ REFRESH_INTERVAL = timedelta(minutes=10)
 
 # Spacing of the points on the sun path
 PATH_STEP = timedelta(minutes=5)
+
+# The days of the year's sun paths, lowest to highest (in the north): one in
+# each month, when the sun takes the same path as a month as far from the
+# solstice on the other side (21 January as 21 November)
+YEAR_DAYS = (
+    ("Dec", 12, 21),
+    ("Jan · Nov", 1, 21),
+    ("Feb · Oct", 2, 20),
+    ("Mar · Sep", 3, 20),
+    ("Apr · Aug", 4, 20),
+    ("May · Jul", 5, 21),
+    ("Jun", 6, 21),
+)
 
 
 async def async_setup_entry(
@@ -70,13 +86,9 @@ async def async_setup_entry(
     )
 
 
-def sun_today(
-    observer: astral.Observer, time_zone: tzinfo, now: datetime
-) -> tuple[list[Sun], list[HourMark], Sun]:
-    """Today's sun path from sunrise to sunset, the sun at each full hour
-    while it's up, and the sun's position now."""
+def sun_path(observer: astral.Observer, day: date, time_zone: tzinfo) -> list[Sun]:
+    """The sun's path on a local day, from sunrise to sunset."""
     position = sun_position(observer)
-    day = dt_util.as_local(now).date()
     path: list[Sun] = []
     for start, end in daylight(observer, day, time_zone):
         when = start
@@ -84,6 +96,25 @@ def sun_today(
             path.append(position(when))
             when += PATH_STEP
         path.append(position(end))
+    return path
+
+
+def sun_year(observer: astral.Observer, time_zone: tzinfo, year: int) -> list[YearPath]:
+    """The sun's path on a day in each month of a year (YEAR_DAYS)."""
+    return [
+        (label, sun_path(observer, date(year, month, day), time_zone))
+        for label, month, day in YEAR_DAYS
+    ]
+
+
+def sun_today(
+    observer: astral.Observer, time_zone: tzinfo, now: datetime
+) -> tuple[list[Sun], list[HourMark], Sun]:
+    """Today's sun path from sunrise to sunset, the sun at each full hour
+    while it's up, and the sun's position now."""
+    position = sun_position(observer)
+    day = dt_util.as_local(now).date()
+    path = sun_path(observer, day, time_zone)
     hours: list[HourMark] = []
     midnight = dt_util.as_utc(dt_util.start_of_local_day(day))
     for hour in range(25):  # 25: a day with the clocks put back
@@ -111,6 +142,8 @@ class _ViewImage(ImageEntity):
         super().__init__(hass)
         self._attr_image_last_updated = dt_util.utcnow()
         self._rendered: tuple[datetime, bytes] | None = None
+        # The year's sun paths, for the place, time zone and year they're for
+        self._year: tuple[tuple, list[YearPath]] | None = None
 
     def _drawing(self) -> tuple[SunExposure, str, bool]:
         """The geometry, the title, and whether to draw the wide view."""
@@ -151,6 +184,9 @@ class _ViewImage(ImageEntity):
         """Render the SVG (in an executor)."""
         exposure, title, wide = self._drawing()
         path, hours, sun = sun_today(observer, time_zone, now)
+        key = (observer.latitude, observer.longitude, str(time_zone), now.year)
+        if self._year is None or self._year[0] != key:
+            self._year = (key, sun_year(observer, time_zone, now.year))
         return render(
             exposure,
             title,
@@ -160,6 +196,7 @@ class _ViewImage(ImageEntity):
             sun=sun,
             caption=f"{dt_util.as_local(now):%Y-%m-%d %H:%M}",
             compact=True,
+            year=self._year[1],
         ).encode()
 
 
