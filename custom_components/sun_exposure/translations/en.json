@@ -19,7 +19,7 @@
       },
       "guided": {
         "title": "Add a window",
-        "description": "Describe what you see from the window, from left to right as you look out. All angles are in degrees. The azimuth is the compass direction: 0° north, 90° east, 180° south, 270° west.\n\nFor a plant in the garden there's no window, and the view can go all the way round, for example from 0° to 360°. The orientation then only matters for horizontal edges and slopes, which are measured relative to it; with far-away obstacles and two-point edges, any value works.",
+        "description": "Describe what you see from the window, from left to right as you look out. All angles are in degrees. The azimuth is the compass direction: 0° north, 90° east, 180° south, 270° west.\n\nA window facing north looks across 0°: just go on clockwise past north, e.g. from 270° to 90°.\n\nFor a plant in the garden there's no window, and the view can go all the way round, for example from 0° to 360°. The orientation then only matters for horizontal edges and slopes, which are measured relative to it; with far-away obstacles and two-point edges, any value works.",
         "data": {
           "name": "Name",
           "orientation": "Orientation (azimuth straight out)",
@@ -181,14 +181,14 @@
       },
       "add_opening": {
         "title": "Next opening",
-        "description": "At which azimuth do the obstacles change? It must be larger than {previous}°, where the previous opening started.",
+        "description": "At which azimuth do the obstacles change? Go on clockwise from {previous}°, where the previous opening started; a smaller azimuth continues past north (e.g. 20° after 330°).",
         "data": {
           "azimuth": "Starts at azimuth"
         }
       },
       "finish": {
         "title": "End of the view",
-        "description": "At which azimuth does the view end, e.g. at a wall that blocks everything? It must be larger than {previous}°. For a plant with a view all round, that's 360°.",
+        "description": "At which azimuth does the view end, e.g. at a wall that blocks everything? Go on clockwise from {previous}°; a smaller azimuth continues past north. For a plant with a view all round, end where the view started ({first}°).",
         "data": {
           "azimuth": "View ends at azimuth"
         }
@@ -258,7 +258,7 @@
     },
     "error": {
       "invalid_edge": "These two points don't describe an edge: they need different azimuths.",
-      "azimuth_order": "This must be a larger azimuth than the start of the previous opening.",
+      "view_too_wide": "Going on clockwise from the previous opening, this would make the view wider than a full circle from where it started.",
       "point_along_wall": "A single point can't describe this edge when it lies exactly along the wall (90° from the orientation) or straight overhead. Choose another point on the edge, or describe it with two points.",
       "invalid_window": "The window isn't valid; see the message above.",
       "empty_name": "Enter a name.",

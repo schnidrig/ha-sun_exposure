@@ -480,7 +480,8 @@ def _limit_schema(shape: str, start: float) -> vol.Schema:
     minimum. Not the start itself: openings often start exactly along the
     wall (90° from the orientation), where a single point can't define an edge.
     """
-    first, second = min(start + 10, 360), min(start + 20, 360)
+    # As compass directions: the limits don't care about whole turns.
+    first, second = (start + 10) % 360, (start + 20) % 360
     fields: dict[vol.Marker, Any] = {}
     if shape != SHAPE_HORIZON:
         fields[vol.Required(CONF_AZIMUTH, default=first)] = AZIMUTH
@@ -564,7 +565,7 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
         """Values for {number} and {start} in the step texts."""
         return {
             "number": str(len(self._openings) + 1),
-            "start": f"{self._current.get(CONF_AZIMUTH, 0):g}",
+            "start": f"{self._current.get(CONF_AZIMUTH, 0) % 360:g}",
         }
 
     def _last_start(self) -> float:
@@ -572,7 +573,30 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def _suggest_next(self) -> float:
         """Default for the next azimuth: a bit after the last opening's start."""
-        return min(self._last_start() + 10, 360)
+        return (self._last_start() + 10) % 360
+
+    def _order_placeholders(self) -> dict[str, str]:
+        """Values for {previous} and {first} in the texts of the next azimuth."""
+        return {
+            "previous": f"{self._last_start() % 360:g}",
+            "first": f"{float(self._openings[0][CONF_AZIMUTH]) % 360:g}",
+        }
+
+    def _unwrap(self, azimuth: float, full_circle: bool) -> float | None:
+        """The next azimuth as stored: past the last start, turning past north.
+
+        The user enters compass directions, clockwise from the last start; one
+        smaller than it (or equal) continues past north, so 330 then 20 is
+        stored as 330, 380. None when that would make the view wider than a
+        circle; `full_circle` allows exactly 360° (for the end of the view).
+        """
+        last = self._last_start()
+        while azimuth <= last:
+            azimuth += 360
+        span = azimuth - float(self._openings[0][CONF_AZIMUTH])
+        if span > 360 or (span == 360 and not full_circle):
+            return None
+        return azimuth
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -840,9 +864,9 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
         """Where the next opening starts."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            start = float(user_input[CONF_AZIMUTH])
-            if start <= self._last_start():
-                errors["base"] = "azimuth_order"
+            start = self._unwrap(float(user_input[CONF_AZIMUTH]), False)
+            if start is None:
+                errors["base"] = "view_too_wide"
             else:
                 self._current = {CONF_AZIMUTH: start}
                 return await self.async_step_opening()
@@ -853,7 +877,7 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
                 {vol.Required(CONF_AZIMUTH, default=self._suggest_next()): AZIMUTH}
             ),
             errors=errors,
-            description_placeholders={"previous": f"{self._last_start():g}"},
+            description_placeholders=self._order_placeholders(),
         )
 
     async def async_step_finish(
@@ -862,9 +886,9 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
         """Where the view ends; then create the window."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            end = float(user_input[CONF_AZIMUTH])
-            if end <= self._last_start():
-                errors["base"] = "azimuth_order"
+            end = self._unwrap(float(user_input[CONF_AZIMUTH]), True)
+            if end is None:
+                errors["base"] = "view_too_wide"
             else:
                 window: dict[str, Any] = {
                     CONF_NAME: self._name,
@@ -882,7 +906,7 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
                 {vol.Required(CONF_AZIMUTH, default=self._suggest_next()): AZIMUTH}
             ),
             errors=errors,
-            description_placeholders={"previous": f"{self._last_start():g}"},
+            description_placeholders=self._order_placeholders(),
         )
 
 

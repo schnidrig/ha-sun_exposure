@@ -152,6 +152,12 @@ the obstacles change:
 
 Before the first and after the last azimuth the sensor is always off.
 
+**Across north.** The azimuths keep increasing from left to right, even where the
+view crosses north: they go on past 360° (or start below 0°). A window facing
+north, with walls at 270° and 90°, has its openings from 270° to 450° (or from −90°
+to 90°): 270, 330, 380 means 270°, 330° and 20°. The view can't be more than 360°
+wide, from the first azimuth to the last.
+
 ### 2. In each opening: `above` and `below`
 
 ![Side view through the window wall. The sun gets in between two dashed lines from the window: one at 3° grazing the distant forest, one at 50° grazing the balcony edge above the window. A sun at 30° shines in; a high sun is blocked by the balcony; a sun at 2° is hidden by the forest.](docs/side-view.svg)
@@ -238,7 +244,9 @@ the view from left to right, as described above:
 2. for each opening, what blocks the sun from below and from above, and the
    points of each obstacle (only the fields its shape needs);
 3. after each opening, either the azimuth where the next one starts, or the
-   azimuth where the view ends.
+   azimuth where the view ends. Enter compass directions, going on clockwise: one
+   smaller than the previous goes on past north (20° after 330°), and is stored
+   as 380°.
 
 Along the way you can add an optional description of the window and a note on
 each opening and point, e.g. where or when you measured it; all of them can have
@@ -292,7 +300,7 @@ openings:
 | `name` | Name of the window and its entities. It can't be changed in the window's options; rename the entities in Home Assistant instead. |
 | `orientation` | Azimuth perpendicular to the window. |
 | `description` | Optional. Free text about the window, may be multi-line. Shown as an attribute of the sensor. |
-| `openings` | At least two entries, by increasing `azimuth`. The last only marks the end. |
+| `openings` | At least two entries, by increasing `azimuth`. The last only marks the end. Across north, go on past 360 (or start below 0); at most 360° from the first to the last. |
 | `openings[].azimuth` | Where this opening starts. |
 | `openings[].above` | Optional. What blocks the sun from below: one or two points. |
 | `openings[].below` | Optional. What blocks the sun from above: one or two points. |
@@ -362,7 +370,9 @@ What blocks the sun from below depends on where you live:
   house or for one window.
 
 The script in `tools/` turns the house file into one window definition per
-window, ready for *Enter as YAML*, with both preview images:
+window, ready for *Enter as YAML*, with both preview images. Where the sun never
+gets (such as due north), the obstacles are fitted less closely: they don't change
+when the window is sunlit, only how the previews look.
 
 ```bash
 uv run tools/window_from_map.py tools/house_example.yaml --out my-windows
@@ -406,8 +416,9 @@ openings:
   - azimuth: 360                          # end: full circle
 ```
 
-- For a view all the way round, start at 0 and end at 360: an opening can't wrap
-  past north. A plant with obstacles only on some sides can also start and end
+- For a view all the way round, end one full turn after the start: 0 to 360 as
+  above, or for example 270 to 630 if the houses reach from the west round to the
+  north. A plant with obstacles only on some sides can also start and end
   anywhere, like a window.
 - Use a horizon for things far away, and **two points for every straight edge**,
   horizontal ones included. The hedge above is horizontal; its two points at the

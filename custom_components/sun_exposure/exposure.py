@@ -11,7 +11,10 @@ Vocabulary (the README explains it with pictures):
 - orientation: the azimuth straight out of the window, perpendicular to the wall
 - opening: a range of azimuths in which the same obstacles block the sun. An
   opening is given by the azimuth where it starts and lasts until the next one
-  starts; the last opening only marks where the view ends.
+  starts; the last opening only marks where the view ends. Opening azimuths
+  increase and may run below 0 or past 360, so a view can cross north (e.g.
+  -60 to 60, or 300 to 420, for a window facing north); the whole view spans
+  at most 360 degrees.
 - limit: the edge of an obstacle. Within an opening, the sun has to be above
   the `above` limit and below the `below` limit. Both are optional.
 
@@ -248,13 +251,19 @@ class SunExposure:
             key=lambda opening: opening.start,
         )
         self._starts = [opening.start for opening in self.openings]
+        if self._starts[-1] - self._starts[0] > 360:
+            raise ValueError("the openings span more than 360°")
 
     def opening_at(self, azimuth: float) -> Opening | None:
         """Return the opening the azimuth falls into, or None outside the view.
 
         That's the last opening starting at or before the azimuth, unless that
-        is the end marker (or there is none, before the first opening).
+        is the end marker (or there is none, before the first opening). The
+        azimuth is first turned by whole circles into the 360° from the first
+        opening's start, since the openings may lie outside 0..360.
         """
+        first = self._starts[0]
+        azimuth = first + (azimuth - first) % 360
         index = bisect_right(self._starts, azimuth) - 1
         if index < 0 or index == len(self.openings) - 1:
             return None

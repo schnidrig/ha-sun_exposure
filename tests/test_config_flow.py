@@ -155,18 +155,63 @@ async def test_impossible_edge_is_rejected(hass: HomeAssistant) -> None:
     assert result["errors"] == {"base": "invalid_edge"}
 
 
-@pytest.mark.parametrize("step", ["add_opening", "finish"])
-async def test_azimuths_must_increase(hass: HomeAssistant, step: str) -> None:
-    """The next opening, and the end, must come after the previous start."""
+@pytest.mark.parametrize(
+    ("step", "azimuth"), [("add_opening", 120), ("add_opening", 130), ("finish", 130)]
+)
+async def test_view_wider_than_a_circle(
+    hass: HomeAssistant, step: str, azimuth: float
+) -> None:
+    """Going on clockwise past where the view started is refused.
+
+    Only the end may come back exactly to the start (a full circle).
+    """
     result = await _start(hass)
     result = await _send(
         hass, result, {"name": "Test", "orientation": 180, "azimuth": 120}
     )
     result = await _send(hass, result, {"above": "none", "below": "none"})
+    result = await _menu(hass, result, "add_opening")
+    result = await _send(hass, result, {"azimuth": 300})
+    result = await _send(hass, result, {"above": "none", "below": "none"})
     result = await _menu(hass, result, step)
-    result = await _send(hass, result, {"azimuth": 100})
+    result = await _send(hass, result, {"azimuth": azimuth})
     assert result["step_id"] == step
-    assert result["errors"] == {"base": "azimuth_order"}
+    assert result["errors"] == {"base": "view_too_wide"}
+
+
+async def test_window_facing_north_step_by_step(hass: HomeAssistant) -> None:
+    """Azimuths entered clockwise past north are stored past 360."""
+    result = await _start(hass)
+    result = await _send(
+        hass, result, {"name": "North", "orientation": 0, "azimuth": 270}
+    )
+    result = await _send(hass, result, {"above": "none", "below": "none"})
+    result = await _menu(hass, result, "add_opening")
+    assert result["description_placeholders"]["previous"] == "270"
+    result = await _send(hass, result, {"azimuth": 20})
+    assert result["description_placeholders"]["start"] == "20"
+    result = await _send(hass, result, {"above": "horizontal", "below": "none"})
+    # the point's default is a compass direction, a little after the start
+    [azimuth, *_] = result["data_schema"].schema
+    assert azimuth.default() == 30
+    result = await _send(hass, result, {"azimuth": 30, "elevation": 10})
+    result = await _menu(hass, result, "finish")
+    result = await _send(hass, result, {"azimuth": 90})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert [o["azimuth"] for o in result["data"]["openings"]] == [270, 380, 450]
+
+
+async def test_full_circle_ends_where_it_started(hass: HomeAssistant) -> None:
+    """A plant's view all round may end at its start, or one turn later."""
+    result = await _start(hass)
+    result = await _send(
+        hass, result, {"name": "Rose", "orientation": 0, "azimuth": 90}
+    )
+    result = await _send(hass, result, {"above": "none", "below": "none"})
+    result = await _menu(hass, result, "finish")
+    result = await _send(hass, result, {"azimuth": 90})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["openings"] == [{"azimuth": 90.0}, {"azimuth": 450.0}]
 
 
 async def test_name_used_twice_aborts(hass: HomeAssistant) -> None:
@@ -482,6 +527,22 @@ async def test_add_window_as_yaml(hass: HomeAssistant) -> None:
             },
             "same azimuth",
         ),
+        (
+            {
+                "name": "Test",
+                "orientation": 0,
+                "openings": [{"azimuth": -90}, {"azimuth": 300}],
+            },
+            "more than 360",
+        ),
+        (
+            {
+                "name": "Test",
+                "orientation": 0,
+                "openings": [{"azimuth": 700}, {"azimuth": 750}],
+            },
+            "720",
+        ),
         (["not", "a", "window"], "expected"),
     ],
 )
@@ -505,3 +566,17 @@ async def test_yaml_name_used_twice_aborts(hass: HomeAssistant) -> None:
     result = await _send(hass, result, {"window": LIVING_ROOM})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+
+
+@pytest.mark.parametrize("starts", [(-90, 90), (270, 450)])
+async def test_yaml_window_facing_north(hass: HomeAssistant, starts) -> None:
+    """A window facing north, its view across 0°, is accepted as written."""
+    window = {
+        "name": "North",
+        "orientation": 0,
+        "openings": [{"azimuth": starts[0]}, {"azimuth": starts[1]}],
+    }
+    result = await _start(hass, "yaml")
+    result = await _send(hass, result, {"window": window})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert [o["azimuth"] for o in result["data"]["openings"]] == list(starts)

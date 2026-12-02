@@ -298,8 +298,14 @@ class WindowView:
 
     @staticmethod
     def reach(exposure: SunExposure) -> float:
-        """How far, in degrees from straight out, the openings reach."""
-        return max(abs(_relative(b, exposure.orientation)) for b in _bounds(exposure))
+        """How far, in degrees from straight out, the openings reach.
+
+        From the parts they cover, not only their boundaries: a view from
+        270° round to 270° (630°) reaches behind the window, though both
+        ends lie along the wall.
+        """
+        o = exposure.orientation
+        return max(max(abs(a - o), abs(b - o)) for a, b, _i in _pieces(exposure, 180))
 
     def visible(self, azimuth: float) -> bool:
         """Is this azimuth within the plot, left to right?"""
@@ -447,7 +453,7 @@ class WindowView:
             px = self.x(az)
             parts.append(tag("line", "sect", x1=px, y1=top - 6, x2=px, y2=base + 8))
             parts.append(
-                text(px, base + 22, f"{az:g}°", "mono fg", text_anchor="middle")
+                text(px, base + 22, f"{az % 360:g}°", "mono fg", text_anchor="middle")
             )
         few = len(self.exposure.openings) < 6
         for n, (a, b, i) in enumerate(_pieces(self.exposure, self.span)):
@@ -668,7 +674,7 @@ class FisheyeView:
                 text(
                     px,
                     base + 18 + 14 * row,
-                    f"{az:g}°",
+                    f"{az % 360:g}°",
                     "mono fg",
                     text_anchor="middle",
                 )
@@ -737,11 +743,19 @@ class SkyChart:
         width: float = 640,
         height: float = 300,
     ) -> None:
-        """Lay out the chart, from just before the first boundary to after the last."""
+        """Lay out the chart, from just before the first boundary to after the last.
+
+        The boundaries may lie outside 0..360 (a view across north); the chart
+        keeps them as they are, and turns the sun's azimuths to match. It's
+        at most a full circle wide, without margins for a view all round.
+        """
         self.exposure = exposure
         bounds = _bounds(exposure)
-        self.az_min = max(0.0, bounds[0] - MARGIN)
-        self.az_max = min(360.0, bounds[-1] + MARGIN)
+        if bounds[-1] - bounds[0] + 2 * MARGIN > 360:
+            self.az_min = bounds[0] - (360 - (bounds[-1] - bounds[0])) / 2
+            self.az_max = self.az_min + 360
+        else:
+            self.az_min, self.az_max = bounds[0] - MARGIN, bounds[-1] + MARGIN
         self.el_max = el_max
         self.x0, self.x1 = x0, x0 + width
         self.top, self.base = top, top + height
@@ -759,6 +773,24 @@ class SkyChart:
     def _line(self, points: Iterable[Sun], cls: str) -> str:
         xy = ((self.x(a), self.y(e)) for a, e in points)
         return f'<polyline class="{cls}" points="{pts(xy)}"/>'
+
+    def turn(self, sun: Sun) -> Sun:
+        """The sun with its azimuth turned into the chart's 360° from az_min."""
+        azimuth, elevation = sun
+        return self.az_min + (azimuth - self.az_min) % 360, elevation
+
+    def _sun_runs(self, path: Sequence[Sun], keep: Callable[[Sun], bool]):
+        """Runs of the turned path where keep is true, cut where it jumps a turn."""
+        out: list[list[Sun]] = []
+        for run in runs(path, keep):
+            turned = [self.turn(p) for p in run]
+            start = 0
+            for i in range(1, len(turned)):
+                if abs(turned[i][0] - turned[i - 1][0]) > 180:
+                    out.append(turned[start:i])
+                    start = i
+            out.append(turned[start:])
+        return out
 
     def scene(self) -> list[str]:
         """Grid, walls, sunlit areas, limits and opening boundaries."""
@@ -830,7 +862,7 @@ class SkyChart:
                 text(
                     self.x(az),
                     base + 18 + 14 * (i % 2),
-                    f"{az:g}°",
+                    f"{az % 360:g}°",
                     "mono fg",
                     text_anchor="middle",
                 )
@@ -839,15 +871,15 @@ class SkyChart:
 
     def inside(self, sun: Sun) -> bool:
         """Is this direction on the chart?"""
-        azimuth, elevation = sun
-        return 0 < elevation <= self.el_max and self.az_min <= azimuth <= self.az_max
+        azimuth, elevation = self.turn(sun)
+        return 0 < elevation <= self.el_max and azimuth <= self.az_max
 
     def sun_path(self, path: Sequence[Sun]) -> list[str]:
         """A sun path: dashed, thick while the sun shines in."""
-        parts = [self._line(run, "path") for run in runs(path, self.inside)]
+        parts = [self._line(run, "path") for run in self._sun_runs(path, self.inside)]
         parts += [
             self._line(run, "pathlit")
-            for run in runs(
+            for run in self._sun_runs(
                 path, lambda p: self.inside(p) and self.exposure.is_sunlit(*p)
             )
         ]
@@ -855,15 +887,15 @@ class SkyChart:
 
     def hours(self, marks: Iterable[HourMark]) -> list[str]:
         """The sun at each full hour."""
-        return hour_marks(marks, self.inside, lambda a, e: (self.x(a), self.y(e)))
+        return hour_marks(
+            marks, self.inside, lambda a, e: (self.x(self.turn((a, e))[0]), self.y(e))
+        )
 
     def sun(self, sun: Sun) -> list[str]:
         """The sun now, if it's above the horizon and on the chart."""
-        azimuth, elevation = sun
-        if elevation <= 0 or not self.az_min <= azimuth <= self.az_max:
+        if not self.inside(sun):
             return []
-        if elevation > self.el_max:
-            return []
+        azimuth, elevation = self.turn(sun)
         return [tag("circle", "sun", cx=self.x(azimuth), cy=self.y(elevation), r=9)]
 
 

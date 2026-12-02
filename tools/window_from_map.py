@@ -37,8 +37,11 @@ worst case").
 
 The limits are then fitted with the shapes the integration knows (horizons,
 horizontal and inclined edges), one opening per piece, within `tolerance`
-degrees. Where the sun never is, the exact value doesn't matter, which keeps
-the number of openings small. Compare each preview with the real view.
+degrees. Below and above the sun's yearly range at an azimuth, the exact
+value doesn't matter, which keeps the number of openings small. Azimuths the
+sun never reaches (such as north) are fitted loosely, `SUNLESS_SLACK` times
+the tolerance: they don't change when a window is sunlit, but the previews
+draw them. Compare each preview with the real view.
 
 The output only depends on the house file and the data: pin the swisstopo
 data years in the file (`data:`) to get the same files on every run (the
@@ -78,6 +81,8 @@ RES = 0.5
 EARTH = 6371000.0
 REFRACTION = 0.13
 STEP = 0.25  # azimuth step, degrees
+MAX_SUN_GAP = 15.0  # degrees of azimuth: wider gaps in the sun's path are real
+SUNLESS_SLACK = 4.0  # where the sun never is: this many times the tolerance
 INTEGRATION = Path(__file__).parent.parent / "custom_components/sun_exposure"
 
 
@@ -342,14 +347,19 @@ def pvgis_horizon(lat: float, lon: float, cache: Path) -> tuple[np.ndarray, np.n
 
 def measured(points: list[dict], az: np.ndarray) -> np.ndarray:
     """A horizon measured as points (azimuth, elevation), straight between
-    them; nothing (-90°) outside their range.
+    them; nothing (-90°) outside their range. Points and azimuths may lie
+    outside 0..360 (a view across north): whole turns are tried both ways.
     """
     pts = sorted((float(p["azimuth"]), float(p["elevation"])) for p in points)
     if len(pts) < 2:
         raise SystemExit("horizon: needs at least two points")
     a, e = np.array(pts).T
-    out = np.interp(az, a, e)
-    return np.where((az >= a[0]) & (az <= a[-1]), out, -90.0)
+    out = np.full(len(az), -90.0)
+    for turn in (-360.0, 0.0, 360.0):
+        at = az + turn
+        inside = (at >= a[0]) & (at <= a[-1])
+        out = np.where(inside, np.maximum(out, np.interp(at, a, e)), out)
+    return out
 
 
 # --- horizon -------------------------------------------------------------------
@@ -754,7 +764,7 @@ def place_window(b: Building, spec: dict) -> Window:
                     max(3, math.ceil(length / 0.7) + 1),
                 )
             ]
-        az = np.arange(0.0, 360.0, STEP)
+        az = np.arange(0.0, 360.0 + STEP / 2, STEP)  # all round, 0 to 360
         sunlit = spec.get("sunlit", "any")
         if sunlit not in ("any", "all"):
             raise SystemExit(f"{name}: sunlit: any or all?")
@@ -785,8 +795,10 @@ def place_window(b: Building, spec: dict) -> Window:
                 points.append(((wu0 + wu1) / 2 - s, wv1 - setback, z))
             else:
                 points.append(((wu0 + wu1) / 2 + s, wv0 + setback, z))
-    az = np.round(np.arange(facing - 89.75, facing + 89.76, STEP), 2)
-    az = az[(az >= 0) & (az <= 360)]  # openings don't wrap around north
+    # Across north, the azimuths go on past 360 (e.g. 270.25 to 449.75 for
+    # a window facing north), as the openings do.
+    start = (facing - 89.75) % 360
+    az = np.round(np.arange(start, start + 179.51, STEP), 2)
     return Window(
         name, facing, points, az, spec.get("note", ""), horizon=spec.get("horizon", [])
     )
@@ -848,16 +860,17 @@ def sun_range(lat: float, lon: float, az: np.ndarray) -> tuple[np.ndarray, np.nd
     t = datetime(2026, 1, 1, tzinfo=UTC)
     while t.year == 2026:
         a, el = astral.sun.azimuth(obs, t), astral.sun.elevation(obs, t)
-        i = int(round((a - az[0]) / STEP))
+        i = int(round(((a - az[0]) % 360) / STEP))
         if el > 0 and 0 <= i < len(az):
             lo[i], hi[i] = np.fmin(lo[i], el), np.fmax(hi[i], el)
         t += timedelta(minutes=4)
+    # Fill the holes the sampling leaves (the sun moves fast around noon), but
+    # not the gap where it never is, such as the north in a north wall's view.
     for arr in (lo, hi):
-        ok = ~np.isnan(arr)
-        if ok.sum() > 1:
-            idx = np.flatnonzero(~ok)
-            inside = (idx > np.flatnonzero(ok)[0]) & (idx < np.flatnonzero(ok)[-1])
-            arr[idx[inside]] = np.interp(idx[inside], np.flatnonzero(ok), arr[ok])
+        ok = np.flatnonzero(~np.isnan(arr))
+        for a, b in zip(ok, ok[1:], strict=False):
+            if 1 < b - a <= MAX_SUN_GAP / STEP:
+                arr[a + 1 : b] = np.interp(np.arange(a + 1, b), [a, b], arr[[a, b]])
     return lo, hi
 
 
@@ -870,19 +883,22 @@ def line_elevation(az: np.ndarray, ref: float, a: float, b: float) -> np.ndarray
     return np.degrees(np.arctan((a + b * np.tan(p)) * np.cos(p)))
 
 
-def fit(az, e, floor, ceiling, above=True, orientation=None):
+def fit(az, e, floor, ceiling, above=True, orientation=None, weight=None):
     """Best horizon or straight edge for one piece: (kind, params, error).
 
     Below `floor` and above `ceiling` (the sun's range, with a margin) only
     the side counts, not the exact value. A straight edge is fitted in the
     view towards the middle of the piece and written as two points, so it
     doesn't depend on the window's orientation (e.g. for a roof window).
+    `weight` scales the error per azimuth (less where the sun never is).
     """
 
     def error(model):
         d = model - e
         d = np.where((e <= floor) & (model <= floor), 0, d)
         d = np.where((e >= ceiling) & (model >= ceiling), 0, d)
+        if weight is not None:
+            d = d * weight
         worst = float(np.abs(d).max())
         # an edge from below that dips under the horizon is correct but confusing
         return max(worst, float(-model.min())) if above else worst
@@ -927,14 +943,19 @@ def segment(
 ):
     """Split the profile from left to right into pieces within the tolerance."""
     sun = ~np.isnan(lo)
-    floor = np.where(sun, lo - 0.3, 90.0)  # no sun: any value is fine
-    ceiling = np.where(sun, hi + 0.3, -90.0)
+    # outside the sun's range any value on the right side is fine; where the
+    # sun never is, the whole profile counts, but loosely (for the previews)
+    floor = np.where(sun, lo - 0.3, -90.0)
+    ceiling = np.where(sun, hi + 0.3, 90.0)
+    weight = np.where(sun, 1.0, 1.0 / SUNLESS_SLACK)
     pieces = []
     i, n = 0, len(az)
 
     def fit_to(k):
         s = slice(i, k + 1)
-        return fit(az[s], profile[s], floor[s], ceiling[s], above, orientation)
+        return fit(
+            az[s], profile[s], floor[s], ceiling[s], above, orientation, weight[s]
+        )
 
     while i < n - 1:
         j, best, step = i + 1, fit_to(i + 1), 8
@@ -1005,20 +1026,12 @@ def openings(az, lower, upper, lo, hi, tolerance, orientation):
         else:
             result.append((i, j, o))
 
-    def ever_lit(i, j):
-        s = slice(i, j + 1)
-        ok = ~np.isnan(lo[s])
-        top = np.minimum(upper[s], hi[s])
-        return bool(np.any(ok & (top > np.maximum(lower[s], lo[s]))))
-
-    # leave out openings at both ends in which the sun never gets in
-    while result and not ever_lit(result[0][0], result[0][1]):
-        result.pop(0)
-    while result and not ever_lit(result[-1][0], result[-1][1]):
-        result.pop()
-    if not result:
+    # the whole view, also where the sun never gets in (the previews draw
+    # it); nothing at all if the sun never gets in anywhere
+    top = np.minimum(upper, hi)
+    if not np.any(~np.isnan(lo) & (top > np.maximum(lower, lo))):
         return []
-    return [o for _, _, o in result] + [{"azimuth": round(float(az[result[-1][1]]), 1)}]
+    return [o for _, _, o in result] + [{"azimuth": round(float(az[-1]), 1)}]
 
 
 # --- the integration's own code (geometry, preview) --------------------------------
@@ -1045,7 +1058,7 @@ def fit_error(window_config, az, lower, upper, lat, lon) -> tuple[float, float]:
     while t.year == 2026:
         a, e = astral.sun.azimuth(obs, t), astral.sun.elevation(obs, t)
         if e > 0:
-            k = int(round((a - az[0]) / STEP))
+            k = int(round(((a - az[0]) % 360) / STEP))
             truth = bool(0 <= k < len(az) and lower[k] < e < upper[k])
             raw += truth
             differ += truth != ex.is_sunlit(a, e)

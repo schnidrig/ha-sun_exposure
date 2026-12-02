@@ -181,3 +181,88 @@ def test_notes_change_nothing() -> None:
             assert plain.is_sunlit(azimuth, elevation) == with_notes.is_sunlit(
                 azimuth, elevation
             )
+
+
+def _north_window(starts: list[float]) -> dict:
+    """A window facing north: a balcony, then open sky, then a house to the east."""
+    a, b, c, d = starts
+    return {
+        "orientation": 0,
+        "openings": [
+            {"azimuth": a, "below": [{"azimuth": a + 30, "elevation": 40}]},
+            {"azimuth": b},
+            {
+                "azimuth": c,
+                "above": [
+                    {"azimuth": c, "elevation": 20},
+                    {"azimuth": d, "elevation": 10},
+                ],
+            },
+            {"azimuth": d},
+        ],
+    }
+
+
+NORTH_FORMS = {
+    "negative": [-90, -20, 30, 90],
+    "past 360": [270, 340, 390, 450],
+}
+
+
+@pytest.mark.parametrize("form", ["negative", "past 360"])
+@pytest.mark.parametrize(
+    ("azimuth", "elevation", "expected"),
+    [
+        (260, 10, False),  # behind the wall, to the west
+        (280, 10, True),  # under the balcony
+        (280, 60, False),  # above the balcony
+        (350, 60, True),  # open sky, either side of north
+        (0, 60, True),
+        (10, 60, True),
+        (360, 60, True),
+        (40, 25, True),  # above the house
+        (40, 5, False),  # behind the house
+        (100, 30, False),  # behind the wall, to the east
+    ],
+)
+def test_window_facing_north(
+    form: str, azimuth: float, elevation: float, expected: bool
+) -> None:
+    """A view across north works, written below 0 or past 360."""
+    window = SunExposure(_north_window(NORTH_FORMS[form]))
+    assert window.is_sunlit(azimuth, elevation) is expected
+
+
+def test_view_past_360_without_crossing_north() -> None:
+    """A view written entirely past 360 is the same as its 0..360 form."""
+    shifted = SunExposure(
+        {"orientation": 90, "openings": [{"azimuth": 420}, {"azimuth": 480}]}
+    )
+    assert shifted.is_sunlit(90, 10) is True
+    assert shifted.is_sunlit(50, 10) is False
+    assert shifted.is_sunlit(130, 10) is False
+
+
+def test_full_circle_starting_off_north() -> None:
+    """A full circle may start anywhere, e.g. -90 to 270."""
+    plant = SunExposure(
+        {
+            "orientation": 0,
+            "openings": [
+                {"azimuth": -90, "above": [{"elevation": 10}]},
+                {"azimuth": 90, "above": [{"elevation": 30}]},
+                {"azimuth": 270},
+            ],
+        }
+    )
+    assert plant.is_sunlit(300, 15) is True  # first opening, as -60
+    assert plant.is_sunlit(180, 15) is False
+    assert plant.is_sunlit(270, 15) is True  # the end wraps to the start (-90)
+
+
+def test_span_over_360_is_rejected() -> None:
+    """Openings can't cover more than a full circle."""
+    with pytest.raises(ValueError, match="360"):
+        SunExposure(
+            {"orientation": 0, "openings": [{"azimuth": -10}, {"azimuth": 355}]}
+        )

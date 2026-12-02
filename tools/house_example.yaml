@@ -23,7 +23,8 @@
 # elsewhere; most of the world, 7.5° steps, hills only), or none.
 # What the data misses (new houses, trees): measured `horizon:` points
 # (azimuth, elevation), straight between them, for the whole house or for one
-# window (seen from that window).
+# window (seen from that window). Across north, go on past 360 (350, 370 for
+# 350° to 10°).
 
 location: { lat: 46.9480, lon: 7.4474 } # a point on the ridge of your roof
 floor: 541.5 # ground floor, metres above sea (LN02); or: floor_above_ground: 0.2

@@ -13,6 +13,10 @@ the same shape whether it comes from YAML or from a config entry:
         ],
     }
 
+Opening azimuths increase and may run below 0 or past 360, for a view across
+north (a window facing north: -90 to 90, or 270 to 450); the openings span at
+most 360 degrees.
+
 A window may have a `description`, and each opening and point a `note`: free
 text (possibly multi-line) for the user's own remarks, such as where or when a
 point was measured. The geometry ignores them; they're only carried along.
@@ -65,10 +69,14 @@ from .exposure import SunExposure
 # the final line break of a YAML block (`|`)
 TEXT = vol.All(cv.string, str.strip)
 
+# An azimuth in a view (of an opening or a point): opening azimuths may run
+# below 0 or past 360 so a view can cross north, e.g. -60 to 60 or 300 to 420.
+VIEW_AZIMUTH = vol.All(vol.Coerce(float), vol.Range(-360, 720))
+
 # One point on an obstacle's edge. Without an azimuth, it's a horizon.
 POINT_SCHEMA = vol.Schema(
     {
-        vol.Optional(CONF_AZIMUTH): vol.Coerce(float),
+        vol.Optional(CONF_AZIMUTH): VIEW_AZIMUTH,
         vol.Required(CONF_ELEVATION): vol.Coerce(float),
         vol.Optional(CONF_ANGLE): vol.Coerce(float),
         vol.Optional(CONF_NOTE): TEXT,
@@ -103,7 +111,7 @@ LIMIT_SCHEMA = vol.Any(
 # An opening starts at `azimuth` and lasts until the next one starts.
 OPENING_SCHEMA = vol.Schema(
     {
-        vol.Required(CONF_AZIMUTH): vol.Coerce(float),
+        vol.Required(CONF_AZIMUTH): VIEW_AZIMUTH,
         vol.Optional(CONF_ABOVE): LIMIT_SCHEMA,
         vol.Optional(CONF_BELOW): LIMIT_SCHEMA,
         vol.Optional(CONF_NOTE): TEXT,

@@ -9,7 +9,11 @@ import sys
 import numpy as np
 import pytest
 
-from custom_components.sun_exposure.exposure import HorizontalEdge, InclinedEdge
+from custom_components.sun_exposure.exposure import (
+    HorizontalEdge,
+    InclinedEdge,
+    SunExposure,
+)
 
 _PATH = Path(__file__).parent.parent / "tools" / "window_from_map.py"
 _spec = importlib.util.spec_from_file_location("window_from_map", _PATH)
@@ -223,6 +227,48 @@ def test_limits_without_map_data() -> None:
     lower, _ = wfm.limits(win, b, None, None, 400, house)
     at = dict(zip(win.azimuths, lower, strict=True))
     assert at[100.0] == -90 and at[130.0] == 5 and at[180.0] == 30
+
+
+def test_window_facing_north_crosses_north() -> None:
+    """A north wall's view goes on past 360, and the sun is found in it."""
+    b = _house()
+    win = wfm.place_window(
+        b, {"name": "N", "facing": 0, "width": 1, "bottom": 1, "top": 2}
+    )
+    assert win.orientation == 0
+    assert (win.azimuths[0], win.azimuths[-1]) == (270.25, 449.75)
+    assert np.all(np.diff(win.azimuths) == pytest.approx(0.25))
+    lo, hi = wfm.sun_range(47.0, 8.0, win.azimuths)
+    # summer evenings: the sun sets in the north-west, around 300°
+    i = int(np.flatnonzero(win.azimuths == 300.0)[0])
+    assert 0 < lo[i] < hi[i] < 20
+    # it never gets due north
+    assert np.isnan(hi[int(np.flatnonzero(win.azimuths == 360.0)[0])])
+
+
+def test_measured_horizon_across_north() -> None:
+    """Points written past 360 (or below 0) match azimuths in either form."""
+    points = [{"azimuth": 350, "elevation": 10}, {"azimuth": 370, "elevation": 20}]
+    el = wfm.measured(points, np.array([340.0, 355.0, 5.0, 365.0, 15.0]))
+    assert list(el) == [-90.0, 12.5, 17.5, 17.5, -90.0]
+
+
+def test_openings_keep_where_the_sun_never_is() -> None:
+    """The whole view is kept; where the sun never is, the fit still follows
+    the obstacles (loosely), so the previews show them, not a wall."""
+    orientation = 60.0
+    start = (orientation - 89.75) % 360
+    az = np.round(np.arange(start, start + 179.51, 0.25), 2)
+    # a hill to the north (never any sun there), a low horizon elsewhere
+    lower = np.where((az >= 360) & (az <= 390), 40.0, 5.0)
+    upper = np.full(len(az), 90.0)
+    lo, hi = wfm.sun_range(47.0, 8.0, az)
+    ops = wfm.openings(az, lower, upper, lo, hi, 0.75, orientation)
+    assert (ops[0]["azimuth"], ops[-1]["azimuth"]) == (330.2, 509.8)
+    ex = SunExposure({"orientation": orientation, "openings": ops})
+    hill = ex.opening_at(15).above.elevation_at(15)
+    assert hill == pytest.approx(40, abs=0.75 * wfm.SUNLESS_SLACK)
+    assert wfm.openings(az, np.full(len(az), 80.0), upper, lo, hi, 0.75, 60) == []
 
 
 def test_grid_turned_to_true_north() -> None:

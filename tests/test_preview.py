@@ -184,3 +184,48 @@ def test_flat_view_is_cropped() -> None:
     texts = [e.text for e in ET.fromstring(svg).iter(f"{SVG}text")]
     assert "279°" in texts  # boundaries inside are labelled
     assert "160°" not in texts and "330°" not in texts  # cropped ones aren't
+
+
+NORTH = {
+    "orientation": 0,
+    "openings": [
+        {"azimuth": 300, "above": [{"elevation": 5}]},
+        {"azimuth": 380, "above": [{"elevation": 10}]},
+        {"azimuth": 420},
+    ],
+}
+
+
+@pytest.mark.parametrize("wide", [False, True])
+def test_window_facing_north(wide: bool) -> None:
+    """A view across north is drawn whole, labelled with compass directions."""
+    svg = render(SunExposure(NORTH), "North", wide=wide)
+    assert _classes(svg, "polygon").count("low") == 2
+    labels = {e.text for e in ET.fromstring(svg).iter(f"{SVG}text")}
+    assert {"300°", "20°", "60°"} <= labels
+    assert "380°" not in labels
+
+
+def test_sky_chart_across_north() -> None:
+    """A plant's view from 270 round to 270: the sun path crosses 0° unbroken."""
+    plant = SunExposure(
+        {
+            "orientation": 0,
+            "openings": [
+                {"azimuth": 270, "above": [{"elevation": 5}]},
+                {"azimuth": 630},
+            ],
+        }
+    )
+    path = [(az % 360, 20.0) for az in range(330, 391, 2)]  # 330° to 30°
+    svg = render(plant, "Plant", wide=True, path=path, sun=(10.0, 20.0))
+    assert "Sky chart" in ET.fromstring(svg).find(f"{SVG}title").text
+    lines = [
+        e
+        for e in ET.fromstring(svg).iter(f"{SVG}polyline")
+        if e.get("class") == "pathlit"
+    ]
+    assert len(lines) == 1  # one piece, no jump across the chart
+    xs = [float(p.split(",")[0]) for p in lines[0].get("points").split()]
+    assert xs == sorted(xs)
+    assert "sun" in _classes(svg, "circle")
