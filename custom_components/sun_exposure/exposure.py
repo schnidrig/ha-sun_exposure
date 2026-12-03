@@ -1,9 +1,9 @@
 """Sun exposure geometry: does the sun shine through a window?
 
 Pure computation, with no Home Assistant dependencies, so it can be tested on
-its own; docs/make_figures.py also uses it to draw the README figures.
+its own; docs/make_figures.py also uses it to draw the figures in the docs.
 
-Vocabulary (the README explains it with pictures):
+Vocabulary (docs/describing-a-window.md explains it with pictures):
 
 - azimuth: compass direction, in degrees clockwise from north
   (0 north, 90 east, 180 south, 270 west)
@@ -30,8 +30,8 @@ A limit has one of three shapes, chosen by the points that describe it:
 Horizontal and inclined edges are both straight edges. Seen from the window, a
 straight edge lies on a great circle of the sky: the plane through the window
 and the edge cuts the sky along it. StraightEdge stores the normal vector of
-that plane and gets the edge's elevation at any azimuth from it. The README's
-"The math" section derives this.
+that plane and gets the edge's elevation at any azimuth from it. docs/math.md
+derives this.
 """
 
 from __future__ import annotations

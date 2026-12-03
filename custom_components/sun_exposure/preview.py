@@ -2,7 +2,7 @@
 
 Pure computation, with no Home Assistant dependencies, like exposure.py.
 image.py serves render() as the window's two preview images, and
-docs/make_figures.py draws the README's window-view.svg on top of WindowView.
+docs/make_figures.py draws docs/window-view.svg on top of WindowView.
 
 Pictures of a window, drawn from its own limits; the views out of the window
 are cropped to what they can show, whatever lies outside is cut off:
@@ -10,8 +10,8 @@ are cropped to what they can show, whatever lies outside is cut off:
 - WindowView: what you see looking out, as on a photo taken straight out of
   the window. A direction at azimuth a (relative to straight out) and
   elevation e appears at x = tan(a), y = tan(e) / cos(a), the tangent of its
-  profile angle, so straight edges stay straight (see the README, "The view
-  out of the window"). That reaches infinity at 90° from straight out, so
+  profile angle, so straight edges stay straight (see docs/describing-a-window.md,
+  "The view out of the window"). That reaches infinity at 90° from straight out, so
   it's cropped at MAX_VIEW to either side.
 - FisheyeView: the same view as a wide-angle photo (stereographic
   projection). The whole sky in front of the wall fits in a half disc: the
@@ -1344,7 +1344,7 @@ def render(
     - sun: the sun's position now
     - caption: shown under the title, e.g. the time of the picture
     - compact: only the name as the title and the caption in small print, no
-      legend (for the live images; the README's pictures explain themselves)
+      legend (for the live images; the docs' pictures explain themselves)
     - year: the year's sun paths, lowest to highest (or the other way round),
       each with its label, e.g. one day in each month
     """

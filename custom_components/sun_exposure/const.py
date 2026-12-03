@@ -2,6 +2,12 @@
 
 DOMAIN = "sun_exposure"
 
+# Linked from the forms that take a window's openings or a source's view
+FORMAT_URL = (
+    "https://github.com/schnidrig/ha-sun_exposure/blob/main/"
+    "docs/describing-a-window.md#the-format-of-a-window"
+)
+
 # Configuration keys (see binary_sensor.py for the schema)
 CONF_ORIENTATION = "orientation"  # azimuth straight out of the window
 CONF_OPENINGS = "openings"  # list of openings, by start azimuth

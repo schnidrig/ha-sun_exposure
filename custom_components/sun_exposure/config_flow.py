@@ -3,7 +3,7 @@
 Adding a window starts with a choice (user): step by step, or the whole
 window as YAML in one editor field (yaml), in the same format as YAML
 configuration. Step by step walks through the view from left to right, one
-opening at a time, the same way the README describes it:
+opening at a time, the same way docs/describing-a-window.md describes it:
 
     guided       name, orientation, and the azimuth where the view starts
     opening      what blocks the sun in this opening, from below and above
@@ -106,6 +106,7 @@ from .const import (
     CONF_TILT,
     CONF_VIEW,
     DOMAIN,
+    FORMAT_URL,
     KIND_SUNSHINE,
     SOURCE_LUX,
     SOURCE_PV,
@@ -704,6 +705,7 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "details": details,
                 "calibration": _calibration_text(kind, None),
+                "format_url": FORMAT_URL,
             },
         )
 
@@ -738,7 +740,7 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
                 {vol.Required(CONF_WINDOW, default=window_input): ObjectSelector()}
             ),
             errors=errors,
-            description_placeholders={"details": details},
+            description_placeholders={"details": details, "format_url": FORMAT_URL},
         )
 
     async def async_step_guided(
@@ -1010,7 +1012,7 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                 }
             ),
             errors=errors,
-            description_placeholders={"details": details},
+            description_placeholders={"details": details, "format_url": FORMAT_URL},
         )
 
     async def async_step_sunshine_menu(
@@ -1093,6 +1095,7 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
             description_placeholders={
                 "details": details,
                 "calibration": _calibration_text(kind, None),
+                "format_url": FORMAT_URL,
             },
         )
 
@@ -1144,6 +1147,7 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                 "calibration": _calibration_text(
                     kind, _running_source(self.config_entry, subentry)
                 ),
+                "format_url": FORMAT_URL,
             },
         )
 
@@ -1249,6 +1253,7 @@ class SourceSubentryFlow(ConfigSubentryFlow):
             description_placeholders={
                 "details": details,
                 "calibration": _calibration_text(self.kind, running),
+                "format_url": FORMAT_URL,
             },
         )
 

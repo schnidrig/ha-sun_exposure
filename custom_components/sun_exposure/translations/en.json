@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Add a window or a sunshine detector",
-        "description": "Describe a window step by step, or enter the whole window at once in YAML, the same format as in the README (useful for copying an existing configuration). Or add a sunshine detector: it tells from PV strings or light sensors whether the sun is actually shining, for the windows' \"Sunshine\" sensors.",
+        "description": "Describe a window step by step, or enter the whole window at once in YAML (useful for copying an existing configuration). Or add a sunshine detector: it tells from PV strings or light sensors whether the sun is actually shining, for the windows' \"Sunshine\" sensors.",
         "menu_options": {
           "guided": "Step by step",
           "yaml": "Enter as YAML",
@@ -12,7 +12,7 @@
       },
       "yaml": {
         "title": "Add a window as YAML",
-        "description": "The window with `name`, `orientation`, optionally `description`, and its `openings`, in the format described in the README. A `platform:` line from YAML configuration is ignored. The example shows the format; replace it with your window. {details}",
+        "description": "The window with `name`, `orientation`, optionally `description`, and its `openings`, in the [format of a window]({format_url}). A `platform:` line from YAML configuration is ignored. The example shows the format; replace it with your window. {details}",
         "data": {
           "window": "Window"
         }
@@ -231,7 +231,7 @@
           "azimuth": "The compass direction the panels face: 0° north, 90° east, 180° south, 270° west.",
           "tilt": "How steep the panels are: 0° flat, 90° vertical.",
           "peak_power": "The nominal power of these panels, in kWp.",
-          "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+          "view": "What hides the sun from this source: buildings, roofs, hills, in the [same format as a window]({format_url}): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
           "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
         }
       },
@@ -251,7 +251,7 @@
           "entity_id": "The illuminance it measures, in lx.",
           "azimuth": "The compass direction the sensor faces; doesn't matter for a flat sensor.",
           "tilt": "0° for a flat sensor looking up, 90° for one on a wall.",
-          "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+          "view": "What hides the sun from this source: buildings, roofs, hills, in the [same format as a window]({format_url}): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
           "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
         }
       }
@@ -273,7 +273,7 @@
     "step": {
       "init": {
         "title": "Edit the window",
-        "description": "The openings are in the same format as in YAML (see the README), including any `note:` on openings and points. {details}",
+        "description": "The openings are in the same format as in YAML (see the [format of a window]({format_url})), including any `note:` on openings and points. {details}",
         "data": {
           "description": "Description",
           "orientation": "Orientation",
@@ -323,7 +323,7 @@
           "azimuth": "The compass direction the panels face: 0° north, 90° east, 180° south, 270° west.",
           "tilt": "How steep the panels are: 0° flat, 90° vertical.",
           "peak_power": "The nominal power of these panels, in kWp.",
-          "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+          "view": "What hides the sun from this source: buildings, roofs, hills, in the [same format as a window]({format_url}): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
           "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
         }
       },
@@ -343,7 +343,7 @@
           "entity_id": "The illuminance it measures, in lx.",
           "azimuth": "The compass direction the sensor faces; doesn't matter for a flat sensor.",
           "tilt": "0° for a flat sensor looking up, 90° for one on a wall.",
-          "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+          "view": "What hides the sun from this source: buildings, roofs, hills, in the [same format as a window]({format_url}): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
           "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
         }
       },
@@ -378,7 +378,7 @@
           "performance_ratio": "Leave empty to use the calibration. What the string really delivers, relative to its peak power under a clear sky, typically 80 to 95%.",
           "lux_factor": "Leave empty to use the calibration. The lux it measures per W/m² of clear-sky light, typically around 110 for a sensor in the open.",
           "saturation": "Leave empty to use the calibration. The highest value the sensor can show (e.g. 65535 lx); readings there count as sunshine.",
-          "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+          "view": "What hides the sun from this source: buildings, roofs, hills, in the [same format as a window]({format_url}): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
           "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
         },
         "sections": {
@@ -442,7 +442,7 @@
             "azimuth": "The compass direction the panels face: 0° north, 90° east, 180° south, 270° west.",
             "tilt": "How steep the panels are: 0° flat, 90° vertical.",
             "peak_power": "The nominal power of these panels, in kWp.",
-            "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+            "view": "What hides the sun from this source: buildings, roofs, hills, in the [same format as a window]({format_url}): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
             "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
           }
         },
@@ -466,7 +466,7 @@
             "tilt": "How steep the panels are: 0° flat, 90° vertical.",
             "peak_power": "The nominal power of these panels, in kWp.",
             "performance_ratio": "Leave empty to use the calibration. What the string really delivers, relative to its peak power under a clear sky, typically 80 to 95%.",
-            "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+            "view": "What hides the sun from this source: buildings, roofs, hills, in the [same format as a window]({format_url}): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
             "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
           },
           "sections": {
@@ -522,7 +522,7 @@
             "entity_id": "The illuminance it measures, in lx.",
             "azimuth": "The compass direction the sensor faces; doesn't matter for a flat sensor.",
             "tilt": "0° for a flat sensor looking up, 90° for one on a wall.",
-            "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+            "view": "What hides the sun from this source: buildings, roofs, hills, in the [same format as a window]({format_url}): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
             "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
           }
         },
@@ -546,7 +546,7 @@
             "tilt": "0° for a flat sensor looking up, 90° for one on a wall.",
             "lux_factor": "Leave empty to use the calibration. The lux it measures per W/m² of clear-sky light, typically around 110 for a sensor in the open.",
             "saturation": "Leave empty to use the calibration. The highest value the sensor can show (e.g. 65535 lx); readings there count as sunshine.",
-            "view": "What hides the sun from this source: buildings, roofs, hills, in the same format as a window (see the README): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
+            "view": "What hides the sun from this source: buildings, roofs, hills, in the [same format as a window]({format_url}): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
             "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
           },
           "sections": {
