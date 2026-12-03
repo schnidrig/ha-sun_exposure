@@ -195,7 +195,7 @@
       },
       "sunshine": {
         "title": "Add a sunshine detector",
-        "description": "A sunshine detector tells whether the sun is actually shining, from PV strings and light sensors (its sources): each compares what it measures with what it would measure under a clear sky. You'll add the first source next. Add more later in the detector's settings (Helpers > the detector > Settings > Sun Exposure options).",
+        "description": "A sunshine detector tells whether the sun is actually shining, from PV strings and light sensors (its sources): each compares what it measures with what it would measure under a clear sky. You'll add the first source next. Add more later in the detector's settings (Settings > Devices & services > Sun Exposure > the detector > Configure).",
         "data": {
           "name": "Name",
           "fallback": "Fallback sensors (optional)"
@@ -663,7 +663,7 @@
   "issues": {
     "yaml_imported": {
       "title": "Sun Exposure: windows imported from YAML",
-      "description": "Your Sun Exposure windows configured in YAML have been imported, and now each has an entry under Settings > Devices & services > Helpers.\n\nRemove the `platform: sun_exposure` entries under `binary_sensor:` from your configuration and restart Home Assistant to dismiss this message. Changes to those YAML entries have no effect any more: edit the windows in the UI instead."
+      "description": "Your Sun Exposure windows configured in YAML have been imported, and now each has an entry under Settings > Devices & services > Sun Exposure.\n\nRemove the `platform: sun_exposure` entries under `binary_sensor:` from your configuration and restart Home Assistant to dismiss this message. Changes to those YAML entries have no effect any more: edit the windows in the UI instead."
     }
   }
 }

@@ -30,8 +30,8 @@ const GROUP_BY = ["floor", "area", "none"];
 const ORDER = ["sun", "name"];
 const OTHER = "Other";
 const ADD_WINDOW =
-  "Add a window under **Settings → Devices & services → Helpers → Create " +
-  "helper → Sun Exposure**";
+  "Add a window under **Settings → Devices & services → Add integration → " +
+  "Sun Exposure**";
 
 /**
  * The role of an entity in its window, from its domain and translation key

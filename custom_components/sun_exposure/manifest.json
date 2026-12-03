@@ -13,7 +13,7 @@
     "http"
   ],
   "documentation": "https://github.com/schnidrig/ha-sun_exposure",
-  "integration_type": "helper",
+  "integration_type": "service",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/schnidrig/ha-sun_exposure/issues",
   "requirements": [],

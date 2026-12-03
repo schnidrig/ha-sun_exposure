@@ -29,8 +29,8 @@ The menu also adds a sunshine detector (sunshine.py): its name and fallback
 sensors (sunshine), then its first source, a PV string (sunshine_pv) or a
 light sensor (sunshine_lux). The sources are subentries of the detector.
 
-Sun Exposure is a helper, so users reach a detector through its helper
-settings, which open the options flow: a menu to edit the detector's
+Users reach a detector through its entry's Configure button on the
+integration page, which opens the options flow: a menu to edit the detector's
 settings (the fallback sensors), add a PV string or a light sensor, edit a
 source (including its thresholds, in an advanced section), or remove one. The same
 can be done with the subentry flows (SourceSubentryFlow), where the frontend

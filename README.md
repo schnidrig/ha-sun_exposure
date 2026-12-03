@@ -254,7 +254,7 @@ the forest: at a constant 3°, it's straight here and curved in the window view.
 
 ### In the UI
 
-Go to **Settings > Devices & Services > Helpers > Create helper > Sun Exposure**,
+Go to **Settings > Devices & Services > Add integration > Sun Exposure**,
 and choose **Step by step** or **Enter as YAML**. (The third choice adds a
 [sunshine detector](#sunshine-detector) instead of a window.)
 
@@ -278,8 +278,8 @@ Each window becomes its own entry with a sensor, and a [calendar](#calendar-when
 (disabled by default), [clear-sky sensors](#clear-sky-sensors-when-until-when-and-how-long) 
 (only *Clear-sky sun today* enabled by default) and two [preview images](#preview-the-view-out-of-the-window).
 
-To change a window later, open it under **Settings > Devices & services >
-Helpers**, click kebab-menu icon then *Settings* and choose **Sun Exposure options**.
+To change a window later, open **Settings > Devices & services > Sun Exposure**
+and click **Configure** on the window's entry.
 There you can edit the description, the orientation, and the openings in the
 [format below](#the-format-of-a-window), and choose a sunshine sensor (see
 [Combining with real sunshine](#combining-with-real-sunshine)).
@@ -486,7 +486,7 @@ automation:
 ```
 
 Calendars are **disabled by default**. Enable the ones you want under **Settings >
-Devices & Services > Helpers**: find `calendar.<name>_clear_sky_sun`, open it, and turn on
+Devices & Services > Entities**: find `calendar.<name>_clear_sky_sun`, open it, and turn on
 *Enabled* in its settings. A disabled calendar computes nothing.
 
 The calendar is pure geometry: it says when the sun *would* shine in, not whether
@@ -728,13 +728,12 @@ would measure under a clear sky right now, from the sun's position and where
 the source faces. The ratio is the **clear-sky index**: around 80 to 110% in
 sunshine, 10 to 30% under clouds, where only diffuse light reaches it.
 
-**Adding one.** Under **Settings > Devices & Services > Helpers > Create helper
+**Adding one.** Under **Settings > Devices & Services > Add integration
 > Sun Exposure > Sunshine detector**, give it a name and, optionally, fallback
 sensors (see below), then its first source: a PV string or a light sensor.
 
-**The detector's settings.** Open the detector under **Settings > Devices &
-Services > Helpers**, click the kebab-menu icon, then *Settings*, and choose
-**Sun Exposure options**. A menu offers:
+**The detector's settings.** Open **Settings > Devices & Services > Sun
+Exposure** and click **Configure** on the detector's entry. A menu offers:
 
 - **Detector settings**: the fallback sensors;
 - **Add a PV string**, **Add a light sensor**: as many as you like;
