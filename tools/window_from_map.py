@@ -420,6 +420,40 @@ class Box:
 
 
 @dataclass
+class Post:
+    """Something upright: a rectangle in building coordinates from `bottom`
+    to `top` (above the floor), e.g. a post holding up the roof.
+    """
+
+    u0: float
+    u1: float
+    v0: float
+    v1: float
+    bottom: float
+    top: float
+
+
+@dataclass
+class Volume:
+    """Something solid next to the house (a garage, a covered patio's roof, a
+    wall): a rectangle in building coordinates, from `bottom` to `top`, both
+    functions of `along(u, v)` (e.g. a gable roof), as in the house file.
+    """
+
+    name: str
+    u0: float
+    u1: float
+    v0: float
+    v1: float
+    along: Any  # (u, v) -> position along the wall it's given from
+    bottom: Any  # along -> z
+    top: Any  # along -> z
+
+
+VOLUME_STEP = 0.05  # metres between the points sampled along a ray in a volume
+
+
+@dataclass
 class Building:
     """The own building: a frame, walls, and what's overhead.
 
@@ -432,6 +466,8 @@ class Building:
     floor: float  # metres above sea
     walls: tuple[float, float, float, float]  # u0, u1, v0, v1 (outer faces)
     boxes: list[Box] = field(default_factory=list)
+    posts: list[Post] = field(default_factory=list)
+    volumes: list[Volume] = field(default_factory=list)
     footprint: tuple[float, float, float, float] | None = None  # removed from lidar
     pitch: float | None = None  # gable roof
     ridge: float | None = None  # top of the ridge above the floor
@@ -450,6 +486,84 @@ class Building:
             sides.items(), key=lambda s: abs((s[1] - facing + 180) % 360 - 180)
         )
         return exact % 360, side
+
+    def on_wall(self, side: str, s: float, depth: float) -> tuple[float, float]:
+        """The point `s` along a wall from its centre (to the right looking
+        out) and `depth` behind its outer face (negative: in front of it)."""
+        wu0, wu1, wv0, wv1 = self.walls
+        if side == "+u":
+            return wu1 - depth, s
+        if side == "-u":
+            return wu0 + depth, -s
+        if side == "+v":
+            return (wu0 + wu1) / 2 - s, wv1 - depth
+        return (wu0 + wu1) / 2 + s, wv0 + depth
+
+    def upright(self, pu, pv, z, azimuths, walls=False):
+        """What the posts (and, with `walls`, the walls) block, per azimuth:
+        (lower, upper) limits, for an eye outside them.
+
+        From below a post, it blocks everything above its bottom; otherwise
+        everything below its top (under the roof, the roof blocks above that).
+        A post the eye is inside of blocks nothing.
+        """
+        lower = np.full(len(azimuths), -90.0)
+        upper = np.full(len(azimuths), 90.0)
+        posts = list(self.posts)
+        if walls:  # under the roof, the walls block all the way up
+            posts.append(Post(*self.walls, -math.inf, math.inf))
+        for i, az in enumerate(azimuths):
+            du, dv = self.local(unit(az))
+            for post in posts:
+                hit = ray_box(pu, pv, du, dv, post.u0, post.u1, post.v0, post.v1)
+                if not hit or hit[0] == 0.0:
+                    continue
+                t_in, t_out = hit
+                if z < post.bottom:
+                    el = math.degrees(math.atan2(post.bottom - z, t_out))
+                    upper[i] = min(upper[i], el)
+                else:
+                    el = math.degrees(math.atan2(post.top - z, t_in))
+                    lower[i] = max(lower[i], el)
+        return lower, upper
+
+    def solid(self, pu, pv, z, azimuths) -> list[tuple[np.ndarray, np.ndarray]]:
+        """What each volume blocks, per azimuth: the elevations from `a` to
+        `b` (a > b where the ray misses it). Sampled along the ray every
+        VOLUME_STEP; a volume the eye is in blocks nothing.
+        """
+        rad = np.radians(np.asarray(azimuths, dtype=float) - self.axis)
+        du, dv = np.cos(rad), np.sin(rad)
+        out = []
+        for vol in self.volumes:
+            t_in = np.zeros(len(rad))
+            t_out = np.full(len(rad), np.inf)
+            for p, d, lo, hi in ((pu, du, vol.u0, vol.u1), (pv, dv, vol.v0, vol.v1)):
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    ta, tb = (lo - p) / d, (hi - p) / d
+                parallel = np.abs(d) < 1e-12
+                inside = lo <= p <= hi
+                ta = np.where(parallel, -np.inf if inside else np.inf, ta)
+                tb = np.where(parallel, np.inf if inside else -np.inf, tb)
+                t_in = np.maximum(t_in, np.minimum(ta, tb))
+                t_out = np.minimum(t_out, np.maximum(ta, tb))
+            hit = (t_out > t_in) & (t_in > 0)
+            a = np.full(len(rad), np.inf)
+            b = np.full(len(rad), -np.inf)
+            if hit.any():
+                t_max = float(t_out[hit].max())
+                t = np.arange(VOLUME_STEP / 2, t_max + VOLUME_STEP, VOLUME_STEP)
+                t = np.clip(t[None, :], t_in[:, None], t_out[:, None])  # ends too
+                inside = hit[:, None] & np.isfinite(t)
+                u = pu + t * du[:, None]
+                v = pv + t * dv[:, None]
+                s = vol.along(u, v)
+                low = np.degrees(np.arctan2(vol.bottom(s) - z, t))
+                high = np.degrees(np.arctan2(vol.top(s) - z, t))
+                a = np.where(hit, np.where(inside, low, np.inf).min(axis=1), a)
+                b = np.where(hit, np.where(inside, high, -np.inf).max(axis=1), b)
+            out.append((a, b))
+        return out
 
     def overhead(self, pu, pv, z, azimuths) -> np.ndarray:
         """Elevation above which the own building blocks the sun, per azimuth.
@@ -670,7 +784,119 @@ def build_building(
 
     for slab in spec.get("slabs", []):
         b.boxes.append(slab_box(b, slab))
+    for post in spec.get("posts", []):
+        b.posts.append(place_post(b, post))
+    for volume in spec.get("volumes", []):
+        b.volumes.append(place_volume(b, volume))
     return b, roof_text
+
+
+def profile(value, s0: float, s1: float):
+    """A height along s0..s1: a number, [start, end] (straight between) or
+    [start, middle, end] (a gable)."""
+    if isinstance(value, (int, float)):
+        return lambda s: np.full_like(np.asarray(s, dtype=float), float(value))
+    values = [float(x) for x in value]
+    if len(values) == 2:
+        return lambda s: np.interp(s, [s0, s1], values)
+    if len(values) == 3:
+        return lambda s: np.interp(s, [s0, (s0 + s1) / 2, s1], values)
+    raise SystemExit(f"volumes: a height is a number or 2 or 3 numbers, not {value}")
+
+
+def place_volume(b: Building, spec: dict) -> Volume:
+    """A volume given from a wall: `along` it (from, to; as a window's offset,
+    and beyond the wall's ends), `out` from its face (from, to; negative:
+    behind it), `bottom` and `top` (see profile, along `along`)."""
+    _, side = b.wall(float(spec["facing"]))
+    s0, s1 = (float(x) for x in spec["along"])
+    o0, o1 = (float(x) for x in spec["out"])
+    corners = [b.on_wall(side, s, -o) for s in (s0, s1) for o in (o0, o1)]
+    us, vs = [c[0] for c in corners], [c[1] for c in corners]
+    mid = (b.walls[0] + b.walls[1]) / 2
+    along = {
+        "+u": lambda u, v: v,
+        "-u": lambda u, v: -v,
+        "+v": lambda u, v: mid - u,
+        "-v": lambda u, v: u - mid,
+    }[side]
+    return Volume(
+        spec.get("name", "volume"),
+        min(us),
+        max(us),
+        min(vs),
+        max(vs),
+        along,
+        profile(spec.get("bottom", 0.0), s0, s1),
+        profile(spec["top"], s0, s1),
+    )
+
+
+def merge_solid(
+    lower, upper, solid, sun=None
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Add what the volumes block to the limits: a blocked range that reaches
+    the lower limit raises it, one that reaches the upper limit lowers it
+    (repeated, as one may connect to the other).
+
+    A range that floats between them (open sky above and below it, e.g. a
+    patio roof seen from below) leaves two gaps, and the format has one per
+    azimuth: the gap where the sun passes more (`sun`: its lowest and
+    highest elevation per azimuth) stays, the other is closed; where the sun
+    never is, or without `sun`, the lower gap stays. Returns the new limits
+    and where the closed gap had sun too (some sun is lost there).
+    """
+    lower, upper = lower.copy(), upper.copy()
+
+    def connect():
+        for _ in range(len(solid) + 1):
+            for a, b in solid:
+                low = (a <= lower) & (b > lower)
+                lower[low] = b[low]
+                high = (b >= upper) & (a < upper)
+                upper[high] = a[high]
+
+    connect()
+    lost = np.zeros(len(lower), dtype=bool)
+    if sun is None:
+        sun_lo = sun_hi = np.full(len(lower), np.nan)
+    else:
+        sun_lo, sun_hi = sun
+    for a, b in solid:
+        floating = (a > lower) & (b < upper) & (a < b)
+        if not floating.any():
+            continue
+        with np.errstate(invalid="ignore"):
+            below = np.clip(np.minimum(a, sun_hi) - np.maximum(lower, sun_lo), 0, None)
+            above = np.clip(np.minimum(upper, sun_hi) - np.maximum(b, sun_lo), 0, None)
+        below, above = np.nan_to_num(below), np.nan_to_num(above)
+        keep_above = floating & (above > below)
+        keep_below = floating & ~keep_above
+        lost |= (keep_above & (below > 0)) | (keep_below & (above > 0))
+        upper[keep_below] = a[keep_below]
+        lower[keep_above] = b[keep_above]
+        connect()
+    return lower, upper, lost
+
+
+def place_post(b: Building, spec: dict) -> Post:
+    """A post in front of a wall: `offset` along it (as a window's), `out`
+    from its face to the post's centre, a square of `size`, from `bottom` up
+    to `top` (default: the underside of the roof above it)."""
+    _, side = b.wall(float(spec["facing"]))
+    pu, pv = b.on_wall(side, float(spec.get("offset", 0.0)), -float(spec["out"]))
+    half = float(spec.get("size", 0.12)) / 2
+    top = spec.get("top")
+    if top is None:
+        roofs = [
+            x.underside(pv)
+            for x in b.boxes
+            if not x.only_above_eye and x.u0 <= pu <= x.u1 and x.v0 <= pv <= x.v1
+        ]
+        if not roofs:
+            raise SystemExit("posts: no roof above this post; give its top")
+        top = min(roofs)
+    return Post(pu - half, pu + half, pv - half, pv + half, float(spec["bottom"]), top)
 
 
 def slab_box(b: Building, slab: dict) -> Box:
@@ -698,17 +924,21 @@ def slab_box(b: Building, slab: dict) -> Box:
     return Box(a, c, wv0 - depth, wv0, lambda v: z, True)
 
 
-def remove_footprint(b: Building, dsm: Grid, dtm: Grid, margin=0.5) -> Grid:
-    """The surface with the own roof replaced by the terrain under it."""
-    u0, u1, v0, v1 = b.footprint
+def remove_footprint(
+    b: Building, dsm: Grid, dtm: Grid, margin=0.5, volume_margin=0.3
+) -> Grid:
+    """The surface with the own roof, and the volumes, replaced by the
+    terrain under them (they're modelled instead)."""
     rows, cols = np.mgrid[0 : dsm.data.shape[0], 0 : dsm.data.shape[1]]
     pe, pn = dsm.pixels(rows, cols)
     e, n = pe - b.origin[0], pn - b.origin[1]
     au, av = unit(b.axis), unit(b.axis + 90)
     u, v = e * au[0] + n * au[1], e * av[0] + n * av[1]
-    inside = (
-        (u > u0 - margin) & (u < u1 + margin) & (v > v0 - margin) & (v < v1 + margin)
-    )
+    rects = [(*b.footprint, margin)]
+    rects += [(x.u0, x.u1, x.v0, x.v1, volume_margin) for x in b.volumes]
+    inside = np.zeros(u.shape, dtype=bool)
+    for u0, u1, v0, v1, m in rects:
+        inside |= (u > u0 - m) & (u < u1 + m) & (v > v0 - m) & (v < v1 + m)
     out = dsm.data.copy()
     out[inside] = dtm.at(pe[inside], pn[inside])
     return dataclasses.replace(dsm, data=out)
@@ -726,6 +956,8 @@ class Window:
     note: str = ""
     plane: float | None = None  # a roof window: its pitch (sun must be above it)
     all_lit: bool = False  # on only while the sun reaches every point (PV)
+    outside: bool = False  # a point outside the walls (a sensor): they block it
+    floating: Any = None  # azimuths where a volume floats between the limits
     horizon: list[dict] = field(default_factory=list)  # measured from the window
 
 
@@ -780,21 +1012,26 @@ def place_window(b: Building, spec: dict) -> Window:
         )
 
     facing, side = b.wall(float(spec["facing"]))
-    wu0, wu1, wv0, wv1 = b.walls
-    offset, width = float(spec.get("offset", 0.0)), float(spec["width"])
+    offset = float(spec.get("offset", 0.0))
+    if "out" in spec:
+        # a light sensor: one point in front of the wall, looking all round
+        pu, pv = b.on_wall(side, offset, -float(spec["out"]))
+        return Window(
+            name,
+            facing,
+            [(pu, pv, float(spec["height"]))],
+            np.arange(0.0, 360.0 + STEP / 2, STEP),
+            spec.get("note", ""),
+            horizon=spec.get("horizon", []),
+            outside=True,
+        )
+    width = float(spec["width"])
     bottom, top = float(spec["bottom"]), float(spec["top"])
     n_lat = max(2, math.ceil(width / 0.7) + 1)
     points = []
     for s in np.linspace(offset - width / 2, offset + width / 2, n_lat):
         for z in np.linspace(bottom, top, 4):
-            if side == "+u":
-                points.append((wu1 - setback, s, z))
-            elif side == "-u":
-                points.append((wu0 + setback, -s, z))
-            elif side == "+v":
-                points.append(((wu0 + wu1) / 2 - s, wv1 - setback, z))
-            else:
-                points.append(((wu0 + wu1) / 2 + s, wv0 + setback, z))
+            points.append((*b.on_wall(side, s, setback), z))
     # Across north, the azimuths go on past 360 (e.g. 270.25 to 449.75 for
     # a window facing north), as the openings do.
     start = (facing - 89.75) % 360
@@ -811,6 +1048,7 @@ def limits(
     far_of,
     radius: float,
     horizon: list[dict] | None = None,
+    sun: tuple[np.ndarray, np.ndarray] | None = None,
 ):
     """Lower and upper limit of the sun, per azimuth, for any part of the glass
     (or, with all_lit, for all of it).
@@ -820,6 +1058,9 @@ def limits(
     added on top.
     """
     combine = (np.maximum, np.minimum) if win.all_lit else (np.minimum, np.maximum)
+    # where a volume floats between the limits, seen from every point (from
+    # any, if all of it must be lit): then leaving it out may matter
+    win.floating = np.full(len(win.azimuths), not win.all_lit)
     lower = np.full(len(win.azimuths), -np.inf if win.all_lit else np.inf)
     upper = np.full(len(win.azimuths), np.inf if win.all_lit else -np.inf)
     plane = None
@@ -841,6 +1082,17 @@ def limits(
             above = np.full(len(win.azimuths), 90.0)
         else:
             above = b.overhead(pu, pv, z, win.azimuths)
+        side_lower, side_upper = b.upright(pu, pv, z, win.azimuths, win.outside)
+        below = np.maximum(below, side_lower)
+        above = np.minimum(above, side_upper)
+        if not b.volumes:
+            win.floating[:] = False
+        else:
+            solid = b.solid(pu, pv, z, win.azimuths)
+            below, above, floating = merge_solid(below, above, solid, sun)
+            win.floating = (np.logical_or if win.all_lit else np.logical_and)(
+                win.floating, floating
+            )
         lower = combine[0](lower, below)
         upper = combine[1](upper, above)
     for points in (horizon, win.horizon):
@@ -895,8 +1147,12 @@ def fit(az, e, floor, ceiling, above=True, orientation=None, weight=None):
 
     def error(model):
         d = model - e
-        d = np.where((e <= floor) & (model <= floor), 0, d)
-        d = np.where((e >= ceiling) & (model >= ceiling), 0, d)
+        # beyond the sun's range, the exact value doesn't change when the
+        # window is sunlit: followed loosely, for the previews
+        beyond = ((e <= floor) & (model <= floor)) | (
+            (e >= ceiling) & (model >= ceiling)
+        )
+        d = np.where(beyond, d / SUNLESS_SLACK, d)
         if weight is not None:
             d = d * weight
         worst = float(np.abs(d).max())
@@ -926,7 +1182,11 @@ def fit(az, e, floor, ceiling, above=True, orientation=None, weight=None):
                 np.c_[weights, weights * x], weights * y, rcond=None
             )[0]
             model = line_elevation(az, ref, a, b)
-            candidates.append(("line", (ref, float(a), float(b)), error(model)))
+            # an edge through the zenith (or nadir) would look vertical from the
+            # window: the integration can't take it (e.g. next to a post that
+            # blocks the whole sky, where the sun is never that high anyway)
+            if max(abs(model[0]), abs(model[-1])) < 89.5:
+                candidates.append(("line", (ref, float(a), float(b)), error(model)))
             weights = weights * np.sqrt(np.abs(model - e) + 0.01)
             weights /= weights.mean()
     kind, params, err = min(candidates, key=lambda c: c[2])
@@ -1007,10 +1267,10 @@ def openings(az, lower, upper, lo, hi, tolerance, orientation):
 
     def limit(p, above):
         i, j, (kind, params, _) = p
-        if not above and kind == "horizon":
-            s = slice(i, j + 1)
-            if np.all(np.isnan(lo[s]) | (params[0] >= hi[s])):
-                return None  # never limits the sun
+        # nothing overhead at all (anything lower stays, even above the sun,
+        # else the previews would show open sky)
+        if not above and kind == "horizon" and params[0] >= 89:
+            return None
         return points(kind, params, az[i], az[j])  # the piece's own ends
 
     result = []
@@ -1114,6 +1374,12 @@ def render(window_config, out: Path, slug: str, lat, lon, day: date, tz: ZoneInf
                 write_to=str(out / f"{slug}_{kind}.png"),
                 scale=1.5,
             )
+
+
+def reach_text(win: Window) -> str:
+    if win.outside:
+        return "the sensor"
+    return f"{'all' if win.all_lit else 'any part'} of the glass"
 
 
 def slugify(name: str) -> str:
@@ -1248,8 +1514,17 @@ def main() -> None:
         if args.only and spec["name"] not in args.only:
             continue
         win = place_window(b, spec)
-        lower, upper = limits(win, b, surface, far_of, radius, horizon)
         lo, hi = sun_range(lat, lon, win.azimuths)
+        lower, upper = limits(win, b, surface, far_of, radius, horizon, (lo, hi))
+        sunny = win.floating & ~np.isnan(lo)
+        if sunny.any():
+            print(
+                f"warning: {win.name}: a volume floats in the open sky at"
+                f" {sunny.sum() * STEP:.1f}° of azimuth, with sun both under and"
+                " above it; closed the gap with less sun (the format has one gap"
+                " per azimuth)",
+                file=sys.stderr,
+            )
         ops = openings(win.azimuths, lower, upper, lo, hi, tolerance, win.orientation)
         if not ops:
             print(f"{win.name}: the sun never gets in", file=sys.stderr)
@@ -1258,7 +1533,7 @@ def main() -> None:
             "name": win.name,
             "orientation": round(float(win.orientation), 1),
             "description": f"{win.note}\n{source}; on while the sun reaches"
-            f" {'all' if win.all_lit else 'any part'} of the glass.".strip(),
+            f" {reach_text(win)}.".strip(),
             "openings": ops,
         }
         hours, differ = fit_error(config, win.azimuths, lower, upper, lat, lon)

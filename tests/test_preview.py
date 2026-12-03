@@ -231,6 +231,33 @@ def test_sky_chart_across_north() -> None:
     assert "sun" in _classes(svg, "circle")
 
 
+def test_sky_chart_closed_where_limits_cross() -> None:
+    """A sensor under the eaves: where the obstacle above is lower than the
+    one below, the chart shows no open sky."""
+    sensor = SunExposure(
+        {
+            "orientation": 240,
+            "openings": [
+                {
+                    "azimuth": 0,
+                    "above": [{"elevation": 20}],
+                    "below": [{"elevation": 10}],
+                },
+                {"azimuth": 180, "above": [{"elevation": 5}]},
+                {"azimuth": 360},
+            ],
+        }
+    )
+    svg = render(sensor, "Sensor", wide=True)
+    skies = [
+        e for e in ET.fromstring(svg).iter(f"{SVG}polygon") if e.get("class") == "lit"
+    ]
+    assert len(skies) == 2
+    ys = [{float(p.split(",")[1]) for p in e.get("points").split()} for e in skies]
+    assert len(ys[0]) == 1  # closed: the polygon has no height
+    assert len(ys[1]) == 2  # open from 5° up
+
+
 def _arc(az0: float, az1: float, peak: float) -> list[tuple[float, float]]:
     """A sun path from rising at az0 to setting at az1, highest halfway."""
     return [

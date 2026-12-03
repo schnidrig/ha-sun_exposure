@@ -61,13 +61,14 @@ def test_fit_prefers_a_horizontal_edge() -> None:
     ]
 
 
-def test_dont_care_where_the_sun_never_is() -> None:
-    """Below the sun's lowest elevation, any lower value fits."""
+def test_loose_where_the_sun_never_is() -> None:
+    """Below the sun's lowest elevation, the obstacle is followed loosely
+    (for the previews): the error counts SUNLESS_SLACK times less."""
     az = np.arange(100.0, 200.0, 0.25)
     e = np.where(az < 150, 1.0, 8.0)  # a step, but only below the sun
     kind, params, err = wfm.fit(az, e, np.full_like(az, 10), np.full_like(az, 90))
-    assert err == 0
     assert kind == "horizon"
+    assert err == pytest.approx(3.5 / wfm.SUNLESS_SLACK)  # halfway: 4.5
 
 
 def test_ray_box() -> None:
@@ -283,3 +284,120 @@ def test_grid_turned_to_true_north() -> None:
     assert grid.at(0.0, 2.5) == pytest.approx(1.0)
     x, y = grid.native(*grid.local(3.0, 7.0))
     assert (x, y) == pytest.approx((3.0, 7.0))
+
+
+def test_light_sensor_in_front_of_a_wall() -> None:
+    """A point 1 m in front of the south wall, under the roof: it looks all
+    round, and the house behind it blocks the whole sky to the north."""
+    b = _house()
+    b.boxes[0] = wfm.Box(-7.0, 7.0, -5.0, 5.0, lambda v: 6.0 - 0.7 * abs(v))
+    win = wfm.place_window(
+        b, {"name": "S", "facing": 180, "offset": 0, "out": 1.0, "height": 3.0}
+    )
+    assert win.outside and win.points == [(-6.0, 0.0, 3.0)]
+    assert (win.azimuths[0], win.azimuths[-1]) == (0.0, 360.0)
+    lower, upper = wfm.limits(win, b, None, None, 400)
+    at = dict(zip(win.azimuths, zip(lower, upper, strict=True), strict=True))
+    assert at[0.0][0] == 90  # the house
+    assert at[180.0] == (-90, pytest.approx(math.degrees(math.atan2(3.0, 1.0))))
+    # along the wall to the east: the ray stays out of the walls
+    assert at[90.0][0] == -90
+
+
+def test_post_beside_above_and_below() -> None:
+    """A post 1.5 m in front of the south wall, from 2.5 m up to the roof."""
+    b = _house()
+    b.boxes[0] = wfm.Box(-7.0, 7.0, -5.0, 5.0, lambda v: 6.0 - 0.7 * abs(v))
+    b.posts.append(
+        wfm.place_post(
+            b, {"facing": 180, "offset": -1.0, "out": 1.5, "size": 0.2, "bottom": 2.5}
+        )
+    )
+    post = b.posts[0]
+    assert (post.u0, post.u1, post.v0, post.v1) == pytest.approx((-6.6, -6.4, 0.9, 1.1))
+    assert post.top == pytest.approx(6.0 - 0.7)  # the roof's underside there
+    az = np.array([90.0, 180.0])
+    beside = b.upright(-6.5, 0.0, 3.0, az)  # 0.9 m west of it, looking east
+    assert beside[0][0] == pytest.approx(math.degrees(math.atan2(2.3, 0.9)))
+    assert beside[0][1] == -90.0
+    below = b.upright(-6.5, 0.0, 2.0, az)
+    assert below[1][0] == pytest.approx(math.degrees(math.atan2(0.5, 1.1)))
+    above = b.upright(-6.5, 0.0, 6.0, az)
+    assert above[0][0] == pytest.approx(math.degrees(math.atan2(5.3 - 6.0, 0.9)))
+    # a post the eye is in blocks nothing
+    assert list(b.upright(-6.5, 1.0, 3.0, az)[0]) == [-90.0, -90.0]
+
+
+def test_overhead_kept_where_the_sun_never_is() -> None:
+    """A roof edge low over the horizon where the sun never gets (towards the
+    north) stays in the openings, so the previews don't show open sky there;
+    with nothing overhead, there's no limit."""
+    orientation = 240.0
+    az = np.round(np.arange(orientation - 89.75, orientation + 89.76, 0.25), 2)
+    lower = np.full(len(az), 2.0)
+    lo, hi = wfm.sun_range(47.0, 8.0, az)
+    upper = np.where(az > 315, 0.5, 89.9)
+    ops = wfm.openings(az, lower, upper, lo, hi, 0.75, orientation)
+    last = ops[-2]
+    assert last["azimuth"] > 310
+    assert last["below"] == [{"elevation": 0.5}]
+    open_sky = wfm.openings(
+        az, lower, np.full(len(az), 89.9), lo, hi, 0.75, orientation
+    )
+    assert all("below" not in o for o in open_sky)
+
+
+def test_profile_shapes() -> None:
+    assert list(wfm.profile(2.0, 0, 4)(np.array([0.0, 3.0]))) == [2.0, 2.0]
+    assert list(wfm.profile([4, 3], 0, 4)(np.array([0.0, 2.0, 4.0]))) == [4, 3.5, 3]
+    gable = wfm.profile([2, 3, 2], 0, 4)(np.array([0.0, 1.0, 2.0, 4.0]))
+    assert list(gable) == [2, 2.5, 3, 2]
+
+
+def test_volume_blocks_from_the_side_and_from_above() -> None:
+    """A garage 2-4 m in front of the south wall, 3 m high: seen from the
+    wall, it blocks up to its top at its near side."""
+    b = _house()
+    b.volumes.append(
+        wfm.place_volume(
+            b, {"facing": 180, "along": [-2, 2], "out": [2, 4], "top": 3.0}
+        )
+    )
+    vol = b.volumes[0]
+    assert (vol.u0, vol.u1, vol.v0, vol.v1) == pytest.approx((-9.0, -7.0, -2.0, 2.0))
+    a, top = b.solid(-5.0, 0.0, 1.0, np.array([180.0, 0.0]))[0]
+    assert a[0] == pytest.approx(math.degrees(math.atan2(-1.0, 2.0)), abs=0.5)
+    assert top[0] == pytest.approx(math.degrees(math.atan2(2.0, 2.0)), abs=0.5)
+    assert a[1] > top[1]  # looking north: missed
+    # one that reaches the lower limit raises it; the upper limit stays
+    lower, upper, floating = wfm.merge_solid(
+        np.array([0.0, 0.0]), np.array([60.0, 60.0]), [(a, top)]
+    )
+    assert lower[0] == pytest.approx(top[0]) and lower[1] == 0.0
+    assert list(upper) == [60.0, 60.0] and not floating.any()
+
+
+def test_floating_band_keeps_the_sunnier_gap() -> None:
+    """A roof slab seen from below with open sky above and below it: the gap
+    the sun passes through stays, the other is closed."""
+    a, b = np.full(3, 20.0), np.full(3, 30.0)
+    sun = (np.array([0.0, 32.0, np.nan]), np.array([15.0, 60.0, np.nan]))
+    lower, upper, lost = wfm.merge_solid(
+        np.full(3, 5.0), np.full(3, 70.0), [(a, b)], sun
+    )
+    assert list(lower) == [5.0, 30.0, 5.0]  # sun low; sun high; never sun
+    assert list(upper) == [20.0, 70.0, 20.0]
+    assert not lost.any()
+    # sun on both sides: the bigger share stays, and the loss is reported
+    lower, upper, lost = wfm.merge_solid(
+        np.array([5.0]),
+        np.array([70.0]),
+        [(a[:1], b[:1])],
+        (np.array([10.0]), np.array([65.0])),
+    )
+    assert (lower[0], upper[0], lost[0]) == (30.0, 70.0, True)
+    # with the house roof just above it, it joins the upper limit
+    lower, upper, lost = wfm.merge_solid(
+        np.array([5.0]), np.array([28.0]), [(a[:1], b[:1])]
+    )
+    assert (upper[0], lost[0]) == (20.0, False)

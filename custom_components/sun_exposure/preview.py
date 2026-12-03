@@ -1143,9 +1143,11 @@ class SkyChart:
             lo = [
                 opening.above.elevation_at(az) if opening.above else 0.0 for az in azs
             ]
+            # where the obstacle above reaches below the one beneath (e.g. a
+            # sensor under the eaves), the sky is closed: no area there
             hi = [
-                opening.below.elevation_at(az) if opening.below else self.el_max
-                for az in azs
+                max(lo_az, opening.below.elevation_at(az) if opening.below else 90.0)
+                for az, lo_az in zip(azs, lo, strict=True)
             ]
             poly = [
                 *zip(azs, lo, strict=True),

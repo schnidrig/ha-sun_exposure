@@ -780,8 +780,10 @@ While the sun is behind an obstacle, the source can't tell (`shaded`): it would
 see clouds where there's sunshine, and without the view, it would keep the
 fallback sensors from deciding. The calibration leaves those hours out too. For
 a sensor at a window, *Copy the view of a window* copies that window's view
-(changing the window later doesn't change the copy). The view covers fixed
-obstacles; trees that lose their leaves, or snow on the panels, still look like
+(changing the window later doesn't change the copy). The map script below
+(`tools/window_from_map.py`) can compute a view for a light sensor too, from
+where it sits in front of a wall, and for a PV string from its modules. The view
+covers fixed obstacles; trees that lose their leaves, or snow on the panels, still look like
 clouds.
 
 **What you get.** The detector's device has the **binary sensor** (named like
