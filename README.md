@@ -33,26 +33,32 @@ the integration knows them for every day.*
 Sun Exposure does one thing: it tells you when the sun shines in at each of
 your windows. It doesn't move your blinds.
 
-Many shading integrations try to be the whole automation, with tons of
-features, and still rarely meet the needs of a particular house and the
-people in it. Sun Exposure leaves that part to you and puts all its effort
-into the input. Its sensors know the real obstacles in front of every
+Many shading integrations try to manage everything from sun detection, to 
+presense detection, to managing the calendar, to automation, to watering the
+flowers. Tons of features, and still rarely meeting the needs of a particular
+house and the people in it. Sun Exposure is one module of many in your shading 
+solution. 
+
+Sun Exposure's sensors know the real obstacles in front of every
 window, so they're right on every day of the year: in December, when the low
 sun comes in under the balcony, as much as in August, when it only gets
-through a gap for an hour and a half. A simple rule on the sun's angles is
-right in one season and wrong in the next.
+through a gap for an hour and a half. A simple rule on the sun's angles, as many
+automation model the sun is right in one season and wrong in the next.
 
-Take it if you want really great window sensors. Then automate your blinds
+Use Sun Exposure if you want really great window sensors. Then automate your blinds
 with whatever you like best, from a plain automation to a blueprint or
 Node-RED, with input you can rely on.
+
+The base code of the integration has proven to be working well at an installation for
+more then ten years already.
 
 ## What you get
 
 For each window (or plant), one device with:
 
-- **Clear-sky sun**: on while the sun would shine in under a clear sky.
-- **Sunshine**: on while it actually does, once you give the window a sunshine
-  sensor (see below).
+- **Clear-sky sun** binary sensor: on while the sun would shine in under a clear sky.
+- **Sunshine** binary sensor: on while the sun actually does shin in 
+  ([see below](#is-the-sun-actually-shining)).
 - **A calendar** of the clear-sky periods, so automations can act *before* the sun
   arrives.
 - **Sensors** for when the sun comes next, until when it stays, and how many

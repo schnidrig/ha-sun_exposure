@@ -24,15 +24,11 @@ integration is one of them:
 
 Over a day the azimuth moves from east to west (in the northern hemisphere, through
 the south), and the elevation rises until midday and falls again. Home
-Assistant's `sun.sun` entity has both as attributes, `azimuth` and `elevation`;
-you can see them under Developer tools > States.
+Assistant's `sun.sun` entity has both as attributes, `azimuth` and `elevation`.
 
 Everything else in this documentation uses the same two angles, as seen from the window:
 the direction the window faces, the directions where the view changes, and the
 points on the edges of obstacles.
-
-The sensor treats the window as a single point (see [Measuring your window](#measuring-your-window)
-for what that means in practice).
 
 The pictures below describe one made-up window, "Living Room", facing south.
 
