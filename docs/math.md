@@ -1,0 +1,132 @@
+# The math
+
+For each opening, the sensor computes the elevation of the `above` and `below`
+limits at the sun's current azimuth, and turns on if the sun is between them.
+Below, **α** is the azimuth measured from straight out of the window
+(azimuth − `orientation`), and **ε** is an elevation as `sun.sun` reports it.
+
+## Profile angle
+
+The **profile angle ε′** is the sun's elevation as it appears in a side view of
+the window. Take the line from the window to the sun, project it onto the
+vertical plane perpendicular to the window wall, and measure that line's angle
+above the horizontal:
+
+$$\tan\varepsilon' = \frac{\tan\varepsilon}{\cos\alpha}$$
+
+Straight out of the window ($\alpha = 0$) it equals the elevation; towards the
+sides it's larger. A horizontal edge parallel to the window, such as a balcony,
+has the same profile angle in every direction, so the sun passes under it
+exactly when the sun's profile angle is smaller. In building shading design, the
+same angle is also called the vertical shadow angle.
+
+## Horizon and horizontal line
+
+- **Horizon** (one point without `azimuth`): the limit is the point's elevation,
+  the same in every direction.
+- **Horizontal line** (one point with `azimuth`): the limit keeps the point's
+  profile angle $\varepsilon'$. At azimuth $\alpha$ its elevation is
+  $\tan\varepsilon = \cos\alpha \cdot \tan\varepsilon'$.
+
+## Inclined line
+
+![3D construction: the window, a horizontal plane at window height, and a vertical plane parallel to the window wall at distance p. An inclined edge in that plane slopes at angle γ. Straight out, the edge is at height h₀ and elevation ε₀. At azimuth α, the point on the edge is a distance l along the plane, at height h′; seen from the window it has the true elevation ε over the horizontal distance r, and seen from the side the profile angle ε′ over the distance p.](math.svg)
+
+Assume the edge lies in a vertical plane parallel to the window wall, at
+distance $p$. The edge slopes at angle $\gamma$ within that plane.
+
+1. A point on the edge seen at azimuth $\alpha$ lies a distance
+   $l = p \cdot \tan\alpha$ along the plane.
+2. Over that distance, the edge drops by
+   $h_\gamma = l \cdot \tan\gamma = p \cdot \tan\gamma \cdot \tan\alpha$.
+3. Straight out, the edge is at height $h_0 = p \cdot \tan\varepsilon_0$. At the
+   point, it is at height $h' = p \cdot \tan\varepsilon'$, because seen from the
+   side its height is measured over the distance $p$. With
+   $h_0 = h' + h_\gamma$, dividing by $p$ gives
+
+   $$\tan\varepsilon' = \tan\varepsilon_0 - \tan\gamma \cdot \tan\alpha$$
+
+   $p$ cancels out: you never need to know how far away the edge is.
+4. Two points $(\alpha_1, \varepsilon_1')$ and $(\alpha_2, \varepsilon_2')$ on the
+   edge must give the same $\varepsilon_0$, which gives the slope and the height
+   straight out:
+
+   $$\tan\gamma = \frac{\tan\varepsilon_1' - \tan\varepsilon_2'}{\tan\alpha_2 - \tan\alpha_1}
+   \qquad
+   \tan\varepsilon_0 = \tan\varepsilon_1' + \tan\gamma \cdot \tan\alpha_1$$
+
+   With `angle`, $\gamma$ is given directly, and one point is enough.
+5. The measured points are elevations, not profile angles. The point's true
+   elevation is measured over the horizontal distance $r = p / \cos\alpha$, so
+   $\tan\varepsilon = h' / r$ and $\tan\varepsilon' = h' / p$. That's the
+   conversion from the profile angle section, used in both directions: measured
+   points are converted to profile angles first, and the limit's profile angle
+   is converted back to an elevation to compare with the sun.
+
+A horizontal line is the special case $\gamma = 0$. The plane at distance
+$p = 1$ is the [view out of the window](describing-a-window.md#3-the-view-out-of-the-window-edges-as-lines):
+there, $x = \tan\alpha$ and $y = \tan\varepsilon'$, so step 3 is a straight line
+with slope $-\tan\gamma$. An edge that isn't parallel to the wall also appears as a
+straight line there, so two points still describe it exactly, but $\gamma$ is then
+its slope as seen from the window, not its real pitch.
+
+## How the code computes it: great circles
+
+The derivation explains what you see through the window, but its formulas
+contain $\tan\alpha$ and $1/\cos\alpha$, which break down at 90° from the
+orientation, looking along the wall. The code uses an equivalent form without
+them.
+
+A straight edge and the window lie in one plane, and that plane cuts the sky in a
+great circle. In window coordinates ($x$ along the wall towards larger azimuths,
+$y$ straight out, $z$ up), the direction to azimuth $\alpha$ and elevation
+$\varepsilon$ is the unit vector
+
+$$\vec d(\alpha, \varepsilon) = (\cos\varepsilon \sin\alpha,\ \cos\varepsilon \cos\alpha,\ \sin\varepsilon)$$
+
+The plane's normal is the cross product of two directions in it:
+
+- two points: $\vec n = \vec d_1 \times \vec d_2$
+- one point and an `angle`: $\vec n = \vec d_1 \times (1, 0, -\tan\gamma)$, the
+  second vector being the edge's direction, parallel to the wall
+- horizontal line: $\vec n = \vec d_1 \times (1, 0, 0)$, the same with $\gamma = 0$
+
+![The window in its wall, with the axes x along the wall, y straight out and z up. An edge in front of the window slopes by the angle γ against a horizontal line along the wall. The vectors d₁ and d₂ point from the window to two points on the edge; together with the edge they span the plane through the window and the edge. The normal n = d₁ × d₂ stands at right angles to that plane.](great-circle.svg)
+
+A direction lies on the edge when $\vec d \cdot \vec n = 0$, which gives the
+edge's elevation at any azimuth:
+
+$$\tan\varepsilon = -\frac{n_x \sin\alpha + n_y \cos\alpha}{n_z}$$
+
+**Why great circles?** From the window you never see distances, only
+directions, and all directions together form a sphere around the window: the
+sky. A straight edge, however far away and whichever way it runs, lies on a
+great circle of that sphere. That has three consequences for the calculation:
+
+- **Two points are enough.** A great circle is fully described by its plane, and
+  a plane through the window by its normal $\vec n$. Two measured directions
+  determine it, $\vec n = \vec d_1 \times \vec d_2$, with no distance anywhere.
+  This is the vector form of "$p$ cancels out" in the derivation.
+- **One formula for every azimuth.** The sensor needs the edge's elevation at the
+  sun's azimuth, and on a great circle that's the single equation
+  $\vec d \cdot \vec n = 0$ solved above. A great circle crosses every compass
+  direction exactly once above the horizon, so there's always exactly one
+  answer. (Its other half, on the far side of the sky, is below the horizon; the
+  opening limits the edge to its own azimuths anyway.)
+- **No reference plane needed.** The derivation projects the sky onto the window
+  plane, where great circles become straight lines: that's why edges look
+  straight in the window view. But that projection sends directions along the
+  wall to infinity, which is where $\tan\alpha$ and $1/\cos\alpha$ break down. A
+  great circle is a property of the sky itself, so this form works in every
+  direction, gives the same edge as step 3 wherever both are defined, and doesn't
+  depend on the orientation: turning the coordinates about the vertical axis
+  doesn't change the plane.
+
+Only $n_z = 0$ is impossible: a vertical plane, an edge that would look vertical
+from the window, such as two points at the same azimuth. The configuration check
+rejects it. And a horizon, at a constant elevation, is a small circle rather than
+a great circle, which is why it isn't a straight edge and needs its own formula.
+
+In `exposure.py`, `direction` and `cross` build the vectors, `HorizontalEdge`
+and `InclinedEdge` set the normal, and `StraightEdge.elevation_at` applies the
+last formula.
