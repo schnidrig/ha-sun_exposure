@@ -1,5 +1,46 @@
 # Using it
 
+## What you get
+
+For each window (or plant), Home Assistant gets:
+
+- **Clear-sky sun**, a binary sensor that is **on while the sun would shine
+  in under a clear sky**, and **Sunshine**, on while it actually does: close
+  the blinds, or know when a room heats up.
+- **A [calendar](#calendar-when-the-sun-will-come)** of the clear-sky
+  periods, so automations can act *before* the sun arrives.
+- **[Clear-sky sensors](#clear-sky-sensors-when-until-when-and-how-long)**: when
+  the sun comes next, until when it stays, and how many hours today and
+  tomorrow; and **Sunshine today**, the hours it actually shone in so far.
+- **Two [preview images](#preview-the-view-out-of-the-window)** of the view out
+  of the window, like the ones in the [README](../README.md), to check the description against reality
+  and to show on a dashboard.
+
+They're grouped in one device per window, named after it. Give the device an
+area (its room) and it shows up there in Home Assistant, and in the overview
+dashboard.
+
+An [overview dashboard](#overview-dashboard) shows the images of all windows,
+without any configuration.
+
+#### Clear-sky sun or sunshine?
+
+Every entity's name starts with what it's based on:
+
+- **Clear-sky sun …** is computed from the window's geometry, as if the sky
+  were clear: *Clear-sky sun*, *Clear-sky sun next*, *Clear-sky sun until*,
+  *Clear-sky sun today*, *Clear-sky sun tomorrow*, and the calendar. It
+  knows the future, but not the clouds.
+- **Sunshine …** is what actually happens: *Sunshine* and *Sunshine today*.
+  Give the window a [sunshine sensor](#combining-with-real-sunshine) (such as
+  a [sunshine detector](sunshine-detector.md#sunshine-detector)) and they follow it. Without
+  one, they assume a clear sky and are the same as their clear-sky
+  counterparts, so automations can use them from the start and become
+  accurate once you add a sunshine sensor.
+
+*Clear-sky sun today* is the whole day's total, known in the morning;
+*Sunshine today* is the time so far, and grows during the day.
+
 *Clear-sky sun* works on its own; everything below builds on it.
 
 ## Calendar: when the sun will come
@@ -199,6 +240,20 @@ keep working.
 
 *Clear-sky sun* says when the sun *can* shine in. Whether it actually does
 depends on the clouds, which are the same for the whole house.
+
+**One sensor on the roof instead of one at every window.** Whether the sun can
+reach a window is geometry, and that's what this integration computes. Whether
+it's actually shining, or hiding behind clouds, is the same for the whole house.
+Combine the window sensors with a single brightness or sunshine sensor in a spot
+without obstacles, for example on the roof, and you get the same answer as a
+physical sensor at every corner of every window in the house: as precise as your
+window measurements, with no hardware at the windows, and with a forecast of
+when the sun will come that no physical sensor can give. No sensor on the roof? A
+good weather integration (sunshine, cloud cover) works too: a little less precise,
+because it describes your area rather than your roof, but still very good. And
+if you have a PV system, it already is a sensor on the roof: the integration's
+[sunshine detector](sunshine-detector.md#sunshine-detector) turns its strings, and any light
+sensors, into one. See below.
 
 **With a sunshine sensor in the window's options.** Choose any binary sensor
 that is on while the sun shines, such as a

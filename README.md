@@ -1,10 +1,10 @@
 # Sun Exposure for Home Assistant
 
 Know when the sun shines through each of your windows, without a sensor at a
-single one of them. `sun_exposure` describes what a window can see (the walls,
-the balcony, the neighbour's roof, the forest on the horizon) and computes, to
-the second, when the sun gets in: now, later today, and on any day ahead. It
-works for a [plant in the garden](docs/describing-a-window.md#plants-and-gardens) too.
+single one of them. Describe what a window can see (the walls, the balcony, the
+neighbour's roof, the forest on the horizon), and `sun_exposure` computes, to
+the second, when the sun gets in: now, later today, and on any day of the year.
+It works for a [plant in the garden](docs/describing-a-window.md#plants-and-gardens) too.
 
 ![Illustration of the view out of the example window on 21 December at 11:00: a snowy winter scene between two plastered walls. A concrete balcony hangs over the left part, the wooden overhang of the own roof slopes down across the top right. A neighbour's house stands on the right, its right end closer than its left, and a forest lies far away along the horizon. The low sun shines in a clear sky below the balcony.](docs/real-view.svg)
 
@@ -28,68 +28,52 @@ gets in only through the gap between the balcony and the roof, for about an
 hour and a half around noon. Different time of year, different sunny hours:
 the integration knows them for every day.*
 
+## One job, done well
+
+Sun Exposure does one thing: it tells you when the sun shines in at each of
+your windows. It doesn't move your blinds.
+
+Many shading integrations try to be the whole automation, with tons of
+features, and still rarely meet the needs of a particular house and the
+people in it. Sun Exposure leaves that part to you and puts all its effort
+into the input. Its sensors know the real obstacles in front of every
+window, so they're right on every day of the year: in December, when the low
+sun comes in under the balcony, as much as in August, when it only gets
+through a gap for an hour and a half. A simple rule on the sun's angles is
+right in one season and wrong in the next.
+
+Take it if you want really great window sensors. Then automate your blinds
+with whatever you like best, from a plain automation to a blueprint or
+Node-RED, with input you can rely on.
+
 ## What you get
 
-For each window (or plant), Home Assistant gets:
+For each window (or plant), one device with:
 
-- **Clear-sky sun**, a binary sensor that is **on while the sun would shine
-  in under a clear sky**, and **Sunshine**, on while it actually does: close
-  the blinds, or know when a room heats up.
-- **A [calendar](docs/using-it.md#calendar-when-the-sun-will-come)** of the clear-sky
-  periods, so automations can act *before* the sun arrives.
-- **[Clear-sky sensors](docs/using-it.md#clear-sky-sensors-when-until-when-and-how-long)**: when
-  the sun comes next, until when it stays, and how many hours today and
-  tomorrow; and **Sunshine today**, the hours it actually shone in so far.
-- **Two [preview images](docs/using-it.md#preview-the-view-out-of-the-window)** of the view out
-  of the window, like the one above, to check the description against reality
-  and to show on a dashboard.
+- **Clear-sky sun**: on while the sun would shine in under a clear sky.
+- **Sunshine**: on while it actually does, once you give the window a sunshine
+  sensor (see below).
+- **A calendar** of the clear-sky periods, so automations can act *before* the sun
+  arrives.
+- **Sensors** for when the sun comes next, until when it stays, and how many
+  hours it shines in today and tomorrow.
+- **Two preview images** of the view out of the window, like the ones above,
+  to check the description against reality.
 
-They're grouped in one device per window, named after it. Give the device an
-area (its room) and it shows up there in Home Assistant, and in the overview
-dashboard.
+Plus an [overview dashboard](#overview-dashboard) of all windows. Details in
+[Using it](docs/using-it.md).
 
-An [overview dashboard](docs/using-it.md#overview-dashboard) shows the images of all windows,
-without any configuration.
+## Is the sun actually shining?
 
-### Clear-sky sun or sunshine?
+Whether the sun can reach a window is geometry. Whether it's shining or hiding
+behind clouds is the same for the whole house, so a single sensor on the roof
+answers it for every window: a brightness sensor, or a weather integration.
 
-Every entity's name starts with what it's based on:
-
-- **Clear-sky sun …** is computed from the window's geometry, as if the sky
-  were clear: *Clear-sky sun*, *Clear-sky sun next*, *Clear-sky sun until*,
-  *Clear-sky sun today*, *Clear-sky sun tomorrow*, and the calendar. It
-  knows the future, but not the clouds.
-- **Sunshine …** is what actually happens: *Sunshine* and *Sunshine today*.
-  Give the window a [sunshine sensor](docs/using-it.md#combining-with-real-sunshine) (such as
-  a [sunshine detector](docs/sunshine-detector.md#sunshine-detector)) and they follow it. Without
-  one, they assume a clear sky and are the same as their clear-sky
-  counterparts, so automations can use them from the start and become
-  accurate once you add a sunshine sensor.
-
-*Clear-sky sun today* is the whole day's total, known in the morning;
-*Sunshine today* is the time so far, and grows during the day.
-
-**One sensor on the roof instead of one at every window.** Whether the sun can
-reach a window is geometry, and that's what this integration computes. Whether
-it's actually shining, or hiding behind clouds, is the same for the whole house.
-Combine the window sensors with a single brightness or sunshine sensor in a spot
-without obstacles, for example on the roof, and you get the same answer as a
-physical sensor at every corner of every window in the house: as precise as your
-window measurements, with no hardware at the windows, and with a forecast of
-when the sun will come that no physical sensor can give. No sensor on the roof? A
-good weather integration (sunshine, cloud cover) works too: a little less precise,
-because it describes your area rather than your roof, but still very good. And
-if you have a PV system, it already is a sensor on the roof: the integration's
-[sunshine detector](docs/sunshine-detector.md#sunshine-detector) turns its strings, and any light
-sensors, into one. See
-[Combining with real sunshine](docs/using-it.md#combining-with-real-sunshine).
-
-Documentation
-  - [Describing a window](docs/describing-a-window.md): how it works, the format, measuring, plants
-  - [Using it](docs/using-it.md): entities, calendar, sensors, preview images, dashboard, real sunshine
-  - [Sunshine detector](docs/sunshine-detector.md): sunshine from PV strings and light sensors
-  - [The math](docs/math.md)
-  - [Development](docs/development.md)
+If you have a PV system, you already have that sensor: the built-in
+[sunshine detector](docs/sunshine-detector.md) turns PV strings and light
+sensors into one. Tested against the sunshine measured by MeteoSwiss over two
+and a half years, it recognised 98% of the sunny periods, and took 6% of the
+cloudy ones for sunshine.
 
 ## Installation
 
@@ -102,15 +86,38 @@ folder of your Home Assistant configuration, and restart.
 
 Requires Home Assistant 2026.10 or later.
 
-## Quick start
+## Getting started
 
 1. [Install](#installation) the integration and restart Home Assistant.
-2. Read how a window is described: [openings](docs/describing-a-window.md#1-openings-where-the-view-changes),
-   [`above` and `below`](docs/describing-a-window.md#2-in-each-opening-above-and-below) and
-   [edges as lines](docs/describing-a-window.md#3-the-view-out-of-the-window-edges-as-lines).
-3. [Measure your window](docs/describing-a-window.md#measuring-your-window).
-4. [Add it in the UI](docs/describing-a-window.md#in-the-ui), and compare its
-   [preview image](docs/using-it.md#preview-the-view-out-of-the-window) with the real view.
+2. Read [how a window is described](docs/describing-a-window.md): the
+   directions it looks out in, and what blocks the sun from below and above in
+   each of them.
+3. [Measure your window](docs/describing-a-window.md#measuring-your-window):
+   with a phone app at the window, from the sun's position over the year, or
+   generated from your house plans and open map data, which
+   [Claude Code can do for you](docs/windows-with-claude-code.md).
+4. Add it under **Settings > Devices & Services > Add integration > Sun
+   Exposure**, and compare its
+   [preview image](docs/using-it.md#preview-the-view-out-of-the-window) with
+   the real view.
+
+## Overview dashboard
+
+Go to **Settings → Dashboards → Add dashboard** and pick **Sun Exposure** under
+*Community dashboards*: the views of all windows, what the sun does at each of
+them today, and a page per sunshine detector, grouped by floor or room. No YAML,
+no custom cards. [More about the dashboard](docs/using-it.md#overview-dashboard).
+
+## Documentation
+
+| Page | What's in it |
+|---|---|
+| [Describing a window](docs/describing-a-window.md) | How it works, the format of a window, measuring, map data, plants |
+| [Using it](docs/using-it.md) | All entities, the calendar, preview images, the dashboard, combining with real sunshine |
+| [Sunshine detector](docs/sunshine-detector.md) | Sunshine from PV strings and light sensors, calibration, thresholds, test results |
+| [Windows with Claude Code](docs/windows-with-claude-code.md) | Window definitions from your house plans, with an AI assistant |
+| [The math](docs/math.md) | Profile angle, inclined edges, great circles |
+| [Development](docs/development.md) | Tests, figures, the map script |
 
 ## License
 
