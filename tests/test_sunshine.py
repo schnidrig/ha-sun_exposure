@@ -47,6 +47,9 @@ ROOF_RATIO = "sensor.roof_performance_ratio"
 ROOF_RECALIBRATE = "button.roof_recalibrate"
 MAST = "binary_sensor.mast_sunshine"
 WINDOW_SUNSHINE = "binary_sensor.living_room_sunshine"
+# The first version's binary sensor, kept during the migration: a copy of
+# the window's Sunshine
+WINDOW_LEGACY = "binary_sensor.living_room"
 
 HISTORY = "custom_components.sun_exposure.sunshine.SunshineMonitor._async_history"
 CALIBRATE = "custom_components.sun_exposure.sunshine.detection.calibrate"
@@ -539,6 +542,54 @@ async def test_window_with_detector(hass: HomeAssistant) -> None:
     hass.states.async_set(FALLBACK, STATE_OFF)
     await hass.async_block_till_done()
     assert hass.states.get(WINDOW_SUNSHINE).state == STATE_OFF  # the fallback says so
+
+
+def _assert_legacy_is_sunshine(hass: HomeAssistant) -> None:
+    """The first version's sensor has the same state and attributes as
+    Sunshine; only its name (the window's) differs."""
+    sunshine = hass.states.get(WINDOW_SUNSHINE)
+    legacy = hass.states.get(WINDOW_LEGACY)
+    assert legacy.state == sunshine.state
+    assert legacy.attributes["friendly_name"] == "Living Room"
+
+    def without_name(state) -> dict:
+        return {k: v for k, v in state.attributes.items() if k != "friendly_name"}
+
+    assert without_name(legacy) == without_name(sunshine)
+
+
+async def test_window_legacy_sensor(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """The first version's sensor follows Sunshine in every state."""
+    sunny = "binary_sensor.sunny"
+    hass.states.async_set(sunny, STATE_ON)
+    entry = await _setup_window(hass, sunshine=sunny)
+    assert hass.states.get(WINDOW_LEGACY).state == STATE_ON
+    assert hass.states.get(WINDOW_LEGACY).attributes["device_class"] == "light"
+    _assert_legacy_is_sunshine(hass)
+    registry_entry = er.async_get(hass).async_get(WINDOW_LEGACY)
+    assert registry_entry.unique_id == "sun_exposure_Living Room"
+
+    for sky in (STATE_OFF, "unavailable", STATE_ON):
+        hass.states.async_set(sunny, sky)
+        await hass.async_block_till_done()
+        _assert_legacy_is_sunshine(hass)
+    assert hass.states.get(WINDOW_LEGACY).state == STATE_ON
+
+    _, end = entry.runtime_data.snapshot.current
+    freezer.move_to(end)
+    async_fire_time_changed(hass, end)
+    await hass.async_block_till_done()
+    assert hass.states.get(WINDOW_LEGACY).state == STATE_OFF
+    _assert_legacy_is_sunshine(hass)
+
+
+async def test_window_legacy_sensor_without_sunshine(hass: HomeAssistant) -> None:
+    """Without a sunshine sensor it's the same as Sunshine too (clear sky)."""
+    await _setup_window(hass)
+    assert hass.states.get(WINDOW_LEGACY).state == STATE_ON
+    _assert_legacy_is_sunshine(hass)
 
 
 # --------------------------------------------------------------------------

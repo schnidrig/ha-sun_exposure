@@ -16,6 +16,8 @@ WINDOW = WINDOW_SCHEMA({k: v for k, v in LIVING_ROOM.items() if k != "platform"}
 ENTITIES = {
     "binary_sensor.living_room_clear_sky_sun": "Living Room Clear-sky sun",
     "binary_sensor.living_room_sunshine": "Living Room Sunshine",
+    # The first version's binary sensor, kept during the migration
+    "binary_sensor.living_room": "Living Room",
     "calendar.living_room_clear_sky_sun": "Living Room Clear-sky sun",
     "image.living_room_view": "Living Room View",
     "image.living_room_wide_view": "Living Room Wide view",

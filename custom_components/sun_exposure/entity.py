@@ -3,11 +3,10 @@
 Each window (or plant) is one device, of the "service" kind, as it isn't
 hardware. Its entities are named after their function ("View", "Next
 sunlit"), and Home Assistant puts the device's name in front: "Living Room
-View". The binary sensor is the window's main entity and has no name of its
-own, so it's just "Living Room". These are the same entity IDs as before
-devices existed, and for existing entities Home Assistant keeps the IDs in
-its registry anyway. Users can give the device an area, which the overview
-dashboard groups by.
+View". Only the first version's binary sensor, kept during the migration
+(binary_sensor.LegacySunshineSensor), has no name of its own, so it's just
+"Living Room", as before devices existed. Users can give the device an
+area, which the overview dashboard groups by.
 
 A sunshine detector is a device too, identified by its config entry (its
 name may be the same as a window's), and so is each of its sources (PV

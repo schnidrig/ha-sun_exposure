@@ -69,6 +69,12 @@ Every entity's name starts with what it's based on:
 *Clear-sky sun today* is the whole day's total, known in the morning;
 *Sunshine today* is the time so far, and grows during the day.
 
+**Upgrading from the first version.** Its binary sensor, named just like the
+window (`binary_sensor.<name>`), is still there for now, with its entity ID
+and history: it is now a copy of *Sunshine* (the same as *Clear-sky sun* until
+you add a sunshine sensor). Move your automations to *Sunshine* or *Clear-sky
+sun*: it will go away in a later version.
+
 **One sensor on the roof instead of one at every window.** Whether the sun can
 reach a window is geometry, and that's what this integration computes. Whether
 it's actually shining, or hiding behind clouds, is the same for the whole house.

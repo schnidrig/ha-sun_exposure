@@ -41,6 +41,31 @@ async def test_yaml_window_is_imported(hass: HomeAssistant) -> None:
     assert ir.async_get(hass).async_get_issue(DOMAIN, "yaml_imported")
 
 
+async def test_first_version_sensor_is_kept(hass: HomeAssistant) -> None:
+    """The first version's sensor keeps its entity ID, even if renamed.
+
+    It was registered under the window's unique ID: the entry's legacy
+    sensor (a copy of Sunshine) takes over that registry entry.
+    """
+    registry = er.async_get(hass)
+    registry.async_get_or_create(
+        "binary_sensor",
+        DOMAIN,
+        UNIQUE_ID,
+        suggested_object_id="living_room_by_the_user",
+    )
+    await _start_with_yaml(hass)
+
+    [entry] = hass.config_entries.async_entries(DOMAIN)
+    legacy = registry.async_get("binary_sensor.living_room_by_the_user")
+    assert legacy.unique_id == UNIQUE_ID
+    assert legacy.config_entry_id == entry.entry_id
+    assert hass.states.get("binary_sensor.living_room_by_the_user").state == (
+        hass.states.get("binary_sensor.living_room_sunshine").state
+    )
+    assert hass.states.get("binary_sensor.living_room") is None
+
+
 async def test_already_imported_window_is_left_alone(hass: HomeAssistant) -> None:
     """On later starts the YAML window exists already: no second entry."""
     MockConfigEntry(

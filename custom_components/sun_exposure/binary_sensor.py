@@ -10,6 +10,11 @@ it:
   window without a sunshine sensor assumes a clear sky: its Sunshine is the
   same as its Clear-sky sun.
 
+During the migration from the first version, each window also keeps that
+version's binary sensor (LegacySunshineSensor): named just like the window
+and with its unique ID, so its entity ID (binary_sensor.<name>) and history
+carry on. It is a copy of Sunshine.
+
 Every sensor belongs to a config entry (a window set up in the UI, see
 config_flow.py). Windows still configured in YAML are imported into config
 entries at startup (async_setup_platform below) and get their sensors from
@@ -152,6 +157,9 @@ async def async_setup_entry(
             WindowSunshineSensor(
                 config, entry.runtime_data, config.get(CONF_SUNSHINE) or None
             ),
+            LegacySunshineSensor(
+                config, entry.runtime_data, config.get(CONF_SUNSHINE) or None
+            ),
         ]
     )
 
@@ -281,6 +289,36 @@ class WindowSunshineSensor(BinarySensorEntity):
                 self.hass, [self.sunshine], _sunshine_changed
             )
         )
+
+
+class LegacySunshineSensor(WindowSunshineSensor):
+    """The first version's binary sensor, kept during the migration.
+
+    The same state and attributes as Sunshine, but under the first version's
+    unique ID ("sun_exposure_<name>") and without a name of its own, so it's
+    named just like the window: Home Assistant links it to the existing
+    registry entry, and automations using binary_sensor.<name> keep working,
+    with its history. Remove it once nothing uses it any more.
+
+    Its own translation key keeps it off the dashboard (which shows
+    Sunshine).
+    """
+
+    _attr_translation_key = "legacy_sunshine"
+    # The window's main entity in the first version: named like its device
+    _attr_name = None
+
+    def __init__(
+        self,
+        config: Mapping[str, Any],
+        forecast: SunExposureForecast,
+        sunshine: str | None,
+    ) -> None:
+        """Initialize like Sunshine, with the first version's unique ID."""
+        super().__init__(config, forecast, sunshine)
+        # Keep this format: the first version's entities are registered under
+        # it, and changing it would create new entities and lose their history.
+        self._attr_unique_id = f"sun_exposure_{config[CONF_NAME]}"
 
 
 def _on_off(value: bool | None) -> str | None:

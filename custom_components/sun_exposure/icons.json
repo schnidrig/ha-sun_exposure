@@ -9,6 +9,12 @@
         "state": {
           "off": "mdi:weather-sunny-off"
         }
+      },
+      "legacy_sunshine": {
+        "default": "mdi:weather-sunny",
+        "state": {
+          "off": "mdi:weather-sunny-off"
+        }
       }
     },
     "sensor": {
