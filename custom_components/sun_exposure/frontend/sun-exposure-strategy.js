@@ -1,9 +1,9 @@
 /**
  * Dashboard strategy: an overview of all windows.
  *
- * Generates three pages, with one card per window: the flat views, the wide
- * views, and today's sun (sunshine now and today, and the clear-sky sun
- * today, next and until when).
+ * Generates three pages, with one card per window: today's sun (sunshine
+ * now and today, the clear-sky sun today, next and until when, and the
+ * clear-sky open limit), the flat views, and the wide views.
  * Then one page per sunshine detector: its verdict, its sunshine today, its
  * fallback sensors and
  * the last 24 hours, and for each of its sources (PV strings, light sensors)
@@ -45,6 +45,7 @@ const ROLES = {
   "sensor.clear_sky_sun_today": "clearSkyToday",
   "sensor.clear_sky_sun_next": "next",
   "sensor.clear_sky_sun_until": "until",
+  "sensor.clear_sky_open_limit": "openLimit",
   "sensor.sunshine_today": "sunshineToday",
 };
 
@@ -132,7 +133,8 @@ function picture(entity) {
  * window) and today so far, then those of the clear-sky sensors that are
  * enabled (all but "today" are disabled by default): the clear-sky sun
  * today, and when it comes next or, while it shines in, until when; never
- * both. Without Clear-sky sun, Sunshine stands in for it.
+ * both; and the clear-sky open limit. Without Clear-sky sun, Sunshine
+ * stands in for it.
  */
 function sunToday(window) {
   const tile = (entity, name) => ({ type: "tile", entity, name });
@@ -156,10 +158,20 @@ function sunToday(window) {
   }
   if (window.until)
     cards.push(when("on", tile(window.until, "Clear-sky sun until")));
-  return { type: "grid", columns: 4, square: false, cards };
+  if (window.openLimit)
+    cards.push(tile(window.openLimit, "Clear-sky open limit"));
+  return { type: "grid", columns: 5, square: false, cards };
 }
 
 const PAGES = [
+  {
+    title: "Today",
+    path: "today",
+    icon: "mdi:sun-clock",
+    card: (window) => (window.clearSky || window.sunshine) && sunToday(window),
+    rows: true,
+    empty: `No windows to show. ${ADD_WINDOW}.`,
+  },
   {
     title: "Views",
     path: "views",
@@ -173,14 +185,6 @@ const PAGES = [
     icon: "mdi:panorama-wide-angle",
     card: (window) => window.wide && picture(window.wide),
     empty: `No images to show. ${ADD_WINDOW}, or enable its preview images.`,
-  },
-  {
-    title: "Today",
-    path: "today",
-    icon: "mdi:sun-clock",
-    card: (window) => (window.clearSky || window.sunshine) && sunToday(window),
-    rows: true,
-    empty: `No windows to show. ${ADD_WINDOW}.`,
   },
 ];
 
@@ -543,7 +547,7 @@ window.customStrategies.push({
   strategyType: "dashboard",
   name: "Sun Exposure",
   description:
-    "All your windows: the views out of them, and today's sun; and a page " +
+    "All your windows: today's sun, and the views out of them; and a page " +
     "per sunshine detector.",
   documentationURL:
     "https://github.com/schnidrig/ha-sun_exposure#overview-dashboard",

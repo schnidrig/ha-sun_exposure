@@ -148,15 +148,16 @@ and pick **Sun Exposure** under *Community dashboards*. You don't need to write
 YAML or install custom cards. The dashboard has three pages for the windows,
 and one per [sunshine detector](sunshine-detector.md#sunshine-detector):
 
+- **Today** (the first page): one row per window: whether the sun shines in
+  now (*Sunshine*) and how long it has today (*Sunshine today*), from the
+  [clear-sky sensors](#clear-sky-sensors-when-until-when-and-how-long) how long
+  it would today and when the sun comes next, or, while it shines in, until
+  when, and the [clear-sky open limit](#clear-sky-open-limit-how-far-the-sun-reaches-in).
+  Of the clear-sky sensors, only *Clear-sky sun today* is enabled by
+  default: enable the others you want to see, and the page shows them.
 - **Views:** the [flat view](#preview-the-view-out-of-the-window) of every
   window and plant, sorted by name.
 - **Wide views:** their wide-angle views, and the sky charts.
-- **Today:** one row per window: whether the sun shines in now (*Sunshine*)
-  and how long it has today (*Sunshine today*), and from the
-  [clear-sky sensors](#clear-sky-sensors-when-until-when-and-how-long) how long
-  it would today and when the sun comes next, or, while it shines in, until
-  when. Of the clear-sky sensors, only *Clear-sky sun today* is enabled by
-  default: enable the others you want to see, and the page shows them.
 - **One page per sunshine detector**, named after it: whether the sun shines,
   how long it has shone today, a **Sources and settings** tile that opens the detector on the integration
   page (its sources, *Add PV string*, *Add light sensor*; for
