@@ -63,6 +63,8 @@ For each window (or plant), one device with:
   arrives.
 - **Sensors** for when the sun comes next, until when it stays, and how many
   hours it shines in today and tomorrow.
+- **Clear-sky open limit**: how far a blind may stay open so that the sun
+  reaches no further into the room than you allow.
 - **Two preview images** of the view out of the window, like the ones above,
   to check the description against reality.
 

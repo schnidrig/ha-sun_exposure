@@ -27,6 +27,12 @@ A limit has one of three shapes, chosen by the points that describe it:
 - InclinedEdge (two points, or one point with an `angle`): any straight edge,
   such as the edge of a roof.
 
+Optionally, a window also has heights (glass, sill, the depth the sun may
+reach into the room) and each edge that limits from above a distance from
+the glass. From these, open_limit() says how much of the glass, from the
+bottom, may stay uncovered so that direct sun reaches at most that depth
+(docs/math.md, "Clear-sky open limit").
+
 Horizontal and inclined edges are both straight edges. Seen from the window, a
 straight edge lies on a great circle of the sky: the plane through the window
 and the edge cuts the sky along it. StraightEdge stores the normal vector of
@@ -197,6 +203,14 @@ class InclinedEdge(StraightEdge):
         super().__init__(orientation, cross(towards_first, other))
 
 
+def _distance(points: Sequence[Point] | None) -> float | None:
+    """The `distance` on the first point of a limit, if any."""
+    if not points:
+        return None
+    distance = points[0].get("distance")
+    return None if distance is None else float(distance)
+
+
 def make_limit(points: Sequence[Point] | None, orientation: float) -> Limit | None:
     """Turn the configured points of a limit into a Limit (None if not given)."""
     if not points:
@@ -209,6 +223,39 @@ def make_limit(points: Sequence[Point] | None, orientation: float) -> Limit | No
     return HorizontalEdge(orientation, first["azimuth"], first["elevation"])
 
 
+def profile_angle(orientation: float, azimuth: float, elevation: float) -> float | None:
+    """The sun's profile angle (degrees): its elevation seen from the side.
+
+    tan ε′ = tan ε / cos α, with α the azimuth relative to straight out
+    (docs/math.md). None while the sun is 90° or more to the side (behind
+    the wall), where it isn't defined.
+    """
+    a, e = math.radians(azimuth - orientation), math.radians(elevation)
+    if math.cos(a) <= _EPSILON:
+        return None
+    return math.degrees(math.atan2(math.sin(e), math.cos(e) * math.cos(a)))
+
+
+@dataclass(frozen=True)
+class Heights:
+    """A window's heights, in metres, for the open limit.
+
+    glass, sill: height of the glass, and of its bottom above the floor
+    (None: not given). depth: how far direct sun may reach into the room;
+    measuring: the height at which that depth is measured (0: the floor).
+    """
+
+    glass: float | None = None
+    sill: float | None = None
+    depth: float = 0.0
+    measuring: float = 0.0
+
+    @property
+    def complete(self) -> bool:
+        """Whether the glass and sill heights are known."""
+        return self.glass is not None and self.sill is not None
+
+
 @dataclass(frozen=True)
 class Opening:
     """A range of azimuths with the same obstacles, from `start` to the next one."""
@@ -216,6 +263,8 @@ class Opening:
     start: float
     above: Limit | None = None  # blocks the sun from below
     below: Limit | None = None  # blocks the sun from above
+    # Horizontal distance from the glass to the `below` edge (metres), if given
+    below_distance: float | None = None
 
     def admits(self, azimuth: float, elevation: float) -> bool:
         """Is a sun at (azimuth, elevation) between this opening's limits?
@@ -245,6 +294,7 @@ class SunExposure:
                     start=opening["azimuth"],
                     above=make_limit(opening.get("above"), self.orientation),
                     below=make_limit(opening.get("below"), self.orientation),
+                    below_distance=_distance(opening.get("below")),
                 )
                 for opening in config["openings"]
             ),
@@ -253,6 +303,87 @@ class SunExposure:
         self._starts = [opening.start for opening in self.openings]
         if self._starts[-1] - self._starts[0] > 360:
             raise ValueError("the openings span more than 360°")
+        self.heights = Heights(
+            glass=config.get("glass_height"),
+            sill=config.get("sill_height"),
+            depth=config.get("depth") or 0.0,
+            measuring=config.get("measuring_height") or 0.0,
+        )
+        self._check_edges_above_glass()
+
+    def _check_edges_above_glass(self) -> None:
+        """An edge from above with a distance must lie above the glass.
+
+        Measured from the bottom of the glass (the worst case), the edge is
+        p · tan ε′ above it, where ε′ is its profile angle. That's checked at
+        both ends of its opening (ε′ changes monotonically in between).
+        """
+        glass = self.heights.glass
+        if glass is None:
+            return
+        for opening, end in zip(self.openings, self._starts[1:], strict=False):
+            if opening.below is None or opening.below_distance is None:
+                continue
+            for azimuth in (opening.start, end):
+                height = self._edge_height(opening, azimuth)
+                if height is not None and height < glass - 1e-6:
+                    raise ValueError(
+                        f"the edge from above of the opening at {opening.start:g}° is"
+                        f" only {height:.2f} m above the bottom of the glass at"
+                        f" {azimuth:g}°, but the glass is {glass:g} m high; check"
+                        " its distance, or the glass height"
+                    )
+
+    def _edge_height(self, opening: Opening, azimuth: float) -> float | None:
+        """Height of an opening's `below` edge above the bottom of the glass,
+        seen at an azimuth (None if it can't be told)."""
+        if opening.below is None or opening.below_distance is None:
+            return None
+        # Not exactly along the wall, where the profile angle isn't defined
+        delta = max(-89.9, min(89.9, azimuth - self.orientation))
+        edge = profile_angle(
+            0, delta, opening.below.elevation_at(self.orientation + delta)
+        )
+        if edge is None:
+            return None
+        return opening.below_distance * math.tan(math.radians(edge))
+
+    def profile_angle(self, azimuth: float, elevation: float) -> float | None:
+        """The sun's profile angle relative to the window (None: behind it)."""
+        return profile_angle(self.orientation, azimuth, elevation)
+
+    def open_limit(self, azimuth: float, elevation: float) -> float:
+        """How much of the glass, from the bottom, may stay uncovered (in %)
+        so that direct sun reaches at most `depth` into the room.
+
+        100 while the sun doesn't shine in, or stays within the depth (e.g.
+        a balcony already shades the upper glass). Without the glass and
+        sill heights, the whole glass counts as lit: 0 while the sun shines
+        in. docs/math.md explains the geometry.
+        """
+        if not self.is_sunlit(azimuth, elevation):
+            return 100.0
+        heights = self.heights
+        sun = self.profile_angle(azimuth, elevation)
+        if not heights.complete or sun is None:
+            return 0.0
+        assert heights.glass is not None and heights.sill is not None
+        tan_sun = math.tan(math.radians(sun))
+        # The lit part of the glass, from its bottom: up to the shadow line
+        # of the edge from above, at most the whole glass.
+        lit = heights.glass
+        opening = self.opening_at(azimuth)
+        edge = None if opening is None else self._edge_height(opening, azimuth)
+        if opening is not None and edge is not None:
+            assert opening.below_distance is not None
+            shadow = edge - opening.below_distance * tan_sun
+            lit = min(lit, max(shadow, 0.0))
+        # Sun entering at height h reaches the measuring height at a depth of
+        # (h - measuring) / tan ε′: at most `depth` up to this height.
+        allowed = heights.measuring + heights.depth * tan_sun
+        if heights.sill + lit <= allowed:
+            return 100.0
+        return min(max((allowed - heights.sill) / heights.glass * 100, 0.0), 100.0)
 
     def opening_at(self, azimuth: float) -> Opening | None:
         """Return the opening the azimuth falls into, or None outside the view.

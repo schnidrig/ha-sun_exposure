@@ -130,3 +130,54 @@ a great circle, which is why it isn't a straight edge and needs its own formula.
 In `exposure.py`, `direction` and `cross` build the vectors, `HorizontalEdge`
 and `InclinedEdge` set the normal, and `StraightEdge.elevation_at` applies the
 last formula.
+
+## Clear-sky open limit
+
+With the window's [heights](describing-a-window.md#heights-and-depth-optional),
+the sensor also says how much of the glass, from the bottom, may stay
+uncovered. All heights are measured from the bottom of the glass unless
+said otherwise, and $\varepsilon'$ is the sun's profile angle.
+
+**The shadow line.** An edge from above at the horizontal distance $p$ with
+profile angle $\varepsilon'_\text{edge}$ (seen from the bottom of the glass)
+is $p \cdot \tan\varepsilon'_\text{edge}$ above it. Its shadow on the glass
+lies $p \cdot \tan\varepsilon'$ lower, so the glass is lit up to
+
+$$h_\text{lit} = p \cdot (\tan\varepsilon'_\text{edge} - \tan\varepsilon')$$
+
+at most the whole glass, at least nothing. Without a `distance`, the whole
+glass counts as lit.
+
+**How far the sun reaches.** Sun that enters at a height $h$ above the floor
+comes down to the measuring height $m$ at a depth of
+$(h - m) / \tan\varepsilon'$ into the room. For that to be at most the depth
+$D$, $h$ may be at most
+
+$$h_\text{allowed} = m + D \cdot \tan\varepsilon'$$
+
+above the floor. If the highest lit point, sill + $h_\text{lit}$, is no
+higher, the limit is 100 %. Otherwise the blind has to come down to
+$h_\text{allowed}$:
+
+$$\text{open limit} = \frac{h_\text{allowed} - \text{sill}}{\text{glass}} \cdot 100\,\%$$
+
+clamped to 0–100 %. Seen from the side, this is all in the vertical plane
+perpendicular to the wall, which is why the profile angle and not the
+elevation counts.
+
+**An example.** A south window under a balcony 2 m deep whose edge is at
+50°: it is $2 \cdot \tan 50° = 2.38$ m above the bottom of the glass. The
+glass is 2 m high, 0.5 m above the floor, and the sun may reach 1 m into the
+room, measured on the floor. With the sun straight out:
+
+| Sun | Lit up to | Allowed up to | Open limit |
+|---|---|---|---|
+| 20° | 1.66 m | 0.36 m | 0 % (below the sill) |
+| 30° | 1.23 m | 0.58 m | 3.9 % |
+| 40° | 0.71 m | 0.84 m | 17 % |
+| 45° | 0.38 m | 1.00 m | 100 % (0.88 m ≤ 1.00 m) |
+| 55° | | | 100 % (above the balcony: no sun) |
+
+`SunExposure.open_limit` in `exposure.py` computes it, and
+`_check_edges_above_glass` rejects an edge with a distance that would lie
+below the top of the glass.

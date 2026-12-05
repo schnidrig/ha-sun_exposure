@@ -14,6 +14,11 @@ forecast.
 It also keeps a Snapshot of the present: the running period, the next one,
 and today's and tomorrow's periods. A timer refreshes it exactly when a
 period starts or ends, and at midnight, and then notifies the entities.
+
+And, once a minute, the geometry of the sun right now (Now): its profile
+angle relative to the window and the clear-sky open limit, for the sensors
+that follow the sun continuously. They write a new state only when the value
+has moved enough, to keep the recorder small.
 """
 
 from __future__ import annotations
@@ -29,7 +34,10 @@ import astral.sun
 
 from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
-from homeassistant.helpers.event import async_track_point_in_utc_time
+from homeassistant.helpers.event import (
+    async_track_point_in_utc_time,
+    async_track_time_interval,
+)
 from homeassistant.helpers.sun import get_astral_observer
 import homeassistant.util.dt as dt_util
 
@@ -44,6 +52,9 @@ LOOKAHEAD_DAYS = 7
 
 # Forget cached days beyond this many, to keep memory bounded
 MAX_CACHED_DAYS = 400
+
+# How often the sun's current geometry (Now) is recomputed
+NOW_INTERVAL = timedelta(minutes=1)
 
 # Margin around sunrise and sunset. astral's sunrise is when the top of the
 # sun reaches the horizon, a little before its centre is above it (which is
@@ -66,6 +77,18 @@ class Snapshot:
         return sum((end - start for start, end in periods), timedelta())
 
 
+@dataclass(frozen=True)
+class Now:
+    """The sun's geometry for the window at one moment.
+
+    profile_angle: degrees, None while the sun is behind the wall;
+    open_limit: % of the glass that may stay uncovered (100: no sun in).
+    """
+
+    profile_angle: float | None = None
+    open_limit: float = 100.0
+
+
 class SunExposureForecast:
     """The sunlit periods of one window, computed ahead and cached."""
 
@@ -79,6 +102,9 @@ class SunExposureForecast:
         self._listeners: list[Callable[[], None]] = []
         self._cancel_timer: CALLBACK_TYPE | None = None
         self._cancel_location: CALLBACK_TYPE | None = None
+        self.now = Now()
+        self._now_listeners: list[Callable[[], None]] = []
+        self._cancel_now: CALLBACK_TYPE | None = None
 
     async def async_start(self) -> None:
         """Compute the first snapshot, and recompute if the location changes."""
@@ -92,6 +118,10 @@ class SunExposureForecast:
             EVENT_CORE_CONFIG_UPDATE, _location_changed
         )
         await self.async_refresh()
+        self.update_now()
+        self._cancel_now = async_track_time_interval(
+            self.hass, self.update_now, NOW_INTERVAL
+        )
 
     @callback
     def async_stop(self) -> None:
@@ -100,6 +130,33 @@ class SunExposureForecast:
         if self._cancel_location is not None:
             self._cancel_location()
             self._cancel_location = None
+        if self._cancel_now is not None:
+            self._cancel_now()
+            self._cancel_now = None
+
+    @callback
+    def update_now(self, _now: datetime | None = None) -> None:
+        """Recompute the sun's current geometry and tell its listeners."""
+        azimuth, elevation = sun_position(get_astral_observer(self.hass))(
+            dt_util.utcnow()
+        )
+        self.now = Now(
+            profile_angle=self.exposure.profile_angle(azimuth, elevation),
+            open_limit=self.exposure.open_limit(azimuth, elevation),
+        )
+        for update in list(self._now_listeners):
+            update()
+
+    @callback
+    def async_add_now_listener(self, update: Callable[[], None]) -> CALLBACK_TYPE:
+        """Call `update` once a minute, after Now is recomputed."""
+        self._now_listeners.append(update)
+
+        @callback
+        def remove() -> None:
+            self._now_listeners.remove(update)
+
+        return remove
 
     @callback
     def async_add_listener(self, update: Callable[[], None]) -> CALLBACK_TYPE:

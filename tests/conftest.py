@@ -29,6 +29,18 @@ def forecast_sensors_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+@pytest.fixture
+def now_sensors_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Create the profile angle and sun-beyond-depth entities enabled."""
+    from custom_components.sun_exposure.binary_sensor import (
+        ClearSkySunBeyondDepthSensor,
+    )
+    from custom_components.sun_exposure.sensor import ProfileAngleSensor
+
+    for cls in (ProfileAngleSensor, ClearSkySunBeyondDepthSensor):
+        monkeypatch.setattr(cls, "_attr_entity_registry_enabled_default", True)
+
+
 @pytest.fixture(autouse=True)
 def winter_morning(freezer) -> None:
     """Start every test at 10:00 on 21 December at the test instance's home.

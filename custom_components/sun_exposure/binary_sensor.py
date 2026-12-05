@@ -152,8 +152,53 @@ async def async_setup_entry(
             WindowSunshineSensor(
                 config, entry.runtime_data, config.get(CONF_SUNSHINE) or None
             ),
+            ClearSkySunBeyondDepthSensor(config, entry.runtime_data),
         ]
     )
+
+
+class ClearSkySunBeyondDepthSensor(BinarySensorEntity):
+    """On while direct sun would reach further into the room than the
+    window's depth: while the clear-sky open limit is below 100 %.
+
+    Pure geometry, for integrations that take a binary input. Follows the
+    forecast's minute updates (coordinator.Now); disabled by default.
+    """
+
+    _attr_should_poll = False
+    _attr_has_entity_name = True
+    _attr_translation_key = "clear_sky_sun_beyond_depth"
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(
+        self, config: Mapping[str, Any], forecast: SunExposureForecast
+    ) -> None:
+        """Initialize from a validated window config and its forecast."""
+        self._attr_device_info = window_device(config[CONF_NAME])
+        self._attr_unique_id = (
+            f"sun_exposure_{config[CONF_NAME]}_clear_sky_sun_beyond_depth"
+        )
+        self.forecast = forecast
+        self._written = self._value()
+
+    def _value(self) -> bool:
+        return self.forecast.now.open_limit < 100
+
+    @property
+    def is_on(self) -> bool:
+        """Whether the sun would reach beyond the depth."""
+        return self._written
+
+    @callback
+    def _now_changed(self) -> None:
+        if (value := self._value()) != self._written:
+            self._written = value
+            self.async_write_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the forecast's minute updates."""
+        self._written = self._value()
+        self.async_on_remove(self.forecast.async_add_now_listener(self._now_changed))
 
 
 class ClearSkySunSensor(BinarySensorEntity):

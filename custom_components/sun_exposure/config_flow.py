@@ -114,6 +114,7 @@ from .const import (
 from .detection import CALIBRATION_MIN_HOURS
 from .exposure import make_limit
 from .schema import (
+    HEIGHT_KEYS,
     LUX_SCHEMA,
     PV_SCHEMA,
     SUNSHINE_OPTIONS_SCHEMA,
@@ -145,6 +146,15 @@ SHAPES = [
     SHAPE_INCLINED_POINTS,
     SHAPE_INCLINED_ANGLE,
 ]
+
+
+# The window's heights, in the options (a collapsed section)
+SECTION_HEIGHTS = "heights"
+METRES = NumberSelector(
+    NumberSelectorConfig(
+        min=0, max=100, step=0.01, unit_of_measurement="m", mode=NumberSelectorMode.BOX
+    )
+)
 
 
 def _degrees(minimum: float, maximum: float) -> NumberSelector:
@@ -961,12 +971,14 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
         details = ""
         if user_input is not None:
             description = user_input.get(CONF_DESCRIPTION, "").strip()
+            heights = user_input.get(SECTION_HEIGHTS) or {}
             try:
                 window = WINDOW_SCHEMA(
                     {
                         CONF_NAME: current[CONF_NAME],
                         CONF_ORIENTATION: user_input[CONF_ORIENTATION],
                         CONF_OPENINGS: user_input[CONF_OPENINGS],
+                        **{key: heights.get(key) for key in HEIGHT_KEYS},
                     }
                 )
             except vol.Invalid as err:
@@ -982,9 +994,11 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                         CONF_ORIENTATION: window[CONF_ORIENTATION],
                         CONF_OPENINGS: window[CONF_OPENINGS],
                         CONF_SUNSHINE: user_input.get(CONF_SUNSHINE) or "",
+                        # Stored even when cleared (None), to override entry.data
+                        **{key: window.get(key) for key in HEIGHT_KEYS},
                     }
                 )
-            current = {**current, **user_input}
+            current = {**current, **user_input, **heights}
 
         return self.async_show_form(
             step_id="init",
@@ -1009,6 +1023,18 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                             "suggested_value": current.get(CONF_SUNSHINE) or None
                         },
                     ): BINARY_SENSOR,
+                    vol.Optional(SECTION_HEIGHTS): section(
+                        vol.Schema(
+                            {
+                                vol.Optional(
+                                    key,
+                                    description={"suggested_value": current.get(key)},
+                                ): METRES
+                                for key in HEIGHT_KEYS
+                            }
+                        ),
+                        {"collapsed": not any(current.get(k) for k in HEIGHT_KEYS)},
+                    ),
                 }
             ),
             errors=errors,

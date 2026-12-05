@@ -282,6 +282,24 @@
         },
         "data_description": {
           "sunshine": "A binary sensor that is on while the sun shines, such as a sunshine detector. It turns the window's \"Sunshine\" and \"Sunshine today\" into measurements: on while the sun can shine in and actually does, and how long it has done so today. Without one, they assume a clear sky, the same as \"Clear-sky sun\"."
+        },
+        "sections": {
+          "heights": {
+            "name": "Heights (optional, for the clear-sky open limit)",
+            "description": "How deep direct sun may reach into the room. Give each edge that limits from above a `distance:` on its first point, in the openings.",
+            "data": {
+              "glass_height": "Glass height",
+              "sill_height": "Sill height",
+              "depth": "Depth",
+              "measuring_height": "Measuring height"
+            },
+            "data_description": {
+              "glass_height": "Height of the glass, from its bottom to its top.",
+              "sill_height": "Height of the bottom of the glass above the floor.",
+              "depth": "How far direct sun may reach into the room, from the glass. 0: none.",
+              "measuring_height": "The height at which the depth is measured: 0 for the floor, about 0.75 for a desk."
+            }
+          }
         }
       },
       "sunshine_menu": {
@@ -601,6 +619,9 @@
       },
       "source_sunshine": {
         "name": "Sunshine"
+      },
+      "clear_sky_sun_beyond_depth": {
+        "name": "Clear-sky sun beyond depth"
       }
     },
     "sensor": {
@@ -636,6 +657,12 @@
       },
       "saturation": {
         "name": "Saturation"
+      },
+      "profile_angle": {
+        "name": "Profile angle"
+      },
+      "clear_sky_open_limit": {
+        "name": "Clear-sky open limit"
       }
     },
     "button": {

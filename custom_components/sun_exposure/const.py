@@ -19,6 +19,15 @@ CONF_ANGLE = "angle"  # slope of an inclined edge, instead of a second point
 CONF_DESCRIPTION = "description"  # free text about the window, may be multi-line
 CONF_NOTE = "note"  # free text on an opening or a point, may be multi-line
 
+# Optional window heights, for the clear-sky open limit (metres)
+CONF_GLASS_HEIGHT = "glass_height"  # height of the glass
+CONF_SILL_HEIGHT = "sill_height"  # bottom of the glass above the floor
+CONF_DEPTH = "depth"  # how far the sun may reach into the room
+CONF_MEASURING_HEIGHT = "measuring_height"  # where depth is measured (0: floor)
+# On the first point of a `below` limit: horizontal distance from the glass
+# to the edge (e.g. how far the balcony sticks out), metres
+CONF_DISTANCE = "distance"
+
 # Kind of entry: a window (no kind, for compatibility) or a sunshine detector
 CONF_KIND = "kind"
 KIND_SUNSHINE = "sunshine"

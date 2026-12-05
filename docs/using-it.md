@@ -12,6 +12,9 @@ For each window (or plant), Home Assistant gets:
 - **[Clear-sky sensors](#clear-sky-sensors-when-until-when-and-how-long)**: when
   the sun comes next, until when it stays, and how many hours today and
   tomorrow; and **Sunshine today**, the hours it actually shone in so far.
+- **A [clear-sky open limit](#clear-sky-open-limit-how-far-the-sun-reaches-in)**:
+  how much of the glass may stay uncovered so that the sun reaches no further
+  into the room than you allow, and the sun's profile angle.
 - **Two [preview images](#preview-the-view-out-of-the-window)** of the view out
   of the window, like the ones in the [README](../README.md), to check the description against reality
   and to show on a dashboard.
@@ -29,8 +32,9 @@ Every entity's name starts with what it's based on:
 
 - **Clear-sky sun …** is computed from the window's geometry, as if the sky
   were clear: *Clear-sky sun*, *Clear-sky sun next*, *Clear-sky sun until*,
-  *Clear-sky sun today*, *Clear-sky sun tomorrow*, and the calendar. It
-  knows the future, but not the clouds.
+  *Clear-sky sun today*, *Clear-sky sun tomorrow*, *Clear-sky open limit*,
+  *Clear-sky sun beyond depth*, and the calendar. It knows the future, but
+  not the clouds. (*Profile angle* is geometry too: where the sun is.)
 - **Sunshine …** is what actually happens: *Sunshine* and *Sunshine today*.
   Give the window a [sunshine sensor](#combining-with-real-sunshine) (such as
   a [sunshine detector](sunshine-detector.md#sunshine-detector)) and they follow it. Without
@@ -104,6 +108,37 @@ periods in its attributes `periods_today` and `periods_tomorrow`, as a list of
 
 ```yaml
 {{ state_attr('binary_sensor.living_room_clear_sky_sun', 'periods_tomorrow') | count }} sunny periods tomorrow
+```
+
+## Clear-sky open limit: how far the sun reaches in
+
+Three entities follow the sun continuously, recomputed once a minute:
+
+| Entity | Value | Enabled |
+|---|---|---|
+| `sensor.<name>_clear_sky_open_limit` | % of the glass, from the bottom, that may stay uncovered | yes |
+| `binary_sensor.<name>_clear_sky_sun_beyond_depth` | on while the open limit is below 100 % | no |
+| `sensor.<name>_profile_angle` | the sun's [profile angle](math.md#profile-angle), in degrees | no |
+
+The **open limit** is 100 % while the sun doesn't shine in, or stays within
+the window's `depth`. Otherwise it's how far a blind may stay open, measured
+from the bottom of the glass, so that direct sun reaches at most `depth`
+into the room (at `measuring_height`). It needs the window's
+[heights](describing-a-window.md#heights-and-depth-optional); without them
+it's 0 % whenever the sun shines in. It writes a new state only when the
+value changes by at least 1 %.
+
+The **profile angle** is the sun's elevation seen from the side of the
+window, the angle blind slats have to block. It's unavailable while the sun
+is behind the wall (90° or more to the side), and writes a new state when it
+changes by at least 0.5°.
+
+Like the other clear-sky entities, these are pure geometry: under clouds the
+sun reaches nowhere, so combine them with *Sunshine*. The integration only
+computes them; moving a blind is up to an automation or a blind controller.
+
+```yaml
+{{ states('sensor.living_room_clear_sky_open_limit') | float(100) }}
 ```
 
 ## Overview dashboard

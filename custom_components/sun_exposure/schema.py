@@ -17,6 +17,11 @@ Opening azimuths increase and may run below 0 or past 360, for a view across
 north (a window facing north: -90 to 90, or 270 to 450); the openings span at
 most 360 degrees.
 
+A window may also have heights, for the clear-sky open limit: `glass_height`,
+`sill_height`, `depth` and `measuring_height` (metres), and the first point
+of a `below` limit a `distance` (metres from the glass to the edge). None of
+them is needed for the other sensors.
+
 A window may have a `description`, and each opening and point a `note`: free
 text (possibly multi-line) for the user's own remarks, such as where or when a
 point was measured. The geometry ignores them; they're only carried along.
@@ -42,11 +47,15 @@ from .const import (
     CONF_ANGLE,
     CONF_AZIMUTH,
     CONF_BELOW,
+    CONF_DEPTH,
     CONF_DESCRIPTION,
+    CONF_DISTANCE,
     CONF_ELEVATION,
     CONF_FALLBACK,
+    CONF_GLASS_HEIGHT,
     CONF_KIND,
     CONF_LUX_FACTOR,
+    CONF_MEASURING_HEIGHT,
     CONF_MIN_ELEVATION,
     CONF_NOTE,
     CONF_OFF_DELAY,
@@ -58,6 +67,7 @@ from .const import (
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
     CONF_SATURATION,
+    CONF_SILL_HEIGHT,
     CONF_SUNSHINE,
     CONF_TILT,
     CONF_VIEW,
@@ -79,8 +89,16 @@ POINT_SCHEMA = vol.Schema(
         vol.Optional(CONF_AZIMUTH): VIEW_AZIMUTH,
         vol.Required(CONF_ELEVATION): vol.Coerce(float),
         vol.Optional(CONF_ANGLE): vol.Coerce(float),
+        # Only on the first point of a `below` limit: metres from the glass
+        vol.Optional(CONF_DISTANCE): vol.All(vol.Coerce(float), vol.Range(min=0.01)),
         vol.Optional(CONF_NOTE): TEXT,
     }
+)
+
+# Metres; None when the user cleared the field in the options
+METRES = vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100)))
+POSITIVE_METRES = vol.Any(
+    None, vol.All(vol.Coerce(float), vol.Range(min=0.01, max=100))
 )
 
 
@@ -131,7 +149,14 @@ WINDOW_FIELDS: dict[vol.Marker, Any] = {
     vol.Required(CONF_OPENINGS): vol.All(
         cv.ensure_list, [OPENING_SCHEMA], vol.Length(min=2)
     ),
+    # Optional heights, for the clear-sky open limit
+    vol.Optional(CONF_GLASS_HEIGHT): POSITIVE_METRES,
+    vol.Optional(CONF_SILL_HEIGHT): METRES,
+    vol.Optional(CONF_DEPTH): METRES,
+    vol.Optional(CONF_MEASURING_HEIGHT): METRES,
 }
+
+HEIGHT_KEYS = (CONF_GLASS_HEIGHT, CONF_SILL_HEIGHT, CONF_DEPTH, CONF_MEASURING_HEIGHT)
 
 
 def validate_geometry(config: dict[str, Any]) -> dict[str, Any]:
