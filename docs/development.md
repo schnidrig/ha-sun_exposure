@@ -1,5 +1,10 @@
 # Development
 
+Please don't open large pull requests. With AI, code is cheap; what counts
+is the idea and the design. Instead, open an issue with your idea or wish
+and let's talk about it. Once the design is settled, the implementation is
+the easy part. Pull requests for small bug fixes are welcome.
+
 ```bash
 uv venv && uv pip install -r requirements_dev.txt   # done by link-integration.sh
 .venv/bin/pytest
