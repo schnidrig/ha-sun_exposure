@@ -401,3 +401,90 @@ def test_floating_band_keeps_the_sunnier_gap() -> None:
         np.array([5.0]), np.array([28.0]), [(a[:1], b[:1])]
     )
     assert (upper[0], lost[0]) == (20.0, False)
+
+
+def _balcony_window(**spec):
+    """A south window under the balcony (1 m deep, underside 2.5 m) of the
+    test house, with its openings fitted."""
+    b = _house()
+    spec = {"name": "W", "facing": 180, "width": 1.2, "bottom": 0.3, "top": 2.2, **spec}
+    win = wfm.place_window(b, spec)
+    lo, hi = wfm.sun_range(47.0, 8.0, win.azimuths)
+    horizon = [{"azimuth": 80, "elevation": 3}, {"azimuth": 280, "elevation": 3}]
+    lower, upper = wfm.limits(win, b, None, None, 400, horizon, (lo, hi))
+    ops = wfm.openings(win.azimuths, lower, upper, lo, hi, 0.5, win.orientation)
+    config = {"name": "W", "orientation": win.orientation, "openings": ops}
+    return b, win, spec, config
+
+
+def test_heights_and_edge_distance() -> None:
+    """Glass and sill from the plans, and the balcony's distance from the
+    glass (1 m deep, the glass 0.1 m behind the wall's face)."""
+    b, win, spec, config = _balcony_window(room_floor=0.1, depth=1.5)
+    wfm.add_heights(config, win, b, spec, {"measuring_height": 0.75})
+    assert config["glass_height"] == 1.9
+    assert config["sill_height"] == 0.2
+    assert config["depth"] == 1.5
+    assert config["measuring_height"] == 0.75
+    assert list(config)[-1] == "openings"
+    ops = config["openings"]
+    straight_out = next(
+        o
+        for o, nxt in zip(ops, ops[1:], strict=False)
+        if o["azimuth"] <= 180 < nxt["azimuth"]
+    )
+    # straight out, the balcony's edge is 1.1 m from the glass
+    assert straight_out["below"][0]["distance"] == pytest.approx(1.1, abs=0.02)
+    # the integration takes it: every edge lies above the glass
+    ex = SunExposure(config)
+    assert ex.heights.glass == 1.9
+
+
+def test_no_heights_for_roof_windows_and_sensors() -> None:
+    b = _house()
+    b.pitch, b.ridge = 35.0, 6.0
+    sensor = wfm.place_window(
+        b, {"name": "Lux", "facing": 180, "out": 1.0, "height": 3.0}
+    )
+    config = {"name": "Lux", "orientation": 180.0, "openings": []}
+    wfm.add_heights(config, sensor, b, {}, {})
+    assert "glass_height" not in config
+
+
+def test_roof_window_keeps_its_own_horizon() -> None:
+    """The measured horizon of a roof window isn't lost (it used to land in
+    another field)."""
+    b = _house()
+    b.pitch, b.ridge = 35.0, 6.0
+    horizon = [{"azimuth": 120, "elevation": 10}, {"azimuth": 140, "elevation": 10}]
+    win = wfm.place_window(
+        b,
+        {
+            "name": "R",
+            "roof": 90,
+            "height": 4.0,
+            "width": 0.8,
+            "length": 1.0,
+            "horizon": horizon,
+        },
+    )
+    assert win.horizon == horizon
+    assert win.outside is False
+
+
+def test_volume_beside_the_ray_parallel_to_an_axis() -> None:
+    """Straight out of a wall the ray runs parallel to the house's axis: a
+    volume beside it must not block (it used to, at exactly that azimuth)."""
+    b = _house()
+    # a patio roof on the south wall, 3 to 6 m to the west of the window
+    b.volumes.append(
+        wfm.place_volume(
+            b, {"facing": 180, "along": [3.0, 6.0], "out": [0, 3.0], "top": 2.5}
+        )
+    )
+    az = np.array([179.75, 180.0, 180.25])
+    ((low, high),) = b.solid(-4.9, 0.0, 0.0, az)
+    assert np.all(low == np.inf) and np.all(high == -np.inf)
+    # and in front of the window it still blocks
+    ((low, high),) = b.solid(-4.9, -4.5, 0.0, az)
+    assert np.all(np.isfinite(low))

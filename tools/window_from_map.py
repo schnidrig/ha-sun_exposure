@@ -31,6 +31,11 @@ Where the numbers come from:
   direction, pitch, ridge height and how far the roof reaches can come from
   the lidar ("auto"); wall sizes, slabs and windows come from the plans.
 
+For windows in a wall it also writes the heights: glass and sill from the
+house file, and for each edge from above that the own building makes, its
+distance from the glass (from how differently the edge is seen from the
+bottom and from the top of the glass).
+
 A window isn't a point: each one is computed for a grid of points across its
 glass, and is on while the sun reaches any part of it ("take the worst case" in
 docs/describing-a-window.md).
@@ -541,10 +546,12 @@ class Building:
             for p, d, lo, hi in ((pu, du, vol.u0, vol.u1), (pv, dv, vol.v0, vol.v1)):
                 with np.errstate(divide="ignore", invalid="ignore"):
                     ta, tb = (lo - p) / d, (hi - p) / d
+                # parallel to this side: no limit inside the strip, a miss
+                # outside it (both ends at +inf, so t_in stays above t_out)
                 parallel = np.abs(d) < 1e-12
                 inside = lo <= p <= hi
                 ta = np.where(parallel, -np.inf if inside else np.inf, ta)
-                tb = np.where(parallel, np.inf if inside else -np.inf, tb)
+                tb = np.where(parallel, np.inf, tb)
                 t_in = np.maximum(t_in, np.minimum(ta, tb))
                 t_out = np.minimum(t_out, np.maximum(ta, tb))
             hit = (t_out > t_in) & (t_in > 0)
@@ -959,6 +966,7 @@ class Window:
     outside: bool = False  # a point outside the walls (a sensor): they block it
     floating: Any = None  # azimuths where a volume floats between the limits
     horizon: list[dict] = field(default_factory=list)  # measured from the window
+    glass: tuple[float, float] | None = None  # a wall window: bottom, top of glass
 
 
 def place_window(b: Building, spec: dict) -> Window:
@@ -1008,7 +1016,7 @@ def place_window(b: Building, spec: dict) -> Window:
             spec.get("note", ""),
             b.pitch,
             sunlit == "all",
-            spec.get("horizon", []),
+            horizon=spec.get("horizon", []),
         )
 
     facing, side = b.wall(float(spec["facing"]))
@@ -1037,7 +1045,13 @@ def place_window(b: Building, spec: dict) -> Window:
     start = (facing - 89.75) % 360
     az = np.round(np.arange(start, start + 179.51, STEP), 2)
     return Window(
-        name, facing, points, az, spec.get("note", ""), horizon=spec.get("horizon", [])
+        name,
+        facing,
+        points,
+        az,
+        spec.get("note", ""),
+        horizon=spec.get("horizon", []),
+        glass=(bottom, top),
     )
 
 
@@ -1294,6 +1308,83 @@ def openings(az, lower, upper, lo, hi, tolerance, orientation):
     return [o for _, _, o in result] + [{"azimuth": round(float(az[-1]), 1)}]
 
 
+# --- heights: for the clear-sky open limit ----------------------------------------
+
+
+def overhead_from(b: Building, win: Window, z: float) -> np.ndarray:
+    """What the own building blocks from above, seen from the eye points at
+    height z of the glass (the highest elevation of any of them)."""
+    rows = [(pu, pv) for pu, pv, pz in win.points if abs(pz - z) < 1e-9]
+    out = np.full(len(win.azimuths), -90.0)
+    for pu, pv in rows:
+        above = b.overhead(pu, pv, z, win.azimuths)
+        above = np.minimum(above, b.upright(pu, pv, z, win.azimuths)[1])
+        out = np.maximum(out, above)
+    return out
+
+
+def add_heights(config: dict, win: Window, b: Building, spec: dict, house: dict):
+    """The window's heights, and each edge from above its distance from the
+    glass (docs/describing-a-window.md, "Heights and depth").
+
+    The distance comes from the edge seen from the bottom and from the top of
+    the glass: for an edge p metres out, tan ε′ differs by glass height / p.
+    It's raised where needed so that the fitted edge lies above the glass, as
+    the integration checks (a longer distance only lights more of the glass).
+    An edge at or below the top of the glass gets none: then the whole glass
+    counts as lit. Only for windows in a wall.
+    """
+    if win.glass is None:
+        return
+    bottom, top = win.glass
+    glass = top - bottom
+    config["glass_height"] = round(glass, 2)
+    config["sill_height"] = round(bottom - float(spec.get("room_floor", 0.0)), 2)
+    for key in ("depth", "measuring_height"):
+        if (value := spec.get(key, house.get(key))) is not None:
+            config[key] = float(value)
+    exposure, _ = integration()
+    from_bottom = overhead_from(b, win, bottom)
+    from_top = overhead_from(b, win, top)
+    o = win.orientation
+    ops = config["openings"]
+    for opening, nxt in zip(ops, ops[1:], strict=False):
+        below = opening.get("below")
+        if not below:
+            continue
+        start, end = opening["azimuth"], nxt["azimuth"]
+        # where the side view is clearest: as close to straight out as it gets
+        a = min(max(o, start), end)
+        a = min(max(a, o - 80), o + 80)
+        k = int(np.argmin(np.abs(win.azimuths - a)))
+        if from_bottom[k] >= 89.9:
+            continue  # nothing of the own building overhead
+        cos = math.cos(math.radians(win.azimuths[k] - o))
+        tan_bottom = math.tan(math.radians(from_bottom[k])) / cos
+        tan_top = math.tan(math.radians(from_top[k])) / cos
+        if tan_top <= math.tan(math.radians(1.0)) or tan_bottom <= tan_top:
+            continue  # at or below the top of the glass
+        distance = glass / (tan_bottom - tan_top)
+        limit = exposure.make_limit(below, o)
+        for azimuth in (start, end):
+            delta = min(max(azimuth - o, -89.9), 89.9)
+            edge = exposure.profile_angle(0, delta, limit.elevation_at(o + delta))
+            if edge is None or edge <= 0:
+                distance = None
+                break
+            distance = max(distance, glass / math.tan(math.radians(edge)))
+        if distance is not None:
+            below[0]["distance"] = math.ceil(distance * 100) / 100
+    config["openings"] = config.pop("openings")  # after the heights
+    try:
+        exposure.SunExposure(config)
+    except ValueError as err:  # pragma: no cover (the distances are raised)
+        print(f"warning: {win.name}: {err}; distances left out", file=sys.stderr)
+        for opening in ops:
+            for point in opening.get("below") or []:
+                point.pop("distance", None)
+
+
 # --- the integration's own code (geometry, preview) --------------------------------
 
 
@@ -1536,6 +1627,7 @@ def main() -> None:
             f" {reach_text(win)}.".strip(),
             "openings": ops,
         }
+        add_heights(config, win, b, spec, house)
         hours, differ = fit_error(config, win.azimuths, lower, upper, lat, lon)
         slug = slugify(win.name)
         (out / f"{slug}.yaml").write_text(

@@ -330,7 +330,11 @@ uv run tools/window_from_map.py tools/house_example.yaml --out my-windows
 ```
 
 [`tools/house_example.yaml`](../tools/house_example.yaml) explains the
-format. The windows take the worst case over the whole glass. As with any
+format. For windows in a wall the script also writes the
+[heights](#heights-and-depth-optional): the glass and sill height from the
+plans, and the distance of each edge from above that the own building makes
+(balconies, the roof's edge). Add `depth`, and `room_floor` for windows
+upstairs. The windows take the worst case over the whole glass. As with any
 measurement, compare their previews with the real view: trees grow, and the
 lidar doesn't know what's under a roof.
 
