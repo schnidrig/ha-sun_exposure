@@ -743,11 +743,14 @@ def build_building(
         if eaves is not None:  # beyond the long walls
             v0, v1 = -walls["width"] / 2 - eaves, walls["width"] / 2 + eaves
         # the walls, under the roof: centred across, and along the axis as the
-        # gable overhangs say (sharing any difference to the lidar equally)
+        # gable overhangs say (sharing any difference to the lidar equally).
+        # With both verges given, the roof ends there: the lidar's edges are
+        # blurred by its 0.5 m grid, and tend to lie a little further out.
         verges = roof.get("verges", {})
         over = {"+u": None, "-u": None}
         for facing, value in verges.items():
             over[b.wall(float(facing))[1]] = float(value)
+        both_given = None not in over.values()
         length = walls["length"]
         free = (u1 - u0) - length
         if over["+u"] is None and over["-u"] is None:
@@ -758,6 +761,8 @@ def build_building(
             over["-u"] = free - over["+u"]
         rest = (free - over["+u"] - over["-u"]) / 2
         wu0, wu1 = u0 + over["-u"] + rest, u1 - over["+u"] - rest
+        if both_given:
+            u0, u1 = wu0 - over["-u"], wu1 + over["+u"]
         b.walls = (wu0, wu1, -walls["width"] / 2, walls["width"] / 2)
         thickness = roof.get("thickness", 0.3)
         slope = math.tan(math.radians(pitch))
@@ -1329,8 +1334,9 @@ def add_heights(config: dict, win: Window, b: Building, spec: dict, house: dict)
 
     The distance comes from the edge seen from the bottom and from the top of
     the glass: for an edge p metres out, tan ε′ differs by glass height / p.
-    It's raised where needed so that the fitted edge lies above the glass, as
-    the integration checks (a longer distance only lights more of the glass).
+    It's raised where needed so that the fitted edge lies above the glass (as
+    rounded in the config), as the integration checks (a longer distance only
+    lights more of the glass).
     An edge at or below the top of the glass gets none: then the whole glass
     counts as lit. Only for windows in a wall.
     """
@@ -1346,7 +1352,11 @@ def add_heights(config: dict, win: Window, b: Building, spec: dict, house: dict)
     exposure, _ = integration()
     from_bottom = overhead_from(b, win, bottom)
     from_top = overhead_from(b, win, top)
-    o = win.orientation
+    # straight out as written in the config (the integration checks against
+    # that, not the unrounded one), among the window's azimuths, which may
+    # run past 360 (330..510 for a window facing 60)
+    o = config["orientation"]
+    o += 360 * round(((win.azimuths[0] + win.azimuths[-1]) / 2 - o) / 360)
     ops = config["openings"]
     for opening, nxt in zip(ops, ops[1:], strict=False):
         below = opening.get("below")
@@ -1372,7 +1382,10 @@ def add_heights(config: dict, win: Window, b: Building, spec: dict, house: dict)
             if edge is None or edge <= 0:
                 distance = None
                 break
-            distance = max(distance, glass / math.tan(math.radians(edge)))
+            # against the glass height as written: the integration checks that
+            distance = max(
+                distance, config["glass_height"] / math.tan(math.radians(edge))
+            )
         if distance is not None:
             below[0]["distance"] = math.ceil(distance * 100) / 100
     config["openings"] = config.pop("openings")  # after the heights

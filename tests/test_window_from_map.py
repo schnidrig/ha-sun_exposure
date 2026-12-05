@@ -207,6 +207,34 @@ def test_gable_from_the_house_file() -> None:
         wfm.build_building(spec, None, None, 0.0, 0.0, lambda e, n: 0.0)
 
 
+def test_given_verges_end_the_roof(monkeypatch) -> None:
+    """With both verges given, the roof ends there even where the lidar sees
+    it longer; the walls stay where the lidar and the verges put them."""
+    fitted = {
+        "axis": 90.0,
+        "centre": np.array([0.0, 0.0]),
+        "pitch": 30.0,
+        "ridge": 7.5,
+        "u": (-6.0, 6.0),  # 12 m: 0.6 m longer than walls and verges
+        "v": (-4.8, 4.8),
+    }
+    monkeypatch.setattr(wfm, "fit_gable", lambda *args: fitted)
+    spec = {
+        "walls": {"length": 10.0, "width": 8.0},
+        "roof": {"verges": {90: 0.9, 270: 0.5}},
+    }
+    b, _ = wfm.build_building(spec, object(), None, 0.0, 0.0, lambda e, n: 0.0)
+    u0, u1, _, _ = b.walls
+    roof = b.boxes[0]
+    assert (roof.u1 - u1, u0 - roof.u0) == pytest.approx((0.9, 0.5))
+    assert (u0, u1) == pytest.approx((-5.2, 4.8))  # 0.3 of the 0.6 on each side
+    # one verge given: the other takes the rest of the lidar's length
+    spec["roof"]["verges"] = {90: 0.9}
+    b, _ = wfm.build_building(spec, object(), None, 0.0, 0.0, lambda e, n: 0.0)
+    roof = b.boxes[0]
+    assert (roof.u0, roof.u1) == pytest.approx((-6.0, 6.0))
+
+
 def test_limits_without_map_data() -> None:
     """Only the own building and the measured horizons block the sun."""
     b = _house()
@@ -438,6 +466,22 @@ def test_heights_and_edge_distance() -> None:
     # the integration takes it: every edge lies above the glass
     ex = SunExposure(config)
     assert ex.heights.glass == 1.9
+
+
+def test_edge_distance_for_a_window_across_north() -> None:
+    """A north window's openings run past 360 (270..450): the distance is
+    still taken straight out, under the roof edge 1.1 m from the glass."""
+    b, win, spec, config = _balcony_window(facing=0)
+    wfm.add_heights(config, win, b, spec, {})
+    ops = config["openings"]
+    assert ops[0]["azimuth"] < 360 < ops[-1]["azimuth"]
+    straight_out = next(
+        o
+        for o, nxt in zip(ops, ops[1:], strict=False)
+        if o["azimuth"] <= 360 < nxt["azimuth"]
+    )
+    assert straight_out["below"][0]["distance"] == pytest.approx(1.1, abs=0.02)
+    SunExposure(config)
 
 
 def test_no_heights_for_roof_windows_and_sensors() -> None:

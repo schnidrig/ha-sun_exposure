@@ -339,8 +339,11 @@ class SunExposure:
         seen at an azimuth (None if it can't be told)."""
         if opening.below is None or opening.below_distance is None:
             return None
-        # Not exactly along the wall, where the profile angle isn't defined
-        delta = max(-89.9, min(89.9, azimuth - self.orientation))
+        # Relative to straight out, in -180..180 (openings may run past 360,
+        # e.g. 330..510 for a window facing 60), and not exactly along the
+        # wall, where the profile angle isn't defined
+        delta = (azimuth - self.orientation + 180) % 360 - 180
+        delta = max(-89.9, min(89.9, delta))
         edge = profile_angle(
             0, delta, opening.below.elevation_at(self.orientation + delta)
         )

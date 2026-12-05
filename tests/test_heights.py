@@ -119,6 +119,37 @@ def test_edge_from_above_must_lie_above_the_glass() -> None:
     _window(glass_height=2.38)  # just fits
 
 
+def test_open_limit_across_north() -> None:
+    """A window facing north, its openings past 360, under an inclined edge:
+    the same open limit as its twin facing south, at the same angle from
+    straight out."""
+
+    def window(orientation: float, glass: float = 2.0) -> SunExposure:
+        # facing 0: openings from 320 to 400, as the config flow takes them
+        start = (orientation - 40) % 360
+        edge = [
+            {"azimuth": start + 10, "elevation": 50, "distance": 2},
+            {"azimuth": start + 70, "elevation": 60},
+        ]
+        return _window(
+            orientation=orientation,
+            glass_height=glass,
+            openings=[{"azimuth": start, "below": edge}, {"azimuth": start + 80}],
+        )
+
+    north, south = window(0), window(180)
+    for offset in (-35, -20, 20, 35):
+        for elevation in (30, 40, 45):
+            assert north.open_limit(offset % 360, elevation) == pytest.approx(
+                south.open_limit(180 + offset, elevation)
+            )
+    # and the check that the edge lies above the glass works there too
+    with pytest.raises(vol.Invalid, match="only"):
+        window(0, glass=2.5)
+    with pytest.raises(vol.Invalid, match="only"):
+        window(180, glass=2.5)
+
+
 async def _setup(hass: HomeAssistant, **heights) -> MockConfigEntry:
     window = {k: v for k, v in LIVING_ROOM.items() if k != "platform"}
     openings = [dict(o) for o in window["openings"]]
