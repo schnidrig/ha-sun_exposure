@@ -466,12 +466,11 @@ def _balcony_window(**spec):
 def test_heights_and_edge_distance() -> None:
     """Glass and sill from the plans, and the balcony's distance from the
     glass (1 m deep, the glass 0.1 m behind the wall's face)."""
-    b, win, spec, config = _balcony_window(room_floor=0.1, depth=1.5)
-    wfm.add_heights(config, win, b, spec, {"measuring_height": 0.75})
+    b, win, spec, config = _balcony_window(room_floor=0.1)
+    wfm.add_heights(config, win, b, spec)
     assert config["glass_height"] == 1.9
     assert config["sill_height"] == 0.2
-    assert config["depth"] == 1.5
-    assert config["measuring_height"] == 0.75
+    assert "depth" not in config  # a setting of the device, not the window
     assert list(config)[-1] == "openings"
     ops = config["openings"]
     straight_out = next(
@@ -490,7 +489,7 @@ def test_edge_distance_for_a_window_across_north() -> None:
     """A north window's openings run past 360 (270..450): the distance is
     still taken straight out, under the roof edge 1.1 m from the glass."""
     b, win, spec, config = _balcony_window(facing=0)
-    wfm.add_heights(config, win, b, spec, {})
+    wfm.add_heights(config, win, b, spec)
     ops = config["openings"]
     assert ops[0]["azimuth"] < 360 < ops[-1]["azimuth"]
     straight_out = next(
@@ -509,7 +508,7 @@ def test_no_heights_for_roof_windows_and_sensors() -> None:
         b, {"name": "Lux", "facing": 180, "out": 1.0, "height": 3.0}
     )
     config = {"name": "Lux", "orientation": 180.0, "openings": []}
-    wfm.add_heights(config, sensor, b, {}, {})
+    wfm.add_heights(config, sensor, b, {})
     assert "glass_height" not in config
 
 

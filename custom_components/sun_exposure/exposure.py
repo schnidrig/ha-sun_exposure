@@ -27,11 +27,11 @@ A limit has one of three shapes, chosen by the points that describe it:
 - InclinedEdge (two points, or one point with an `angle`): any straight edge,
   such as the edge of a roof.
 
-Optionally, a window also has heights (glass, sill, the depth the sun may
-reach into the room) and each edge that limits from above a distance from
-the glass. From these, open_limit() says how much of the glass, from the
-bottom, may stay uncovered so that direct sun reaches at most that depth
-(docs/math.md, "Clear-sky open limit").
+Optionally, a window also has heights (glass, sill) and each edge that
+limits from above a distance from the glass; its device's settings say how
+deep the sun may reach into the room. From these, open_limit() says how much
+of the glass, from the bottom, may stay uncovered so that direct sun reaches
+at most that depth (docs/math.md, "Clear-sky open limit").
 
 Horizontal and inclined edges are both straight edges. Seen from the window, a
 straight edge lies on a great circle of the sky: the plane through the window
@@ -45,7 +45,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from bisect import bisect_right
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 from typing import Any
 
@@ -243,6 +243,8 @@ class Heights:
     glass, sill: height of the glass, and of its bottom above the floor
     (None: not given). depth: how far direct sun may reach into the room;
     measuring: the height at which that depth is measured (0: the floor).
+    Those two aren't in the window's config: they're settings of its device
+    (number.py), applied with SunExposure.set_room.
     """
 
     glass: float | None = None
@@ -306,10 +308,13 @@ class SunExposure:
         self.heights = Heights(
             glass=config.get("glass_height"),
             sill=config.get("sill_height"),
-            depth=config.get("depth") or 0.0,
-            measuring=config.get("measuring_height") or 0.0,
         )
         self._check_edges_above_glass()
+
+    def set_room(self, depth: float, measuring: float) -> None:
+        """How far direct sun may reach into the room, and at what height
+        that's measured (metres), for the open limit."""
+        self.heights = replace(self.heights, depth=depth, measuring=measuring)
 
     def _check_edges_above_glass(self) -> None:
         """An edge from above with a distance must lie above the glass.

@@ -22,8 +22,6 @@ CONF_NOTE = "note"  # free text on an opening or a point, may be multi-line
 # Optional window heights, for the clear-sky open limit (metres)
 CONF_GLASS_HEIGHT = "glass_height"  # height of the glass
 CONF_SILL_HEIGHT = "sill_height"  # bottom of the glass above the floor
-CONF_DEPTH = "depth"  # how far the sun may reach into the room
-CONF_MEASURING_HEIGHT = "measuring_height"  # where depth is measured (0: floor)
 # On the first point of a `below` limit: horizontal distance from the glass
 # to the edge (e.g. how far the balcony sticks out), metres
 CONF_DISTANCE = "distance"
@@ -52,6 +50,13 @@ CONF_VIEW = "view"
 CONF_PERFORMANCE_RATIO = "performance_ratio"  # PV, %
 CONF_LUX_FACTOR = "lux_factor"  # light sensor, lx per W/m²
 CONF_SATURATION = "saturation"  # light sensor, lx
+
+# Settings of a window's device (number entities, not in the window's
+# definition): how far direct sun may reach into the room, and at what height
+# that's measured (0: the floor), in metres
+SETTING_DEPTH = "depth"
+SETTING_MEASURING_HEIGHT = "measuring_height"
+ROOM_SETTINGS = (SETTING_DEPTH, SETTING_MEASURING_HEIGHT)
 
 # Window: the binary sensor that says whether the sun is actually shining
 CONF_SUNSHINE = "sunshine"

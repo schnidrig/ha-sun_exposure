@@ -54,10 +54,13 @@ How to do it:
    tools/window_from_map.py.
 2. Read all the plans. Collect, with the plan each number comes from: the outer wall
    dimensions, the roof (type, pitch, how far it reaches beyond the walls on each
-   side, including the gutter), balconies and canopies (depth, height of their
+   side, including the gutter; give both verges when the plans show them, so the roof
+   ends there), balconies and canopies (depth, height of their
    underside, where along the wall), and every window: wall, width, position along
-   the wall, height of the bottom and top of the glass above the ground floor. Roof
-   windows: the slope, their size and position. The ground floor's height above sea
+   the wall, height of the bottom and top of the glass above the ground floor. For
+   every upper floor, the height of its finished floor above the ground floor (for
+   the windows' room_floor, which the sill height is measured from). Roof windows:
+   the slope, their size and position. The ground floor's height above sea
    level from the site plan or the sections.
 3. Write house.yaml in this folder, with comments saying where each value comes
    from. Pin the swisstopo data years (data:) so every run gives the same files.
@@ -81,8 +84,12 @@ string">; use parts and sunlit: all as in house_example.yaml.>
 ```
 
 When it's done, paste each `<window>.yaml` into *Add window → Enter as YAML*. To update a window
-you already have, paste it from `openings:` on into the window's options. Then go through the
-"Worth checking" list, and compare a few previews with what you actually see from the window.
+you already have, open its options: paste the file from `openings:` on into the openings field,
+and enter `glass_height` and `sill_height` in the collapsed heights section, because they come
+before `openings:` in the file. How far the sun may reach into each room isn't in the files: set
+it on each window's device ([Depth and Measuring height](using-it.md#depth-and-measuring-height)).
+Then go through the "Worth checking" list, and compare a few previews with what you actually see
+from the window.
 
 ## Outside Switzerland
 
@@ -110,10 +117,13 @@ How to do it:
    find out which one it is.
 3. Read all the plans. Collect, with the plan each number comes from: the outer wall
    dimensions, the roof (type, pitch, how far it reaches beyond the walls on each
-   side, including the gutter), balconies and canopies (depth, height of their
+   side, including the gutter; give both verges when the plans show them, so the roof
+   ends there), balconies and canopies (depth, height of their
    underside, where along the wall), and every window: wall, width, position along
-   the wall, height of the bottom and top of the glass above the ground floor. Roof
-   windows: the slope, their size and position. The ground floor's height in the
+   the wall, height of the bottom and top of the glass above the ground floor. For
+   every upper floor, the height of its finished floor above the ground floor (for
+   the windows' room_floor, which the sill height is measured from). Roof windows:
+   the slope, their size and position. The ground floor's height in the
    lidar's height reference (from the site plan or the sections).
 4. Write house.yaml in this folder, with comments saying where each value comes
    from, and generate.sh to rerun the script with a download cache in .cache/.

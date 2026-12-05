@@ -25,6 +25,9 @@ pictures in `preview.py`; neither has Home Assistant dependencies.
 projection of the preview's `WindowView`, the window view is `WindowView` with
 labels added, the two previews the preview image itself); `docs/math.svg`,
 `docs/azimuth-elevation.svg` and `docs/great-circle.svg` are fixed constructions.
+`docs/open-limit.svg`, `docs/open-limit-balcony.svg`, `docs/open-limit-desk.svg`,
+`docs/slats.svg` and `docs/profile-angle.svg` use the same geometry on their own
+example heights, set in `docs/make_figures.py`.
 After changing the example or the geometry, regenerate them:
 
 ```bash

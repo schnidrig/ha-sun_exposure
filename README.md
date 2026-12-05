@@ -28,29 +28,25 @@ gets in only through the gap between the balcony and the roof, for about an
 hour and a half around noon. Different time of year, different sunny hours:
 the integration knows them for every day.*
 
-## One job, done well
+## Shade just enough
 
-Sun Exposure does one thing: it tells you when the sun shines in at each of
-your windows. It doesn't move your blinds.
+Knowing when the sun comes in is half of it. The other half is how far to
+close the blind. Closing it all the way whenever the sun shines in makes the
+room dark for nothing; usually it's enough to keep the sun off the floor
+further in, or off the desk.
 
-Many shading integrations try to manage everything from sun detection, to 
-presense detection, to managing the calendar, to automation, to watering the
-flowers. Tons of features, and still rarely meeting the needs of a particular
-house and the people in it. Sun Exposure is one module of many in your shading 
-solution. 
+![Side view with a desk 0.75 m high in front of the window, the sun 35° high. Depth 1 m is measured on the desk top. The blind comes down to 39 % of the glass; the ray through its bottom edge reaches the desk top 1 m from the glass. Without the blind the sun would reach 1.2 m across the desk.](docs/open-limit-desk.svg)
 
-Sun Exposure's sensors know the real obstacles in front of every
-window, so they're right on every day of the year: in December, when the low
-sun comes in under the balcony, as much as in August, when it only gets
-through a gap for an hour and a half. A simple rule on the sun's angles, as many
-automation model the sun is right in one season and wrong in the next.
-
-Use Sun Exposure if you want really great window sensors. Then automate your blinds
-with whatever you like best, from a plain automation to a blueprint or
-Node-RED, with input you can rely on.
-
-The base code of the integration has proven to be working well at an installation for
-more then ten years already.
+You say how far the sun may reach into the room, and the **clear-sky open
+limit** says how far the blind may stay open right now: here 39 % of the
+glass, so the sun reaches 1 m onto the desk and no further. When the balcony
+or the roof already keeps the sun out far enough, as with a high sun, the open
+limit is 100 %: the blind can stay all the way up, even while the sun shines
+in. With slatted blinds, the **profile angle** tells how far to tilt the slats
+to keep the sun out and let the daylight in. It's all geometry: the window,
+what's in front of it and where the sun is, so the integration can help you
+shade just enough, all year round. More in
+[Clear-sky open limit](docs/using-it.md#clear-sky-open-limit-how-far-the-sun-reaches-in).
 
 ## What you get
 
@@ -82,6 +78,30 @@ If you have a PV system, you already have that sensor: the built-in
 sensors into one. Tested against the sunshine measured by MeteoSwiss over two
 and a half years, it recognised 98% of the sunny periods, and took 6% of the
 cloudy ones for sunshine.
+
+## One job, done well
+
+Sun Exposure does one thing: it tells you when the sun shines in at each of
+your windows. It doesn't move your blinds.
+
+Many shading integrations try to manage everything from sun detection, to 
+presense detection, to managing the calendar, to automation, to watering the
+flowers. Tons of features, and still rarely meeting the needs of a particular
+house and the people in it. Sun Exposure is one module of many in your shading 
+solution. 
+
+Sun Exposure's sensors know the real obstacles in front of every
+window, so they're right on every day of the year: in December, when the low
+sun comes in under the balcony, as much as in August, when it only gets
+through a gap for an hour and a half. A simple rule on the sun's angles, as many
+automation model the sun is right in one season and wrong in the next.
+
+Use Sun Exposure if you want really great window sensors. Then automate your blinds
+with whatever you like best, from a plain automation to a blueprint or
+Node-RED, with input you can rely on.
+
+The base code of the integration has proven to be working well at an installation for
+more then ten years already.
 
 ## Installation
 

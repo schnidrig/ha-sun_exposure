@@ -1360,9 +1360,9 @@ def overhead_from(b: Building, win: Window, z: float) -> np.ndarray:
     return out
 
 
-def add_heights(config: dict, win: Window, b: Building, spec: dict, house: dict):
+def add_heights(config: dict, win: Window, b: Building, spec: dict):
     """The window's heights, and each edge from above its distance from the
-    glass (docs/describing-a-window.md, "Heights and depth").
+    glass (docs/describing-a-window.md, "Heights").
 
     The distance comes from the edge seen from the bottom and from the top of
     the glass: for an edge p metres out, tan ε′ differs by glass height / p.
@@ -1378,9 +1378,6 @@ def add_heights(config: dict, win: Window, b: Building, spec: dict, house: dict)
     glass = top - bottom
     config["glass_height"] = round(glass, 2)
     config["sill_height"] = round(bottom - float(spec.get("room_floor", 0.0)), 2)
-    for key in ("depth", "measuring_height"):
-        if (value := spec.get(key, house.get(key))) is not None:
-            config[key] = float(value)
     exposure, _ = integration()
     from_bottom = overhead_from(b, win, bottom)
     from_top = overhead_from(b, win, top)
@@ -1672,7 +1669,7 @@ def main() -> None:
             f" {reach_text(win)}.".strip(),
             "openings": ops,
         }
-        add_heights(config, win, b, spec, house)
+        add_heights(config, win, b, spec)
         hours, differ = fit_error(config, win.azimuths, lower, upper, lat, lon)
         slug = slugify(win.name)
         (out / f"{slug}.yaml").write_text(

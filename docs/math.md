@@ -14,8 +14,11 @@ above the horizontal:
 
 $$\tan\varepsilon' = \frac{\tan\varepsilon}{\cos\alpha}$$
 
-Straight out of the window ($\alpha = 0$) it equals the elevation; towards the
-sides it's larger. A horizontal edge parallel to the window, such as a balcony,
+![The sun is 30° high (ε) and 45° to the side (α). In a side view of the window the sun appears 39.2° high: that is the profile angle ε′.](profile-angle.svg)
+
+When the sun is straight out of the window ($\alpha = 0$), the profile angle
+equals the sun's elevation; the further the sun is to the side, the larger the
+profile angle. A horizontal edge parallel to the window, such as a balcony,
 has the same profile angle in every direction, so the sun passes under it
 exactly when the sun's profile angle is smaller. In building shading design, the
 same angle is also called the vertical shadow angle.
@@ -133,7 +136,7 @@ last formula.
 
 ## Clear-sky open limit
 
-With the window's [heights](describing-a-window.md#heights-and-depth-optional),
+With the window's [heights](describing-a-window.md#heights-optional),
 the sensor also says how much of the glass, from the bottom, may stay
 uncovered. All heights are measured from the bottom of the glass unless
 said otherwise, and $\varepsilon'$ is the sun's profile angle.

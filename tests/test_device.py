@@ -22,6 +22,8 @@ ENTITIES = {
     "calendar.living_room_clear_sky_sun": "Living Room Clear-sky sun",
     "image.living_room_view": "Living Room View",
     "image.living_room_wide_view": "Living Room Wide view",
+    "number.living_room_depth": "Living Room Depth",
+    "number.living_room_measuring_height": "Living Room Measuring height",
     "sensor.living_room_clear_sky_open_limit": "Living Room Clear-sky open limit",
     "sensor.living_room_clear_sky_sun_next": "Living Room Clear-sky sun next",
     "sensor.living_room_clear_sky_sun_until": "Living Room Clear-sky sun until",

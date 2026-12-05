@@ -1,5 +1,6 @@
-"""Tests for the window heights: profile angle, clear-sky open limit, and
-the sensors that follow them once a minute."""
+"""Tests for the window heights: profile angle, clear-sky open limit, the
+sensors that follow them once a minute, and the device's settings (depth,
+measuring height)."""
 
 from datetime import timedelta
 import math
@@ -16,7 +17,9 @@ from custom_components.sun_exposure.const import DOMAIN
 from custom_components.sun_exposure.coordinator import Now
 from custom_components.sun_exposure.exposure import SunExposure, profile_angle
 from custom_components.sun_exposure.schema import WINDOW_SCHEMA
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 import homeassistant.util.dt as dt_util
 
 from .const import BALCONY, LIVING_ROOM
@@ -24,6 +27,8 @@ from .const import BALCONY, LIVING_ROOM
 OPEN_LIMIT = "sensor.living_room_clear_sky_open_limit"
 PROFILE = "sensor.living_room_profile_angle"
 BEYOND = "binary_sensor.living_room_clear_sky_sun_beyond_depth"
+DEPTH = "number.living_room_depth"
+MEASURING = "number.living_room_measuring_height"
 
 # A south window under a balcony 2 m deep (its edge 50° high, seen from the
 # bottom of the glass): 2 m of glass, 0.5 m above the floor, and the sun may
@@ -33,7 +38,6 @@ BALCONY_WINDOW = {
     "orientation": 180,
     "glass_height": 2.0,
     "sill_height": 0.5,
-    "depth": 1.0,
     "openings": [
         {"azimuth": 100, "below": [{"azimuth": 180, "elevation": 50, "distance": 2}]},
         {"azimuth": 260},
@@ -41,8 +45,10 @@ BALCONY_WINDOW = {
 }
 
 
-def _window(**changes) -> SunExposure:
-    return SunExposure(WINDOW_SCHEMA({**BALCONY_WINDOW, **changes}))
+def _window(depth: float = 1.0, measuring: float = 0.0, **changes) -> SunExposure:
+    window = SunExposure(WINDOW_SCHEMA({**BALCONY_WINDOW, **changes}))
+    window.set_room(depth, measuring)
+    return window
 
 
 @pytest.mark.parametrize(
@@ -94,7 +100,7 @@ def test_open_limit_without_sun_or_heights() -> None:
 
 def test_open_limit_measuring_height_and_depth() -> None:
     """A desk 0.75 m high and no depth: the glass below it may stay open."""
-    window = _window(depth=0, measuring_height=0.75, sill_height=0.25)
+    window = _window(depth=0, measuring=0.75, sill_height=0.25)
     # Low sun, whole glass lit: open up to the desk, 0.5 m of 2 m
     assert window.open_limit(180, 10) == pytest.approx(25)
 
@@ -166,6 +172,15 @@ async def _setup(hass: HomeAssistant, **heights) -> MockConfigEntry:
     return entry
 
 
+async def _set(hass: HomeAssistant, entity_id: str, value: float) -> None:
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": entity_id, "value": value},
+        blocking=True,
+    )
+
+
 def _notify(entry: MockConfigEntry, now: Now) -> None:
     forecast = entry.runtime_data
     forecast.now = now
@@ -188,7 +203,8 @@ async def test_sensors_follow_the_sun(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
     """The sensors match the geometry and update once a minute."""
-    entry = await _setup(hass, glass_height=2.2, sill_height=0.1, depth=1.5)
+    entry = await _setup(hass, glass_height=2.2, sill_height=0.1)
+    await _set(hass, DEPTH, 1.5)
     forecast = entry.runtime_data
     first = forecast.now
     assert first.profile_angle is not None
@@ -216,7 +232,7 @@ async def test_sensors_follow_the_sun(
 @pytest.mark.usefixtures("now_sensors_enabled")
 async def test_sensors_write_only_real_changes(hass: HomeAssistant) -> None:
     """Profile angle: a new state from 0.5°; open limit: from 1 %."""
-    entry = await _setup(hass, glass_height=2.2, sill_height=0.1, depth=1.5)
+    entry = await _setup(hass, glass_height=2.2, sill_height=0.1)
     _notify(entry, Now(profile_angle=30.0, open_limit=40.0))
     await hass.async_block_till_done()
     written = {e: hass.states.get(e).last_reported for e in (PROFILE, OPEN_LIMIT)}
@@ -259,12 +275,11 @@ async def test_options_set_and_clear_heights(hass: HomeAssistant) -> None:
     assert result["errors"] == {"base": "invalid_window"}
     assert "2.38 m" in result["description_placeholders"]["details"]
 
-    result = await submit({"glass_height": 2.2, "sill_height": 0.5, "depth": 1})
+    result = await submit({"glass_height": 2.2, "sill_height": 0.5})
     assert result["type"] == "create_entry"
     await hass.async_block_till_done()
     assert entry.options["glass_height"] == 2.2
-    assert entry.options["depth"] == 1.0
-    assert entry.options["measuring_height"] is None
+    assert "depth" not in entry.options
     assert entry.runtime_data.exposure.heights.glass == 2.2
 
     result = await submit({})
@@ -272,3 +287,83 @@ async def test_options_set_and_clear_heights(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     assert entry.options["glass_height"] is None
     assert entry.runtime_data.exposure.heights.glass is None
+
+
+async def test_settings_change_the_open_limit_at_once(hass: HomeAssistant) -> None:
+    """Depth and measuring height are settings of the device, 0 at first;
+    changing them recomputes the open limit right away."""
+    entry = await _setup(hass, glass_height=2.2, sill_height=0.1)
+    assert hass.states.get(DEPTH).state == "0.0"
+    assert hass.states.get(DEPTH).attributes["unit_of_measurement"] == "m"
+    assert hass.states.get(MEASURING).state == "0.0"
+    registry = er.async_get(hass)
+    assert registry.async_get(DEPTH).entity_category == EntityCategory.CONFIG
+    exposure = entry.runtime_data.exposure
+    before = float(hass.states.get(OPEN_LIMIT).state)
+
+    await _set(hass, DEPTH, 3)
+    await _set(hass, MEASURING, 0.75)
+    assert entry.options == {"depth": 3.0, "measuring_height": 0.75}
+    assert entry.runtime_data.exposure is exposure  # not reloaded
+    assert exposure.heights.depth == 3
+    assert exposure.heights.measuring == 0.75
+    assert hass.states.get(DEPTH).state == "3.0"
+    now = entry.runtime_data.now
+    assert float(hass.states.get(OPEN_LIMIT).state) == round(now.open_limit, 1)
+    assert now.open_limit > before
+
+
+async def test_settings_are_back_before_the_sensors_start(
+    hass: HomeAssistant,
+) -> None:
+    """The settings are kept in the entry's options; after a restart the
+    open limit is never computed without them."""
+    window = {k: v for k, v in LIVING_ROOM.items() if k != "platform"}
+    openings = [dict(o) for o in window["openings"]]
+    openings[0]["below"] = [{**BALCONY[0], "distance": 2}]
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Living Room",
+        unique_id="sun_exposure_Living Room",
+        data=WINDOW_SCHEMA(
+            {**window, "openings": openings, "glass_height": 2.2, "sill_height": 0.1}
+        ),
+        options={"depth": 3.0, "measuring_height": 0.75},
+    )
+    entry.add_to_hass(hass)
+    written: list[str] = []
+    hass.bus.async_listen(
+        "state_changed",
+        lambda event: (
+            written.append(event.data["new_state"].state)
+            if event.data["entity_id"] == OPEN_LIMIT
+            else None
+        ),
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    heights = entry.runtime_data.exposure.heights
+    assert (heights.depth, heights.measuring) == (3.0, 0.75)
+    assert hass.states.get(DEPTH).state == "3.0"
+    assert hass.states.get(MEASURING).state == "0.75"
+    assert written == [str(round(entry.runtime_data.now.open_limit, 1))]
+
+
+async def test_settings_survive_editing_the_window(hass: HomeAssistant) -> None:
+    """Editing the window reloads it; the settings stay."""
+    entry = await _setup(hass, glass_height=2.2, sill_height=0.1)
+    await _set(hass, DEPTH, 2.5)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "orientation": 180,
+            "openings": entry.data["openings"],
+            "heights": {"glass_height": 2.0, "sill_height": 0.1},
+        },
+    )
+    await hass.async_block_till_done()
+    assert entry.runtime_data.exposure.heights.glass == 2.0
+    assert entry.runtime_data.exposure.heights.depth == 2.5
+    assert entry.options["depth"] == 2.5
+    assert hass.states.get(DEPTH).state == "2.5"

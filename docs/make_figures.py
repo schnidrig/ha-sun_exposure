@@ -5,8 +5,13 @@ tests/const.py with the integration's own geometry, so they always show what
 the sensor really does. preview.svg is the integration's own preview image
 (image.<name>_view) of that window, preview-summer.svg the same in August.
 real-view.svg illustrates what you'd see out of that window, in the preview's
-projection. math.svg, azimuth-elevation.svg and great-circle.svg are fixed 3D
-constructions. Run from the repo root after changing the example or the geometry:
+projection. profile-angle.svg is a 3D sketch of the profile angle.
+open-limit*.svg show the clear-sky open limit of that window
+with heights, computed with open_limit(): partly closed, 100 % under the
+balcony, and measured on a desk. slats.svg shows slatted blinds tilted
+just enough for the profile angle. math.svg, azimuth-elevation.svg and
+great-circle.svg are fixed 3D constructions. Run from the repo root after
+changing the example or the geometry:
 
     .venv/bin/python docs/make_figures.py
 """
@@ -1252,6 +1257,216 @@ def azimuth_elevation_figure() -> str:
 # Great circle: the plane through the window and an edge, and its normal
 
 
+def profile_angle_figure(alpha: float = 45.0, elevation: float = 30.0) -> str:
+    """3D sketch of the profile angle, seen from outside: the sun's ray, its
+    foot on the horizontal and its projection onto the vertical plane straight
+    out of the window span a box with right angles at its corners."""
+    width, height = 680, 510
+    k = 135.0
+    origin = (345.0, 312.0)  # the window: the middle of the sill
+    # Window coordinates: x along the wall, y straight out (towards the
+    # viewer), z up; the viewer stands outside, turned by phi, looking down
+    phi, tilt = math.radians(-25.0), 0.38
+    ax_x = (math.cos(phi) * k, tilt * math.sin(phi) * k)
+    ax_y = (-math.sin(phi) * k, tilt * math.cos(phi) * k)
+    ax_z = (0.0, -k)
+    a, e = math.radians(alpha), math.radians(elevation)
+    pa = math.atan(math.tan(e) / math.cos(a))
+    profile = math.degrees(pa)
+
+    type P3 = tuple[float, float, float]
+
+    def pr(q: P3) -> tuple[float, float]:
+        x, y, z = q
+        return (
+            origin[0] + x * ax_x[0] + y * ax_y[0] + z * ax_z[0],
+            origin[1] + x * ax_x[1] + y * ax_y[1] + z * ax_z[1],
+        )
+
+    def add(p: P3, q: P3, f: float = 1.0) -> P3:
+        return (p[0] + f * q[0], p[1] + f * q[1], p[2] + f * q[2])
+
+    def line3(p: P3, q: P3, cls: str) -> str:
+        (x1, y1), (x2, y2) = pr(p), pr(q)
+        return seg(cls, x1, y1, x2, y2)
+
+    def poly(points: list[P3], cls: str) -> str:
+        return f'<polygon class="{cls}" points="{pts(pr(q) for q in points)}"/>'
+
+    def wedge(u: P3, v: P3, angle: float, radius: float, cls: str) -> list[str]:
+        """Filled sector at the window from unit u towards unit v (v ⟂ u)."""
+        rim = []
+        for t in frange(0, angle, 1):
+            c, s_ = math.cos(math.radians(t)), math.sin(math.radians(t))
+            rim.append(
+                (
+                    radius * (c * u[0] + s_ * v[0]),
+                    radius * (c * u[1] + s_ * v[1]),
+                    radius * (c * u[2] + s_ * v[2]),
+                )
+            )
+        return [
+            poly([(0.0, 0.0, 0.0), *rim], f"{cls}-f"),
+            f'<polyline class="{cls}" points="{pts(pr(q) for q in rim)}"/>',
+        ]
+
+    def corner(p: P3, u: P3, v: P3, size: float = 0.2) -> str:
+        """Right-angle mark at p between the unit directions u and v."""
+        q = [add(p, u, size), add(add(p, u, size), v, size), add(p, v, size)]
+        return f'<polyline class="right" points="{pts(pr(c) for c in q)}"/>'
+
+    def label(q: P3, s_: str, cls: str, dx: float = 0, dy: float = 0, anchor="middle"):
+        x, y = pr(q)
+        return text(x + dx, y + dy, s_, cls, text_anchor=anchor)
+
+    r = 3.0  # distance to the sun, drawn; the sun is to the left (x < 0)
+    sx_, sy_, sz_ = -math.cos(e) * math.sin(a), math.cos(e) * math.cos(a), math.sin(e)
+    sun: P3 = (sx_ * r, sy_ * r, sz_ * r)
+    foot: P3 = (sun[0], sun[1], 0.0)  # straight below the sun
+    side: P3 = (0.0, sun[1], sun[2])  # the sun projected onto the side plane
+    base: P3 = (0.0, sun[1], 0.0)  # straight out, below that
+    win: P3 = (0.0, 0.0, 0.0)
+    out = sun[1] + 0.6
+    top = side[2] + 0.4
+    left, right = sun[0] - 0.35, 0.5
+    uy, uz = (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
+    mx, my, mz = (-1.0, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, -1.0)
+    hor = (-math.sin(a), math.cos(a), 0.0)  # towards the foot
+    hor_m = (math.sin(a), -math.cos(a), 0.0)
+
+    parts = [
+        # the wall (plane y = 0) and the glass, behind everything
+        poly([(left, 0, 0), (right, 0, 0), (right, 0, 1.0), (left, 0, 1.0)], "wall"),
+        poly([(-0.3, 0, 0), (0.3, 0, 0), (0.3, 0, 0.8), (-0.3, 0, 0.8)], "glass"),
+        # the horizontal through the sill, in front of the window
+        poly([(left, 0, 0), (right, 0, 0), (right, out, 0), (left, out, 0)], "hplane"),
+        # the vertical plane straight out of the window: the side view
+        poly([win, (0, out, 0), (0, out, top), (0, 0, top)], "splane"),
+        # the box: foot and projection
+        line3(win, (0, out, 0), "axis"),
+        line3(win, foot, "aux"),
+        line3(base, foot, "aux"),
+        line3(foot, sun, "aux"),
+        line3(base, side, "aux"),
+        line3(sun, side, "proj"),
+        # the angles, each in its own plane
+        *wedge(uy, mx, alpha, 0.9, "ang-a"),
+        *wedge(hor, uz, elevation, 1.5, "ang-e"),
+        *wedge(uy, uz, profile, 1.15, "ang-p"),
+        # right angles
+        corner(base, my, mx),  # on the horizontal: straight out ⟂ along the wall
+        corner(foot, hor_m, uz),  # the sun stands straight above its foot
+        corner(base, my, uz),  # the projection stands straight above the base
+        corner(side, mx, mz),  # projected straight across onto the side plane
+        # the rays
+        line3(win, side, "pray"),
+        line3(win, sun, "ray"),
+    ]
+    x, y = pr(sun)
+    parts.append(f'<circle class="sun" cx="{x:.1f}" cy="{y:.1f}" r="14"/>')
+    x, y = pr(win)
+    parts.append(f'<circle class="win" cx="{x:.1f}" cy="{y:.1f}" r="4"/>')
+    x, y = pr(side)
+    parts.append(f'<circle class="ppt" cx="{x:.1f}" cy="{y:.1f}" r="3.5"/>')
+
+    def on(u: P3, v: P3, angle: float, radius: float) -> P3:
+        c, s_ = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        return tuple(radius * (c * u[i] + s_ * v[i]) for i in range(3))  # type: ignore[return-value]
+
+    parts += [
+        label(on(uy, mx, alpha / 2, 0.9), f"α {alpha:g}°", "lab-a", dy=20),
+        label(
+            on(hor, uz, elevation / 2, 1.5),
+            f"ε {elevation:g}°",
+            "lab-e",
+            dx=-8,
+            anchor="end",
+        ),
+        label(
+            on(uy, uz, profile / 2, 1.15),
+            f"ε′ {profile:.1f}°",
+            "lab-p",
+            dx=16,
+            anchor="start",
+        ),
+        label(sun, "sun", "fg", dx=20, dy=5, anchor="start"),
+        label((-0.3, 0, 0.8), "window", "lab-win", dx=-6, dy=-4, anchor="end"),
+        label((0, out, 0), "straight out", "muted", dx=8, dy=14, anchor="start"),
+        label((left, out, 0), "horizontal", "lab-hor", dx=10, dy=-8, anchor="start"),
+        label(
+            (0, out, top),
+            "side view: the vertical",
+            "lab-plane",
+            dx=10,
+            dy=4,
+            anchor="start",
+        ),
+        label(
+            (0, out, top),
+            "plane straight out",
+            "lab-plane",
+            dx=10,
+            dy=19,
+            anchor="start",
+        ),
+        label(
+            (0, out, top), "of the window", "lab-plane", dx=10, dy=34, anchor="start"
+        ),
+        text(
+            16,
+            24,
+            "Profile angle: the sun seen from the side",
+            font_weight="600",
+            font_size="15",
+        ),
+        text(
+            16,
+            44,
+            "the sun's elevation as it appears in a side view of the window",
+            "muted",
+        ),
+    ]
+    style = """
+.wall{fill:#eff2f5;stroke:#818b98;stroke-width:1}
+.glass{fill:#ddf4ff;stroke:#0969da;stroke-width:2}
+.hplane{fill:#1a7f37;fill-opacity:.05;stroke:#1a7f37;stroke-width:1;stroke-opacity:.4}
+.splane{fill:#8250df;fill-opacity:.08;stroke:#8250df;stroke-width:1;stroke-opacity:.5}
+.axis{stroke:#57606a;stroke-width:1.2}
+.aux{stroke:#818b98;stroke-width:1.2;stroke-dasharray:4 4}
+.proj{stroke:#8250df;stroke-width:1.4;stroke-dasharray:2 3}
+.right{fill:none;stroke:#57606a;stroke-width:1.2}
+.ray{stroke:#e8590c;stroke-width:2.5}
+.pray{stroke:#8250df;stroke-width:2.5}
+.sun{fill:#f2b600;stroke:#e8590c;stroke-width:1.5}
+.ang-a{fill:none;stroke:#1a7f37;stroke-width:2}.ang-a-f{fill:#1a7f37;fill-opacity:.22}
+.ang-e{fill:none;stroke:#e8590c;stroke-width:2}.ang-e-f{fill:#e8590c;fill-opacity:.22}
+.ang-p{fill:none;stroke:#8250df;stroke-width:2}.ang-p-f{fill:#8250df;fill-opacity:.22}
+.lab-a{fill:#1a7f37;font-weight:700}.lab-e{fill:#e8590c;font-weight:700}
+.lab-p{fill:#8250df;font-weight:700}
+.win{fill:#0969da}.lab-win{fill:#0969da;font-weight:600}
+.lab-plane{fill:#8250df;font-size:12px;font-style:italic}
+.lab-hor{fill:#1a7f37;font-size:12px;font-style:italic}
+.ppt{fill:#8250df}
+.lab-a,.lab-e,.lab-p,.lab-plane{paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}
+@media (prefers-color-scheme: dark){
+  .wall{fill:#1c2128;stroke:#656c76}
+  .glass{fill:#0c2d6b;stroke:#4493f8}
+  .hplane{fill:#3fb950;stroke:#3fb950}.lab-hor{fill:#3fb950}
+  .splane{fill:#a371f7;stroke:#a371f7}
+  .axis,.right{stroke:#9198a1}
+  .aux{stroke:#656c76}
+  .proj,.pray{stroke:#a371f7}
+  .ray{stroke:#ff8c42}.sun{fill:#f2cc60;stroke:#ff8c42}
+  .ang-a{stroke:#3fb950}.ang-a-f{fill:#3fb950}.lab-a{fill:#3fb950}
+  .ang-e{stroke:#ff8c42}.ang-e-f{fill:#ff8c42}.lab-e{fill:#ff8c42}
+  .ang-p{stroke:#a371f7}.ang-p-f{fill:#a371f7}.lab-p,.lab-plane,.ppt{fill:#a371f7}
+  .win{fill:#4493f8}.lab-win{fill:#4493f8}
+  .lab-a,.lab-e,.lab-p,.lab-plane{stroke:#0d1117}
+}
+"""
+    return svg(width, height, "Profile angle: the sun seen from the side", style, parts)
+
+
 def great_circle_figure() -> str:
     """3D sketch of d1, d2, the edge plane, its normal n and the slope gamma."""
     width, height = 860, 560
@@ -1523,6 +1738,435 @@ def preview_figure(exposure: SunExposure, day: datetime, hour: int) -> str:
     )
 
 
+# The Living Room's heights in docs/describing-a-window.md, "Heights", with
+# its balcony 1.4 m out (its edge 50° up from the bottom of the glass, so
+# 2.57 m above the floor)
+OPEN_LIMIT_HEIGHTS = {"glass_height": 1.4, "sill_height": 0.9}
+BALCONY_DISTANCE = 1.4
+DESK = (0.1, 1.4)  # from and to, metres from the glass
+
+
+def open_limit_figure(
+    elevation: float, depth: float, measuring: float = 0.0, title: str = ""
+) -> str:
+    """Side view of the clear-sky open limit, computed with open_limit().
+
+    The example window with its heights, the sun straight out at
+    `elevation`, and the device's settings `depth` and `measuring` (with a
+    desk at that height, if it isn't 0): the blind comes down to the open
+    limit, so that the sun reaches `depth` into the room and no further, or
+    stays up where the balcony already shades enough.
+    """
+    window = {k: v for k, v in LIVING_ROOM.items() if k != "platform"}
+    openings = [dict(o) for o in window["openings"]]
+    openings[0]["below"] = [{**openings[0]["below"][0], "distance": BALCONY_DISTANCE}]
+    exposure = SunExposure({**window, "openings": openings, **OPEN_LIMIT_HEIGHTS})
+    exposure.set_room(depth, measuring)
+    limit = exposure.open_limit(180, elevation)
+    tan = math.tan(math.radians(elevation))
+    glass, sill = OPEN_LIMIT_HEIGHTS["glass_height"], OPEN_LIMIT_HEIGHTS["sill_height"]
+    edge = sill + BALCONY_DISTANCE * math.tan(math.radians(50))  # floor up
+    lit = edge - BALCONY_DISTANCE * tan  # its shadow line on the glass, floor up
+    opened = sill + glass * limit / 100  # bottom of the blind
+    entering = min(opened, lit)  # the highest ray that gets in
+    open_all = limit >= 100
+
+    def reach(h: float) -> float:
+        """How far a ray through the glass at h gets in, at the measuring
+        height (on the floor below it, if it's lower)."""
+        return (h - measuring) / tan if h >= measuring else h / tan
+
+    width, height = 680, 410
+    gx, floor, scale = 360.0, 340.0, 100.0  # the glass, the floor, px per metre
+
+    def at(d: float, h: float) -> tuple[float, float]:
+        """A point d metres from the glass (positive: into the room) and h
+        metres above the floor."""
+        return gx - d * scale, floor - h * scale
+
+    def x(d: float) -> float:
+        return at(d, 0)[0]
+
+    def y(h: float) -> float:
+        return at(0, h)[1]
+
+    def line(cls: str, a: tuple[float, float], b: tuple[float, float]) -> str:
+        return (
+            f'<line class="{cls}" x1="{a[0]:.1f}" y1="{a[1]:.1f}"'
+            f' x2="{b[0]:.1f}" y2="{b[1]:.1f}"/>'
+        )
+
+    def along(start: tuple[float, float], label: str, cls: str) -> str:
+        """A label running up along a ray, from `start`, just above it."""
+        return (
+            f'<text class="{cls}" font-size="12" transform="translate({start[0]:.1f}'
+            f' {start[1] - 5:.1f}) rotate({-elevation})">{label}</text>'
+        )
+
+    def landing(h: float) -> tuple[float, float]:
+        """Where the ray through the glass at h comes down."""
+        return at(reach(h), measuring if h >= measuring else 0)
+
+    style = """
+.room{fill:#eff2f5}.wall{fill:#818b98}.ground{stroke:#818b98;stroke-width:2}
+.glass{stroke:#0969da;stroke-width:4}.glasst{fill:#0969da}
+.blind{fill:#59636e}.slat{stroke:#eff2f5;stroke-width:1}
+.slab{fill:#8c6a4f}.obstt{fill:#7a5a40}
+.desk{fill:#a4886d}
+.lit{fill:#f2b600;fill-opacity:.3}
+.sun{fill:#f2b600;stroke:#e8590c;stroke-width:1.5}
+.sunray{stroke:#e8590c;stroke-width:2;fill:none}
+.shadow{stroke:#7a5a40;stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+.would{stroke:#e8590c;stroke-width:1.5;stroke-dasharray:3 4;fill:none}
+.dim{stroke:#1f2328;stroke-width:1.2;fill:none}
+.dimt{fill:#1f2328;font-weight:600}
+@media (prefers-color-scheme: dark){
+  .room{fill:#151b23}.wall{fill:#656c76}.ground{stroke:#656c76}
+  .glass{stroke:#4493f8}.glasst{fill:#4493f8}
+  .blind{fill:#9198a1}.slat{stroke:#151b23}
+  .slab{fill:#c69c72}.obstt{fill:#d8b48e}
+  .desk{fill:#8a6f55}
+  .lit{fill:#f2cc60;fill-opacity:.22}
+  .sun{fill:#f2cc60;stroke:#ff8c42}
+  .sunray,.would{stroke:#ff8c42}.shadow{stroke:#d8b48e}
+  .dim{stroke:#e6edf3}.dimt{fill:#e6edf3}
+}
+"""
+    top = 2.8  # the ceiling, metres above the floor
+    parts = [
+        f'<rect class="room" x="0" y="{y(top):.1f}" width="{gx - 6:.1f}"'
+        f' height="{floor - y(top):.1f}"/>',
+        # the wall above and below the glass
+        f'<rect class="wall" x="{gx - 6:.1f}" y="{y(top):.1f}" width="12"'
+        f' height="{y(sill + glass) - y(top):.1f}"/>',
+        f'<rect class="wall" x="{gx - 6:.1f}" y="{y(sill):.1f}" width="12"'
+        f' height="{floor - y(sill):.1f}"/>',
+        # the balcony slab
+        f'<rect class="slab" x="{gx + 6:.1f}" y="{y(edge) - 12:.1f}"'
+        f' width="{x(-BALCONY_DISTANCE) - gx - 6:.1f}" height="12"/>',
+        f'<line class="ground" x1="0" y1="{floor}" x2="{width}" y2="{floor}"/>',
+    ]
+    # sunlight in the room, between the rays through the sill and the
+    # highest one that gets in: above the desk, and below it to the floor
+    if measuring > 0 and entering > measuring:
+        low = max(sill, measuring)
+        sunlit = [[at(0, low), at(0, entering), landing(entering), landing(low)]]
+        if sill < measuring:
+            sunlit.append(
+                [at(0, sill), at(0, measuring), at(measuring / tan, 0), landing(sill)]
+            )
+    else:
+        sunlit = [[at(0, sill), at(0, entering), landing(entering), landing(sill)]]
+    parts += [f'<polygon class="lit" points="{pts(p)}"/>' for p in sunlit]
+    if measuring > 0:
+        a, b = DESK
+        parts += [
+            f'<rect class="desk" x="{x(b):.1f}" y="{y(measuring):.1f}"'
+            f' width="{x(a) - x(b):.1f}" height="6"/>',
+            f'<rect class="desk" x="{x(b) + 4:.1f}" y="{y(measuring):.1f}"'
+            f' width="5" height="{floor - y(measuring):.1f}"/>',
+            f'<rect class="desk" x="{x(a) - 9:.1f}" y="{y(measuring):.1f}"'
+            f' width="5" height="{floor - y(measuring):.1f}"/>',
+        ]
+
+    # the sun, on the highest ray that gets in
+    # as far out as fits: at most 2.6 m, and below the top of the drawing
+    out = min(2.6, ((floor - 32) / scale - entering) / tan)
+    sun = at(-out, entering + out * tan)
+    parts.append(f'<circle class="sun" cx="{sun[0]:.1f}" cy="{sun[1]:.1f}" r="14"/>')
+    parts.append(line("sunray", (sun[0] - 16, sun[1] + 16 * tan), landing(entering)))
+    parts.append(line("sunray", at(0, sill), landing(sill)))
+    if not open_all:
+        # the ray over the balcony edge: its shadow line on the glass
+        parts.append(
+            line("shadow", at(-(width - gx) / scale, lit + 3.2 * tan), at(0, lit))
+        )
+        parts.append(along(at(-0.3, lit + 0.3 * tan), "shadow line", "obstt"))
+        # without the blind the sun would come in up to the shadow line
+        parts.append(line("would", at(0.12, lit - 0.12 * tan), landing(lit)))
+        if measuring > 0:
+            parts.append(
+                text(
+                    x(reach(lit)) - 6,
+                    y(measuring) - 8,
+                    f"without the blind: {reach(lit):.1f} m",
+                    "muted",
+                    text_anchor="end",
+                    font_size="12",
+                )
+            )
+        else:
+            parts.append(
+                along(
+                    at(reach(lit) - 0.15, 0.15 * tan),
+                    f"without the blind, {reach(lit):.1f} m into the room",
+                    "muted",
+                )
+            )
+    else:
+        parts.append(along(at(-0.3, lit + 0.3 * tan), "over the balcony", "obstt"))
+    # the glass, and the blind on its inside
+    parts.append(line("glass", at(0, sill), at(0, sill + glass)))
+    bx = gx - 14
+    if open_all:
+        parts.append(
+            f'<rect class="blind" x="{bx - 4:.1f}" y="{y(sill + glass) - 14:.1f}"'
+            f' width="12" height="14" rx="2"/>'
+        )
+    else:
+        parts.append(
+            f'<rect class="blind" x="{bx:.1f}" y="{y(sill + glass):.1f}" width="6"'
+            f' height="{y(opened) - y(sill + glass):.1f}"/>'
+        )
+        parts += [
+            f'<line class="slat" x1="{bx:.1f}" y1="{yy:.1f}" x2="{bx + 6:.1f}"'
+            f' y2="{yy:.1f}"/>'
+            for yy in frange(y(sill + glass) + 6, y(opened) - 3, 6)
+        ]
+
+    # the open limit, on the outside of the glass
+    dx = gx + 22
+    if open_all:
+        mid = y(0.45)
+        parts += [
+            text(dx + 8, mid - 2, "open limit 100 %", "dimt"),
+            text(dx + 8, mid + 14, "the balcony shades enough:", "muted"),
+            text(dx + 8, mid + 30, "the blind may stay up", "muted"),
+        ]
+    else:
+        mid = y((sill + opened) / 2)
+        parts += [
+            f'<path class="dim" d="M{dx} {y(sill):.1f} V{y(opened):.1f}'
+            f' M{dx - 4} {y(sill):.1f} h8 M{dx - 4} {y(opened):.1f} h8"/>',
+            text(dx + 8, mid - 2, f"open limit {limit:.0f} %", "dimt"),
+            text(dx + 8, mid + 14, "of the glass, from the bottom", "muted"),
+        ]
+    # the depth, at the measuring height (under the floor for 0)
+    dy = floor + 22 if measuring == 0 else y(measuring) + 18
+    end = x(depth)
+    parts.append(
+        f'<path class="dim" d="M{gx} {dy:.1f} H{end:.1f}'
+        f' M{gx} {dy - 4:.1f} v8 M{end:.1f} {dy - 4:.1f} v8"/>'
+    )
+    where = (
+        "measured on the floor (Measuring height 0)"
+        if measuring == 0
+        else f"measured on the desk (Measuring height {measuring:g} m)"
+    )
+    label_x = (gx + end) / 2 if measuring == 0 else x(sum(DESK) / 2)
+    parts += [
+        text(label_x, floor + 40, f"Depth {depth:g} m", "dimt", text_anchor="middle"),
+        text(label_x, floor + 56, where, "muted", text_anchor="middle", font_size="12"),
+    ]
+    if open_all:
+        parts.append(
+            text(
+                x(reach(entering)) - 6,
+                floor - 8 if measuring == 0 else y(measuring) - 8,
+                f"the sun gets {reach(entering):.2f} m in",
+                "muted",
+                text_anchor="end",
+                font_size="12",
+            )
+        )
+
+    # labels
+    parts += [
+        text(16, 26, title, font_weight="600", font_size="15"),
+        text(
+            16,
+            46,
+            f"the sun {elevation:g}° high; glass {glass:g} m, sill {sill:g} m,"
+            f" balcony {BALCONY_DISTANCE:g} m out",
+            "muted",
+        ),
+        text(gx + 14, y(edge) - 20, "balcony", "obstt", font_weight="600"),
+        text(gx - 20, y(top) + 20, "room", "muted", text_anchor="end"),
+        text(width - 16, floor - 10, "outside", "muted", text_anchor="end"),
+    ]
+    if not open_all:
+        parts.append(
+            text(
+                gx - 20,
+                y((opened + sill + glass) / 2),
+                "blind",
+                "fg",
+                text_anchor="end",
+                font_weight="600",
+            )
+        )
+    else:
+        parts.append(
+            text(
+                gx - 22,
+                y(sill + glass) - 2,
+                "blind, up",
+                "fg",
+                text_anchor="end",
+                font_weight="600",
+            )
+        )
+    if measuring > 0:
+        parts.append(
+            text(x(DESK[1]) - 6, y(measuring) + 22, "desk", "muted", text_anchor="end")
+        )
+    return svg(width, height, title, style, parts)
+
+
+SLAT_RATIO = 0.85  # slat spacing / slat width, typical for external blinds
+
+
+def seg(cls: str, x1: float, y1: float, x2: float, y2: float, extra: str = "") -> str:
+    """SVG line element."""
+    return (
+        f'<line class="{cls}" x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}"'
+        f' y2="{y2:.1f}"{extra}/>'
+    )
+
+
+def slat_tilt(profile: float, ratio: float = SLAT_RATIO) -> float:
+    """The smallest tilt (degrees from flat, the outer edge down) at which
+    slats keep out a sun at `profile`: the ray past the outer edge of one
+    slat just meets the inner edge of the slat below."""
+    cos = ratio * math.cos(math.radians(profile))
+    return max(0.0, math.degrees(math.asin(min(cos, 1.0))) - profile)
+
+
+def slats_figure(profiles: tuple[float, float] = (30, 20)) -> str:
+    """Side view of slatted blinds tilted just enough to keep the sun out,
+    for two profile angles."""
+    width, height, panel = 680, 505, 340
+    w = 84.0  # slat width, px
+    pitch = w * SLAT_RATIO
+    style = """
+.slatl{stroke:#59636e;stroke-width:6;stroke-linecap:round}
+.rail{stroke:#d0d7de;stroke-width:2}
+.sunray{stroke:#e8590c;stroke-width:2;fill:none}
+.cut{stroke:#e8590c;stroke-width:1.5;stroke-dasharray:5 4;fill:none}
+.sun{fill:#f2b600;stroke:#e8590c;stroke-width:1.5}
+.day{fill:#0969da;fill-opacity:.08}
+.angle{stroke:#1f2328;stroke-width:1.2;fill:none}
+.angt{fill:#1f2328;font-weight:600}
+.sep{stroke:#d0d7de;stroke-width:1}
+@media (prefers-color-scheme: dark){
+  .slatl{stroke:#9198a1}.rail{stroke:#30363d}
+  .sunray,.cut{stroke:#ff8c42}.sun{fill:#f2cc60;stroke:#ff8c42}
+  .day{fill:#4493f8;fill-opacity:.12}
+  .angle{stroke:#e6edf3}.angt{fill:#e6edf3}.sep{stroke:#30363d}
+}
+"""
+    parts = [
+        text(
+            16,
+            26,
+            "Slats tilted just enough to keep the sun out",
+            font_weight="600",
+            font_size="15",
+        ),
+        text(
+            16,
+            46,
+            "side view of a slatted blind; the lower the sun, the more the slats close",
+            "muted",
+        ),
+        f'<line class="sep" x1="{panel}" y1="70" x2="{panel}" y2="{height - 10}"/>',
+    ]
+    for i, profile in enumerate(profiles):
+        x0 = i * panel
+        cx = x0 + 150
+        tilt = slat_tilt(profile)
+        e, b = math.radians(profile), math.radians(tilt)
+        a, h = w / 2 * math.cos(b), w / 2 * math.sin(b)  # half the slat, across/down
+        ys = [175 + k * pitch for k in range(4)]
+        ray = (math.cos(e), -math.sin(e))  # towards the sun, in screen coordinates
+
+        def to_edge(
+            px: float, py: float, right: float = x0 + panel - 12, ray=ray
+        ) -> tuple[float, float]:
+            """Back along the ray towards the sun, to the panel's right edge
+            or the top of the drawing, whichever comes first."""
+            t = min((right - px) / ray[0], (py - 112) / -ray[1])
+            return px + t * ray[0], py + t * ray[1]
+
+        parts.append(
+            f'<line class="rail" x1="{cx}" y1="140" x2="{cx}" y2="{ys[-1] + 40}"/>'
+        )
+        # the open gaps between the slats: daylight and the view out
+        for y1, y2 in zip(ys, ys[1:], strict=False):
+            gap = [
+                (cx - a, y1 - h),
+                (cx + a, y1 + h),
+                (cx + a, y2 + h),
+                (cx - a, y2 - h),
+            ]
+            parts.append(f'<polygon class="day" points="{pts(gap)}"/>')
+        # sun rays ending on the slats' top surfaces
+        for y in ys:
+            for t in (0.15, 0.6):
+                px, py = cx + t * a, y + t * h - 3
+                sx, sy = to_edge(px, py)
+                parts.append(seg("sunray", sx, sy, px, py))
+        # the ray that just doesn't get through: past the outer edge of one
+        # slat to the inner edge of the next one down
+        ox, oy = cx + a, ys[1] + h
+        ix, iy = cx - a, ys[2] - h
+        sx, sy = to_edge(ox, oy)
+        parts.append(seg("cut", sx, sy, ix, iy))
+        for y in ys:
+            parts.append(seg("slatl", cx - a, y - h, cx + a, y + h))
+        # the sun
+        sun = to_edge(cx + 0.15 * a, ys[0] + 0.15 * h - 3, x0 + panel - 30)
+        parts.append(
+            f'<circle class="sun" cx="{sun[0]:.1f}" cy="{sun[1]:.1f}" r="13"/>'
+        )
+        # the profile angle, at the lowest ray, and the tilt, at the lowest slat
+        r = 46
+        px, py = cx + 0.6 * a, ys[-1] + 0.6 * h - 3
+        ex, ey = px + r, py
+        rx, ry = px + r * ray[0], py + r * ray[1]
+        parts += [
+            seg("angle", px, py, px + r + 14, py, ' stroke-dasharray="3 3"'),
+            f'<path class="angle" d="M{ex:.1f} {ey:.1f} A{r} {r} 0 0 0'
+            f' {rx:.1f} {ry:.1f}"/>',
+            text(px, py + 30, f"profile angle {profile:g}°", "angt"),
+        ]
+        y = ys[-1]
+        if tilt > 1:
+            r2 = 34
+            lx, ly = cx - a, y - h
+            parts += [
+                seg("angle", lx, ly, lx + r2 + 12, ly, ' stroke-dasharray="3 3"'),
+                f'<path class="angle" d="M{lx + r2:.1f} {ly:.1f} A{r2} {r2} 0 0 1'
+                f' {lx + r2 * math.cos(b):.1f} {ly + r2 * math.sin(b):.1f}"/>',
+            ]
+        parts += [
+            text(x0 + 24, ys[-1] + 74, f"slats tilted {tilt:.0f}°", "angt"),
+            text(
+                x0 + 24,
+                ys[-1] + 92,
+                "no sun gets through the gaps,",
+                "muted",
+                font_size="12",
+            ),
+            text(
+                x0 + 24,
+                ys[-1] + 108,
+                "daylight and the view still do",
+                "muted",
+                font_size="12",
+            ),
+            text(x0 + 24, 86, "room", "muted"),
+            text(x0 + panel - 16, 86, "outside", "muted", text_anchor="end"),
+        ]
+    return svg(
+        width,
+        height,
+        "Slats tilted just enough to keep the sun out, at two profile angles",
+        style,
+        parts,
+    )
+
+
 def main() -> None:
     """Write the generated figures."""
     exposure = SunExposure(LIVING_ROOM)
@@ -1531,9 +2175,27 @@ def main() -> None:
         ("window-view.svg", window_view(exposure)),
         ("sky-chart.svg", sky_chart(exposure)),
         ("real-view.svg", real_view(exposure, datetime(2026, 12, 21, tzinfo=UTC), 11)),
+        (
+            "open-limit.svg",
+            open_limit_figure(35, 2.0, title="The blind comes down to the open limit"),
+        ),
+        (
+            "open-limit-balcony.svg",
+            open_limit_figure(
+                40, 2.0, title="The balcony shades enough: open limit 100 %"
+            ),
+        ),
+        (
+            "open-limit-desk.svg",
+            open_limit_figure(
+                35, 1.0, 0.75, title="Depth measured on a desk: Measuring height 0.75 m"
+            ),
+        ),
+        ("slats.svg", slats_figure()),
         ("math.svg", math_figure()),
         ("azimuth-elevation.svg", azimuth_elevation_figure()),
         ("great-circle.svg", great_circle_figure()),
+        ("profile-angle.svg", profile_angle_figure()),
         # winter: under the balcony all morning; summer: only through the gap
         # between the balcony and the roof, around noon
         (

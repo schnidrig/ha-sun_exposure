@@ -17,10 +17,11 @@ Opening azimuths increase and may run below 0 or past 360, for a view across
 north (a window facing north: -90 to 90, or 270 to 450); the openings span at
 most 360 degrees.
 
-A window may also have heights, for the clear-sky open limit: `glass_height`,
-`sill_height`, `depth` and `measuring_height` (metres), and the first point
-of a `below` limit a `distance` (metres from the glass to the edge). None of
-them is needed for the other sensors.
+A window may also have heights, for the clear-sky open limit: `glass_height`
+and `sill_height` (metres), and the first point of a `below` limit a
+`distance` (metres from the glass to the edge). None of them is needed for
+the other sensors. How deep the sun may reach into the room isn't part of
+the window: it's a setting of the window's device (number.py).
 
 A window may have a `description`, and each opening and point a `note`: free
 text (possibly multi-line) for the user's own remarks, such as where or when a
@@ -47,7 +48,6 @@ from .const import (
     CONF_ANGLE,
     CONF_AZIMUTH,
     CONF_BELOW,
-    CONF_DEPTH,
     CONF_DESCRIPTION,
     CONF_DISTANCE,
     CONF_ELEVATION,
@@ -55,7 +55,6 @@ from .const import (
     CONF_GLASS_HEIGHT,
     CONF_KIND,
     CONF_LUX_FACTOR,
-    CONF_MEASURING_HEIGHT,
     CONF_MIN_ELEVATION,
     CONF_NOTE,
     CONF_OFF_DELAY,
@@ -152,11 +151,9 @@ WINDOW_FIELDS: dict[vol.Marker, Any] = {
     # Optional heights, for the clear-sky open limit
     vol.Optional(CONF_GLASS_HEIGHT): POSITIVE_METRES,
     vol.Optional(CONF_SILL_HEIGHT): METRES,
-    vol.Optional(CONF_DEPTH): METRES,
-    vol.Optional(CONF_MEASURING_HEIGHT): METRES,
 }
 
-HEIGHT_KEYS = (CONF_GLASS_HEIGHT, CONF_SILL_HEIGHT, CONF_DEPTH, CONF_MEASURING_HEIGHT)
+HEIGHT_KEYS = (CONF_GLASS_HEIGHT, CONF_SILL_HEIGHT)
 
 
 def validate_geometry(config: dict[str, Any]) -> dict[str, Any]:

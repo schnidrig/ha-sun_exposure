@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 505" width="680" height="505" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+<title>Slats tilted just enough to keep the sun out, at two profile angles</title>
+<style>
+.bg{fill:#ffffff}.fg{fill:#1f2328}.muted{fill:#59636e}
+.sect{stroke:#59636e;stroke-width:1.5;stroke-dasharray:6 4}
+.badge{fill:#8c6a4f}.badget{fill:#ffffff;font-weight:700;font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+@media (prefers-color-scheme: dark){
+  .bg{fill:#0d1117}.fg{fill:#e6edf3}.muted{fill:#9198a1}
+  .sect{stroke:#9198a1}
+  .badge{fill:#c69c72}.badget{fill:#0d1117}
+}
+
+.slatl{stroke:#59636e;stroke-width:6;stroke-linecap:round}
+.rail{stroke:#d0d7de;stroke-width:2}
+.sunray{stroke:#e8590c;stroke-width:2;fill:none}
+.cut{stroke:#e8590c;stroke-width:1.5;stroke-dasharray:5 4;fill:none}
+.sun{fill:#f2b600;stroke:#e8590c;stroke-width:1.5}
+.day{fill:#0969da;fill-opacity:.08}
+.angle{stroke:#1f2328;stroke-width:1.2;fill:none}
+.angt{fill:#1f2328;font-weight:600}
+.sep{stroke:#d0d7de;stroke-width:1}
+@media (prefers-color-scheme: dark){
+  .slatl{stroke:#9198a1}.rail{stroke:#30363d}
+  .sunray,.cut{stroke:#ff8c42}.sun{fill:#f2cc60;stroke:#ff8c42}
+  .day{fill:#4493f8;fill-opacity:.12}
+  .angle{stroke:#e6edf3}.angt{fill:#e6edf3}.sep{stroke:#30363d}
+}
+</style>
+<rect class="bg" width="680" height="505"/>
+<text class="fg" x="16.0" y="26.0" font-weight="600" font-size="15">Slats tilted just enough to keep the sun out</text>
+<text class="muted" x="16.0" y="46.0">side view of a slatted blind; the lower the sun, the more the slats close</text>
+<line class="sep" x1="340" y1="70" x2="340" y2="495"/>
+<line class="rail" x1="150" y1="140" x2="150" y2="429.2"/>
+<polygon class="day" points="109.9,162.4 190.1,187.6 190.1,259.0 109.9,233.8"/>
+<polygon class="day" points="109.9,233.8 190.1,259.0 190.1,330.4 109.9,305.2"/>
+<polygon class="day" points="109.9,305.2 190.1,330.4 190.1,401.8 109.9,376.6"/>
+<line class="sunray" x1="263.2" y1="112.0" x2="156.0" y2="173.9"/>
+<line class="sunray" x1="291.0" y1="112.0" x2="174.0" y2="179.5"/>
+<line class="sunray" x1="328.0" y1="146.0" x2="156.0" y2="245.3"/>
+<line class="sunray" x1="328.0" y1="162.1" x2="174.0" y2="250.9"/>
+<line class="sunray" x1="328.0" y1="217.4" x2="156.0" y2="316.7"/>
+<line class="sunray" x1="328.0" y1="233.5" x2="174.0" y2="322.3"/>
+<line class="sunray" x1="328.0" y1="288.8" x2="156.0" y2="388.1"/>
+<line class="sunray" x1="328.0" y1="304.9" x2="174.0" y2="393.7"/>
+<line class="cut" x1="328.0" y1="179.3" x2="109.9" y2="305.2"/>
+<line class="slatl" x1="109.9" y1="162.4" x2="190.1" y2="187.6"/>
+<line class="slatl" x1="109.9" y1="233.8" x2="190.1" y2="259.0"/>
+<line class="slatl" x1="109.9" y1="305.2" x2="190.1" y2="330.4"/>
+<line class="slatl" x1="109.9" y1="376.6" x2="190.1" y2="401.8"/>
+<circle class="sun" cx="263.2" cy="112.0" r="13"/>
+<line class="angle" x1="174.0" y1="393.7" x2="234.0" y2="393.7" stroke-dasharray="3 3"/>
+<path class="angle" d="M220.0 393.7 A46 46 0 0 0 213.9 370.7"/>
+<text class="angt" x="174.0" y="423.7">profile angle 30°</text>
+<line class="angle" x1="109.9" y1="376.6" x2="155.9" y2="376.6" stroke-dasharray="3 3"/>
+<path class="angle" d="M143.9 376.6 A34 34 0 0 1 142.4 386.8"/>
+<text class="angt" x="24.0" y="463.2">slats tilted 17°</text>
+<text class="muted" x="24.0" y="481.2" font-size="12">no sun gets through the gaps,</text>
+<text class="muted" x="24.0" y="497.2" font-size="12">daylight and the view still do</text>
+<text class="muted" x="24.0" y="86.0">room</text>
+<text class="muted" x="324.0" y="86.0" text-anchor="end">outside</text>
+<line class="rail" x1="490" y1="140" x2="490" y2="429.2"/>
+<polygon class="day" points="454.8,152.1 525.2,197.9 525.2,269.3 454.8,223.5"/>
+<polygon class="day" points="454.8,223.5 525.2,269.3 525.2,340.7 454.8,294.9"/>
+<polygon class="day" points="454.8,294.9 525.2,340.7 525.2,412.1 454.8,366.3"/>
+<line class="sunray" x1="668.0" y1="112.6" x2="495.3" y2="175.4"/>
+<line class="sunray" x1="668.0" y1="128.6" x2="511.1" y2="185.7"/>
+<line class="sunray" x1="668.0" y1="184.0" x2="495.3" y2="246.8"/>
+<line class="sunray" x1="668.0" y1="200.0" x2="511.1" y2="257.1"/>
+<line class="sunray" x1="668.0" y1="255.4" x2="495.3" y2="318.2"/>
+<line class="sunray" x1="668.0" y1="271.4" x2="511.1" y2="328.5"/>
+<line class="sunray" x1="668.0" y1="326.8" x2="495.3" y2="389.6"/>
+<line class="sunray" x1="668.0" y1="342.8" x2="511.1" y2="399.9"/>
+<line class="cut" x1="668.0" y1="217.3" x2="454.8" y2="294.9"/>
+<line class="slatl" x1="454.8" y1="152.1" x2="525.2" y2="197.9"/>
+<line class="slatl" x1="454.8" y1="223.5" x2="525.2" y2="269.3"/>
+<line class="slatl" x1="454.8" y1="294.9" x2="525.2" y2="340.7"/>
+<line class="slatl" x1="454.8" y1="366.3" x2="525.2" y2="412.1"/>
+<circle class="sun" cx="650.0" cy="119.1" r="13"/>
+<line class="angle" x1="511.1" y1="399.9" x2="571.1" y2="399.9" stroke-dasharray="3 3"/>
+<path class="angle" d="M557.1 399.9 A46 46 0 0 0 554.4 384.2"/>
+<text class="angt" x="511.1" y="429.9">profile angle 20°</text>
+<line class="angle" x1="454.8" y1="366.3" x2="500.8" y2="366.3" stroke-dasharray="3 3"/>
+<path class="angle" d="M488.8 366.3 A34 34 0 0 1 483.3 384.8"/>
+<text class="angt" x="364.0" y="463.2">slats tilted 33°</text>
+<text class="muted" x="364.0" y="481.2" font-size="12">no sun gets through the gaps,</text>
+<text class="muted" x="364.0" y="497.2" font-size="12">daylight and the view still do</text>
+<text class="muted" x="364.0" y="86.0">room</text>
+<text class="muted" x="664.0" y="86.0" text-anchor="end">outside</text>
+</svg>

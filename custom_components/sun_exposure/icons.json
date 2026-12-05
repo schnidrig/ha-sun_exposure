@@ -1,5 +1,13 @@
 {
   "entity": {
+    "number": {
+      "depth": {
+        "default": "mdi:arrow-expand-right"
+      },
+      "measuring_height": {
+        "default": "mdi:arrow-expand-up"
+      }
+    },
     "binary_sensor": {
       "clear_sky_sun": {
         "default": "mdi:sun-angle-outline"

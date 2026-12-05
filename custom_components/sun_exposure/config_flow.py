@@ -108,6 +108,7 @@ from .const import (
     DOMAIN,
     FORMAT_URL,
     KIND_SUNSHINE,
+    ROOM_SETTINGS,
     SOURCE_LUX,
     SOURCE_PV,
 )
@@ -996,6 +997,13 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                         CONF_SUNSHINE: user_input.get(CONF_SUNSHINE) or "",
                         # Stored even when cleared (None), to override entry.data
                         **{key: window.get(key) for key in HEIGHT_KEYS},
+                        # The device's settings (number.py) aren't edited
+                        # here; keep them.
+                        **{
+                            key: self.config_entry.options[key]
+                            for key in ROOM_SETTINGS
+                            if key in self.config_entry.options
+                        },
                     }
                 )
             current = {**current, **user_input, **heights}

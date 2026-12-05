@@ -286,18 +286,14 @@
         "sections": {
           "heights": {
             "name": "Heights (optional, for the clear-sky open limit)",
-            "description": "How deep direct sun may reach into the room. Give each edge that limits from above a `distance:` on its first point, in the openings.",
+            "description": "For how much of the glass may stay uncovered. Give each edge that limits from above a `distance:` on its first point, in the openings. How deep the sun may reach into the room is set on the window's device: Depth and Measuring height.",
             "data": {
               "glass_height": "Glass height",
-              "sill_height": "Sill height",
-              "depth": "Depth",
-              "measuring_height": "Measuring height"
+              "sill_height": "Sill height"
             },
             "data_description": {
               "glass_height": "Height of the glass, from its bottom to its top.",
-              "sill_height": "Height of the bottom of the glass above the floor.",
-              "depth": "How far direct sun may reach into the room, from the glass. 0: none.",
-              "measuring_height": "The height at which the depth is measured: 0 for the floor, about 0.75 for a desk."
+              "sill_height": "Height of the bottom of the glass above the floor."
             }
           }
         }
@@ -610,6 +606,14 @@
     }
   },
   "entity": {
+    "number": {
+      "depth": {
+        "name": "Depth"
+      },
+      "measuring_height": {
+        "name": "Measuring height"
+      }
+    },
     "binary_sensor": {
       "clear_sky_sun": {
         "name": "Clear-sky sun"

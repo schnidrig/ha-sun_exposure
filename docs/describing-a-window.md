@@ -157,14 +157,15 @@ several lines.
 Each window becomes its own entry with a sensor, and a [calendar](using-it.md#calendar-when-the-sun-will-come) 
 (disabled by default), [clear-sky sensors](using-it.md#clear-sky-sensors-when-until-when-and-how-long) 
 (only *Clear-sky sun today* enabled by default), a [clear-sky open limit](using-it.md#clear-sky-open-limit-how-far-the-sun-reaches-in)
-and two [preview images](using-it.md#preview-the-view-out-of-the-window).
+two [preview images](using-it.md#preview-the-view-out-of-the-window), and two
+settings, [Depth and Measuring height](using-it.md#depth-and-measuring-height).
 
 To change a window later, open **Settings > Devices & services > Sun Exposure**
 and click **Configure** on the window's entry.
 There you can edit the description, the orientation, and the openings in the
 [format below](#the-format-of-a-window), choose a sunshine sensor (see
 [Combining with real sunshine](using-it.md#combining-with-real-sunshine)), and
-enter the window's [heights](#heights-and-depth-optional) (a collapsed section).
+enter the window's [heights](#heights-optional) (a collapsed section).
 
 ### The format of a window
 
@@ -212,10 +213,8 @@ openings:
 | point `azimuth` | Azimuth of that point. Leave it out for something far away (a horizon at a fixed elevation). |
 | point `angle` | Slope of an inclined edge in the window view, instead of a second point. |
 | `note` | Optional, on an opening or a point. Free text, e.g. where or when it was measured; may be multi-line. |
-| `glass_height` | Optional, metres. Height of the glass, from its bottom to its top. See [Heights and depth](#heights-and-depth-optional). |
+| `glass_height` | Optional, metres. Height of the glass, from its bottom to its top. See [Heights](#heights-optional). |
 | `sill_height` | Optional, metres. Height of the bottom of the glass above the floor. |
-| `depth` | Optional, metres, default 0. How far direct sun may reach into the room, from the glass. |
-| `measuring_height` | Optional, metres, default 0 (the floor). The height at which `depth` is measured, e.g. 0.75 for a desk. |
 | point `distance` | Optional, metres, only on the first point of a `below`. Horizontal distance from the glass to that edge. |
 
 
@@ -223,7 +222,7 @@ The sensor computes the sun's position itself, from Home Assistant's home locati
 (Settings > System > General), and switches exactly when the sun starts or stops
 shining in. It doesn't need the `sun` integration.
 
-### Heights and depth (optional)
+### Heights (optional)
 
 The openings say *whether* the sun shines in. With a few heights, the window
 also knows *how far* into the room it reaches, and how much of the glass,
@@ -232,22 +231,23 @@ from the bottom, may stay uncovered: the
 For the Living Room:
 
 ```yaml
-glass_height: 2.2                         # the glass, bottom to top
-sill_height: 0.1                          # bottom of the glass above the floor
-depth: 1.5                                # the sun may reach 1.5 m into the room
-measuring_height: 0                       # measured on the floor (the default)
+glass_height: 1.4                         # the glass, bottom to top
+sill_height: 0.9                          # bottom of the glass above the floor
 openings:
   - azimuth: 120
     above:
       - { elevation: 3 }
-    below:                                # the balcony is 2 m deep
-      - { azimuth: 180, elevation: 50, distance: 2 }
+    below:                                # the balcony is 1.4 m deep
+      - { azimuth: 180, elevation: 50, distance: 1.4 }
   ...
 ```
 
-Measure the heights at the glass, without the frame. `depth` is measured
-straight in from the glass, at `measuring_height`: 0 for the floor, about
-0.75 for a desk or a sofa.
+Measure the heights at the glass, without the frame.
+
+How far the sun may reach into the room isn't part of the window: it's a
+choice, and you may want to change it often (further in winter than in
+summer, say). It's set on the window's device, with its
+[Depth and Measuring height](using-it.md#depth-and-measuring-height).
 
 An edge from above (`below`) with a `distance` also shades the upper part of
 the glass: the balcony keeps the sun off the top of the window long before it
@@ -331,10 +331,9 @@ uv run tools/window_from_map.py tools/house_example.yaml --out my-windows
 
 [`tools/house_example.yaml`](../tools/house_example.yaml) explains the
 format. For windows in a wall the script also writes the
-[heights](#heights-and-depth-optional): the glass and sill height from the
+[heights](#heights-optional): the glass and sill height from the
 plans, and the distance of each edge from above that the own building makes
-(balconies, the roof's edge). Add `depth`, and `room_floor` for windows
-upstairs. The windows take the worst case over the whole glass. As with any
+(balconies, the roof's edge). Add `room_floor` for windows upstairs. The windows take the worst case over the whole glass. As with any
 measurement, compare their previews with the real view: trees grow, and the
 lidar doesn't know what's under a roof.
 

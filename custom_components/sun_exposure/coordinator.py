@@ -148,6 +148,15 @@ class SunExposureForecast:
             update()
 
     @callback
+    def set_room(self, depth: float, measuring: float) -> None:
+        """Change how deep the sun may reach into the room (the device's
+        settings), and recompute Now with it. The sunlit periods don't
+        depend on it."""
+        self.exposure.set_room(depth, measuring)
+        if self._cancel_now is not None:  # started
+            self.update_now()
+
+    @callback
     def async_add_now_listener(self, update: Callable[[], None]) -> CALLBACK_TYPE:
         """Call `update` once a minute, after Now is recomputed."""
         self._now_listeners.append(update)

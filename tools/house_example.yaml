@@ -25,13 +25,12 @@
 # (azimuth, elevation), straight between them, for the whole house or for one
 # window (seen from that window). Across north, go on past 360 (350, 370 for
 # 350° to 10°).
-# Heights (docs/describing-a-window.md, "Heights and depth"): for windows in a
-# wall the tool writes the glass and sill height and, for each edge from above
-# that the own building makes, its distance from the glass. The sill is
-# measured from the room's floor: give `room_floor` (above `floor`) for windows
-# upstairs. `depth` and `measuring_height`, for all windows here or per window.
-# depth: 1.0          # how far direct sun may reach into the rooms (m)
-# measuring_height: 0 # where that depth is measured (0: the floor)
+# Heights (docs/describing-a-window.md, "Heights"): for windows in a wall the
+# tool writes the glass and sill height and, for each edge from above that the
+# own building makes, its distance from the glass. The sill is measured from
+# the room's floor: give `room_floor` (above `floor`) for windows upstairs. How
+# deep the sun may reach into the room isn't part of the window: set it on the
+# window's device in Home Assistant (Depth, Measuring height).
 
 location: { lat: 46.9480, lon: 7.4474 } # a point on the ridge of your roof
 floor: 541.5 # ground floor, metres above sea (LN02); or: floor_above_ground: 0.2
@@ -76,7 +75,7 @@ windows:
   - { name: Kitchen, facing: 110, offset: 2.0, width: 1.2, bottom: 1.0, top: 2.1,
       horizon: [{ azimuth: 120, elevation: 18 }, { azimuth: 135, elevation: 14 }] } # a new tree
   - { name: Bedroom, facing: 200, offset: 1.5, width: 1.2, bottom: 2.7, top: 4.6,
-      room_floor: 2.6, depth: 0.5 } # upstairs: the sill is 0.1 m above its floor
+      room_floor: 2.6 } # upstairs: the sill is 0.1 m above its floor
   # a roof window: the slope it's in, its centre height and along the ridge
   - { name: Stairs, roof: 290, along: 0.5, height: 4.5, width: 0.78, length: 0.98 }
   # PV modules for the sunshine detector, one entry per string: `parts` lists its
