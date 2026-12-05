@@ -61,6 +61,24 @@ def test_fit_prefers_a_horizontal_edge() -> None:
     ]
 
 
+def test_segment_keeps_a_horizontal_edge_before_a_corner() -> None:
+    """Eaves parallel to the wall, then the roof's corner where the edge drops:
+    the eaves stay one horizontal edge, even though a tilted line leaning into
+    the corner would reach a little further within the tolerance."""
+    eaves = HorizontalEdge(150, 150, 55)
+    az = np.arange(90.0, 240.0, 0.25)
+    e = np.array([eaves.elevation_at(a) for a in az])
+    e = np.where(az > 228, e - (az - 228) * 3.0, e)  # past the corner
+    sun = np.full_like(az, 0.0), np.full_like(az, 66.0)
+    pieces = wfm.segment(az, e, *sun, 0.75, above=False, orientation=150)
+    i, j, (kind, params, _) = pieces[0]
+    assert kind == "hline"
+    assert az[j] >= 228
+    (point,) = wfm.points(kind, params, az[i], az[j])
+    assert point["azimuth"] == 150.0
+    assert point["elevation"] == pytest.approx(55.0, abs=0.75)
+
+
 def test_loose_where_the_sun_never_is() -> None:
     """Below the sun's lowest elevation, the obstacle is followed loosely
     (for the previews): the error counts SUNLESS_SLACK times less."""

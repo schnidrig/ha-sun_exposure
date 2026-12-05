@@ -88,6 +88,10 @@ REFRACTION = 0.13
 STEP = 0.25  # azimuth step, degrees
 MAX_SUN_GAP = 15.0  # degrees of azimuth: wider gaps in the sun's path are real
 SUNLESS_SLACK = 4.0  # where the sun never is: this many times the tolerance
+# a horizon or an edge parallel to the wall is kept over a tilted line that
+# reaches further, if it covers at least this share of the line's piece
+SIMPLE_SHARE = 0.75
+SIMPLE = ("horizon", "hline")
 INTEGRATION = Path(__file__).parent.parent / "custom_components/sun_exposure"
 
 
@@ -1154,7 +1158,7 @@ def line_elevation(az: np.ndarray, ref: float, a: float, b: float) -> np.ndarray
     return np.degrees(np.arctan((a + b * np.tan(p)) * np.cos(p)))
 
 
-def fit(az, e, floor, ceiling, above=True, orientation=None, weight=None):
+def fit(az, e, floor, ceiling, above=True, orientation=None, weight=None, shapes=None):
     """Best horizon or straight edge for one piece: (kind, params, error).
 
     Below `floor` and above `ceiling` (the sun's range, with a margin) only
@@ -1162,6 +1166,7 @@ def fit(az, e, floor, ceiling, above=True, orientation=None, weight=None):
     view towards the middle of the piece and written as two points, so it
     doesn't depend on the window's orientation (e.g. for a roof window).
     `weight` scales the error per azimuth (less where the sun never is).
+    `shapes` limits the kinds tried (default: all).
     """
 
     def error(model):
@@ -1190,7 +1195,7 @@ def fit(az, e, floor, ceiling, above=True, orientation=None, weight=None):
             for a in {float(np.median(y)), float((y.max() + y.min()) / 2)}:
                 model = line_elevation(az, orientation, a, 0.0)
                 candidates.append(("hline", (orientation, a, 0.0), error(model)))
-    if len(az) >= 2:
+    if len(az) >= 2 and (shapes is None or "line" in shapes):
         ref = float(az[0] + az[-1]) / 2
         p = np.radians(az - ref)
         x = np.tan(p)
@@ -1210,7 +1215,7 @@ def fit(az, e, floor, ceiling, above=True, orientation=None, weight=None):
             weights /= weights.mean()
     kind, params, err = min(candidates, key=lambda c: c[2])
     # prefer the simpler shapes when they're nearly as good
-    for simple in ("horizon", "hline"):
+    for simple in SIMPLE:
         options = [c for c in candidates if c[0] == simple]
         if options and (best := min(options, key=lambda c: c[2]))[2] <= err + 0.1:
             return best
@@ -1220,7 +1225,13 @@ def fit(az, e, floor, ceiling, above=True, orientation=None, weight=None):
 def segment(
     az, profile, lo, hi, tolerance, above=True, max_width=150.0, orientation=None
 ):
-    """Split the profile from left to right into pieces within the tolerance."""
+    """Split the profile from left to right into pieces within the tolerance.
+
+    Each piece reaches as far as it can. A tilted line can often reach a bit
+    further than a horizontal edge, by leaning into what follows (where the
+    eaves end at the roof's corner, say): then the horizontal edge is kept if
+    it covers most of the line's piece, and what follows is a piece of its own.
+    """
     sun = ~np.isnan(lo)
     # outside the sun's range any value on the right side is fine; where the
     # sun never is, the whole profile counts, but loosely (for the previews)
@@ -1230,23 +1241,44 @@ def segment(
     pieces = []
     i, n = 0, len(az)
 
-    def fit_to(k):
+    def fit_to(k, shapes=None):
         s = slice(i, k + 1)
         return fit(
-            az[s], profile[s], floor[s], ceiling[s], above, orientation, weight[s]
+            az[s],
+            profile[s],
+            floor[s],
+            ceiling[s],
+            above,
+            orientation,
+            weight[s],
+            shapes,
         )
 
-    while i < n - 1:
-        j, best, step = i + 1, fit_to(i + 1), 8
+    def grow(shapes=None):
+        j, best, step = i + 1, fit_to(i + 1, shapes), 8
         while j < n - 1:
             k = min(n - 1, j + step)
-            f = fit_to(k) if az[k] - az[i] <= max_width else (None, None, np.inf)
+            f = (
+                fit_to(k, shapes)
+                if az[k] - az[i] <= max_width
+                else (None, None, np.inf)
+            )
             if f[2] <= tolerance:
                 j, best, step = k, f, step * 2
             elif step > 1:
                 step //= 2
             else:
                 break
+        return j, best
+
+    while i < n - 1:
+        j, best = grow()
+        if best[0] not in SIMPLE:
+            k, simple = grow(SIMPLE)
+            if simple[2] <= tolerance and az[k] - az[i] >= SIMPLE_SHARE * (
+                az[j] - az[i]
+            ):
+                j, best = k, simple
         pieces.append((i, j, best))
         i = j
     return pieces
