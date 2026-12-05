@@ -18,7 +18,7 @@ from .const import LIVING_ROOM
 
 ENTITY_ID = "binary_sensor.living_room_clear_sky_sun"
 
-# The README's example window, as the config flow should store it.
+# The docs' example window, as the config flow should store it.
 EXPECTED = WINDOW_SCHEMA(
     {
         "name": "Living Room",
@@ -73,7 +73,7 @@ async def _menu(hass: HomeAssistant, result: FlowResult, option: str):
 
 
 async def test_add_window_step_by_step(hass: HomeAssistant) -> None:
-    """Walking through the flow creates the README's example window."""
+    """Walking through the flow creates the docs' example window."""
 
     result = await _start(hass)
     assert result["step_id"] == "guided"

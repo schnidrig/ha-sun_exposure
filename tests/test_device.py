@@ -15,16 +15,23 @@ WINDOW = WINDOW_SCHEMA({k: v for k, v in LIVING_ROOM.items() if k != "platform"}
 # computed; sunshine, measured) first, then what it is
 ENTITIES = {
     "binary_sensor.living_room_clear_sky_sun": "Living Room Clear-sky sun",
+    "binary_sensor.living_room_clear_sky_sun_beyond_depth": (
+        "Living Room Clear-sky sun beyond depth"
+    ),
     "binary_sensor.living_room_sunshine": "Living Room Sunshine",
     # The first version's binary sensor, kept during the migration
     "binary_sensor.living_room": "Living Room",
     "calendar.living_room_clear_sky_sun": "Living Room Clear-sky sun",
     "image.living_room_view": "Living Room View",
     "image.living_room_wide_view": "Living Room Wide view",
+    "number.living_room_depth": "Living Room Depth",
+    "number.living_room_measuring_height": "Living Room Measuring height",
+    "sensor.living_room_clear_sky_open_limit": "Living Room Clear-sky open limit",
     "sensor.living_room_clear_sky_sun_next": "Living Room Clear-sky sun next",
     "sensor.living_room_clear_sky_sun_until": "Living Room Clear-sky sun until",
     "sensor.living_room_clear_sky_sun_today": "Living Room Clear-sky sun today",
     "sensor.living_room_clear_sky_sun_tomorrow": "Living Room Clear-sky sun tomorrow",
+    "sensor.living_room_profile_angle": "Living Room Profile angle",
     "sensor.living_room_sunshine_today": "Living Room Sunshine today",
 }
 
@@ -33,6 +40,7 @@ async def test_one_device_per_window(
     hass: HomeAssistant,
     calendar_enabled: None,
     forecast_sensors_enabled: None,
+    now_sensors_enabled: None,
 ) -> None:
     """All entities of a window belong to one device named after it."""
     entry = MockConfigEntry(

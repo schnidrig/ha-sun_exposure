@@ -3,7 +3,7 @@
 Adding a window starts with a choice (user): step by step, or the whole
 window as YAML in one editor field (yaml), in the same format as YAML
 configuration. Step by step walks through the view from left to right, one
-opening at a time, the same way the README describes it:
+opening at a time, the same way docs/describing-a-window.md describes it:
 
     guided       name, orientation, and the azimuth where the view starts
     opening      what blocks the sun in this opening, from below and above
@@ -29,8 +29,8 @@ The menu also adds a sunshine detector (sunshine.py): its name and fallback
 sensors (sunshine), then its first source, a PV string (sunshine_pv) or a
 light sensor (sunshine_lux). The sources are subentries of the detector.
 
-Sun Exposure is a helper, so users reach a detector through its helper
-settings, which open the options flow: a menu to edit the detector's
+Users reach a detector through its entry's Configure button on the
+integration page, which opens the options flow: a menu to edit the detector's
 settings (the fallback sensors), add a PV string or a light sensor, edit a
 source (including its thresholds, in an advanced section), or remove one. The same
 can be done with the subentry flows (SourceSubentryFlow), where the frontend
@@ -106,13 +106,16 @@ from .const import (
     CONF_TILT,
     CONF_VIEW,
     DOMAIN,
+    FORMAT_URL,
     KIND_SUNSHINE,
+    ROOM_SETTINGS,
     SOURCE_LUX,
     SOURCE_PV,
 )
 from .detection import CALIBRATION_MIN_HOURS
 from .exposure import make_limit
 from .schema import (
+    HEIGHT_KEYS,
     LUX_SCHEMA,
     PV_SCHEMA,
     SUNSHINE_OPTIONS_SCHEMA,
@@ -144,6 +147,15 @@ SHAPES = [
     SHAPE_INCLINED_POINTS,
     SHAPE_INCLINED_ANGLE,
 ]
+
+
+# The window's heights, in the options (a collapsed section)
+SECTION_HEIGHTS = "heights"
+METRES = NumberSelector(
+    NumberSelectorConfig(
+        min=0, max=100, step=0.01, unit_of_measurement="m", mode=NumberSelectorMode.BOX
+    )
+)
 
 
 def _degrees(minimum: float, maximum: float) -> NumberSelector:
@@ -704,6 +716,7 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "details": details,
                 "calibration": _calibration_text(kind, None),
+                "format_url": FORMAT_URL,
             },
         )
 
@@ -738,7 +751,7 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
                 {vol.Required(CONF_WINDOW, default=window_input): ObjectSelector()}
             ),
             errors=errors,
-            description_placeholders={"details": details},
+            description_placeholders={"details": details, "format_url": FORMAT_URL},
         )
 
     async def async_step_guided(
@@ -959,12 +972,14 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
         details = ""
         if user_input is not None:
             description = user_input.get(CONF_DESCRIPTION, "").strip()
+            heights = user_input.get(SECTION_HEIGHTS) or {}
             try:
                 window = WINDOW_SCHEMA(
                     {
                         CONF_NAME: current[CONF_NAME],
                         CONF_ORIENTATION: user_input[CONF_ORIENTATION],
                         CONF_OPENINGS: user_input[CONF_OPENINGS],
+                        **{key: heights.get(key) for key in HEIGHT_KEYS},
                     }
                 )
             except vol.Invalid as err:
@@ -980,9 +995,18 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                         CONF_ORIENTATION: window[CONF_ORIENTATION],
                         CONF_OPENINGS: window[CONF_OPENINGS],
                         CONF_SUNSHINE: user_input.get(CONF_SUNSHINE) or "",
+                        # Stored even when cleared (None), to override entry.data
+                        **{key: window.get(key) for key in HEIGHT_KEYS},
+                        # The device's settings (number.py) aren't edited
+                        # here; keep them.
+                        **{
+                            key: self.config_entry.options[key]
+                            for key in ROOM_SETTINGS
+                            if key in self.config_entry.options
+                        },
                     }
                 )
-            current = {**current, **user_input}
+            current = {**current, **user_input, **heights}
 
         return self.async_show_form(
             step_id="init",
@@ -1007,10 +1031,22 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                             "suggested_value": current.get(CONF_SUNSHINE) or None
                         },
                     ): BINARY_SENSOR,
+                    vol.Optional(SECTION_HEIGHTS): section(
+                        vol.Schema(
+                            {
+                                vol.Optional(
+                                    key,
+                                    description={"suggested_value": current.get(key)},
+                                ): METRES
+                                for key in HEIGHT_KEYS
+                            }
+                        ),
+                        {"collapsed": not any(current.get(k) for k in HEIGHT_KEYS)},
+                    ),
                 }
             ),
             errors=errors,
-            description_placeholders={"details": details},
+            description_placeholders={"details": details, "format_url": FORMAT_URL},
         )
 
     async def async_step_sunshine_menu(
@@ -1093,6 +1129,7 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
             description_placeholders={
                 "details": details,
                 "calibration": _calibration_text(kind, None),
+                "format_url": FORMAT_URL,
             },
         )
 
@@ -1144,6 +1181,7 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                 "calibration": _calibration_text(
                     kind, _running_source(self.config_entry, subentry)
                 ),
+                "format_url": FORMAT_URL,
             },
         )
 
@@ -1249,6 +1287,7 @@ class SourceSubentryFlow(ConfigSubentryFlow):
             description_placeholders={
                 "details": details,
                 "calibration": _calibration_text(self.kind, running),
+                "format_url": FORMAT_URL,
             },
         )
 

@@ -3,7 +3,8 @@
 Each window (or plant) is one config entry. Its forecast of sunlit periods
 (coordinator.py) is created here and kept in entry.runtime_data; the entry
 then sets up a binary sensor (binary_sensor.py), a calendar (calendar.py),
-the forecast sensors (sensor.py) and a preview image (image.py). Windows
+the forecast sensors (sensor.py), a preview image (image.py) and the
+device's settings (number.py), read before the forecast starts. Windows
 configured in YAML are imported into config entries at startup
 (binary_sensor.async_setup_platform), so they get the same.
 
@@ -34,6 +35,7 @@ from .coordinator import SunExposureForecast
 from .dashboard import async_register_strategy
 from .entity import sunshine_device
 from .exposure import SunExposure
+from .number import room_settings
 from .schema import is_sunshine
 from .sunshine import SunshineMonitor
 
@@ -41,6 +43,7 @@ PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.CALENDAR,
     Platform.IMAGE,
+    Platform.NUMBER,
     Platform.SENSOR,
 ]
 
@@ -90,7 +93,11 @@ async def async_setup_entry(
             "This entry has no window; it was added by an earlier version."
             " Delete it and add the window again."
         )
-    forecast = SunExposureForecast(hass, SunExposure(config), config[CONF_NAME])
+    exposure = SunExposure(config)
+    # Before the forecast starts, so that the entities that follow the sun
+    # never show a state computed without the device's settings.
+    exposure.set_room(*room_settings(config))
+    forecast = SunExposureForecast(hass, exposure, config[CONF_NAME])
     await forecast.async_start()
     entry.runtime_data = forecast
     entry.async_on_unload(forecast.async_stop)

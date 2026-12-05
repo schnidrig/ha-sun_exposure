@@ -11,6 +11,15 @@ starts or ends, and at midnight:
 - Clear-sky sun today, Clear-sky sun tomorrow (duration): the total time of
   the whole day
 
+And two that follow the sun continuously, recomputed once a minute
+(coordinator.Now), written only when they have moved enough:
+
+- Profile angle (°): the sun's elevation seen from the side of the window;
+  unavailable while the sun is behind the wall.
+- Clear-sky open limit (%): how much of the glass, from the bottom, may stay
+  uncovered so that direct sun reaches at most the window's depth into the
+  room (100: no sun in, or it stays within the depth).
+
 Timestamps work directly as time triggers (`trigger: time`, `at:` the sensor).
 Clear-sky sun today is enabled by default. The others are disabled by
 default, like the calendar: users enable what they need.
@@ -51,6 +60,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
+    DEGREE,
     LIGHT_LUX,
     PERCENTAGE,
     STATE_ON,
@@ -250,8 +260,90 @@ async def async_setup_entry(
                 for description in SENSORS
             ),
             SunshineTodaySensor(entry.runtime_data, sunshine),
+            ProfileAngleSensor(entry.runtime_data),
+            OpenLimitSensor(entry.runtime_data),
         ]
     )
+
+
+class _FollowsNow(SensorEntity):
+    """A value of the sun's current geometry (coordinator.Now).
+
+    Recomputed once a minute; a new state is written only when the value has
+    changed by at least `step`, or appears or disappears.
+    """
+
+    _attr_should_poll = False
+    _attr_has_entity_name = True
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    step: float
+    key: str
+
+    def __init__(self, forecast: SunExposureForecast) -> None:
+        """Initialize for a window's forecast."""
+        self.forecast = forecast
+        self._attr_device_info = window_device(forecast.name)
+        self._attr_unique_id = f"sun_exposure_{forecast.name}_{self.key}"
+        self._attr_translation_key = self.key
+        self._written: float | None = self._value()
+
+    def _value(self) -> float | None:
+        raise NotImplementedError
+
+    @property
+    def native_value(self) -> float | None:
+        """The value last written."""
+        return self._written
+
+    @property
+    def available(self) -> bool:
+        """Unavailable while the value isn't defined."""
+        return self._written is not None
+
+    @callback
+    def _now_changed(self) -> None:
+        value = self._value()
+        old = self._written
+        if (value is None) != (old is None) or (
+            value is not None and old is not None and abs(value - old) >= self.step
+        ):
+            self._written = value
+            self.async_write_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the forecast's minute updates."""
+        self._written = self._value()
+        self.async_on_remove(self.forecast.async_add_now_listener(self._now_changed))
+
+
+class ProfileAngleSensor(_FollowsNow):
+    """The sun's profile angle relative to the window, in degrees.
+
+    Pure geometry: its elevation seen from the side, tan ε′ = tan ε / cos α.
+    Unavailable while the sun is 90° or more to the side (behind the wall).
+    """
+
+    key = "profile_angle"
+    step = 0.5
+    _attr_native_unit_of_measurement = DEGREE
+    _attr_suggested_display_precision = 1
+
+    def _value(self) -> float | None:
+        angle = self.forecast.now.profile_angle
+        return None if angle is None else round(angle, 1)
+
+
+class OpenLimitSensor(_FollowsNow):
+    """How much of the glass, from the bottom, may stay uncovered (%), so
+    that direct sun reaches at most the window's depth into the room."""
+
+    key = "clear_sky_open_limit"
+    step = 1.0
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_suggested_display_precision = 0
+
+    def _value(self) -> float | None:
+        return round(self.forecast.now.open_limit, 1)
 
 
 class ForecastSensor(SensorEntity):

@@ -61,6 +61,24 @@ def test_fit_prefers_a_horizontal_edge() -> None:
     ]
 
 
+def test_segment_keeps_a_horizontal_edge_before_a_corner() -> None:
+    """Eaves parallel to the wall, then the roof's corner where the edge drops:
+    the eaves stay one horizontal edge, even though a tilted line leaning into
+    the corner would reach a little further within the tolerance."""
+    eaves = HorizontalEdge(150, 150, 55)
+    az = np.arange(90.0, 240.0, 0.25)
+    e = np.array([eaves.elevation_at(a) for a in az])
+    e = np.where(az > 228, e - (az - 228) * 3.0, e)  # past the corner
+    sun = np.full_like(az, 0.0), np.full_like(az, 66.0)
+    pieces = wfm.segment(az, e, *sun, 0.75, above=False, orientation=150)
+    i, j, (kind, params, _) = pieces[0]
+    assert kind == "hline"
+    assert az[j] >= 228
+    (point,) = wfm.points(kind, params, az[i], az[j])
+    assert point["azimuth"] == 150.0
+    assert point["elevation"] == pytest.approx(55.0, abs=0.75)
+
+
 def test_loose_where_the_sun_never_is() -> None:
     """Below the sun's lowest elevation, the obstacle is followed loosely
     (for the previews): the error counts SUNLESS_SLACK times less."""
@@ -205,6 +223,34 @@ def test_gable_from_the_house_file() -> None:
     spec["roof"]["pitch"] = "auto"
     with pytest.raises(SystemExit, match="pitch"):
         wfm.build_building(spec, None, None, 0.0, 0.0, lambda e, n: 0.0)
+
+
+def test_given_verges_end_the_roof(monkeypatch) -> None:
+    """With both verges given, the roof ends there even where the lidar sees
+    it longer; the walls stay where the lidar and the verges put them."""
+    fitted = {
+        "axis": 90.0,
+        "centre": np.array([0.0, 0.0]),
+        "pitch": 30.0,
+        "ridge": 7.5,
+        "u": (-6.0, 6.0),  # 12 m: 0.6 m longer than walls and verges
+        "v": (-4.8, 4.8),
+    }
+    monkeypatch.setattr(wfm, "fit_gable", lambda *args: fitted)
+    spec = {
+        "walls": {"length": 10.0, "width": 8.0},
+        "roof": {"verges": {90: 0.9, 270: 0.5}},
+    }
+    b, _ = wfm.build_building(spec, object(), None, 0.0, 0.0, lambda e, n: 0.0)
+    u0, u1, _, _ = b.walls
+    roof = b.boxes[0]
+    assert (roof.u1 - u1, u0 - roof.u0) == pytest.approx((0.9, 0.5))
+    assert (u0, u1) == pytest.approx((-5.2, 4.8))  # 0.3 of the 0.6 on each side
+    # one verge given: the other takes the rest of the lidar's length
+    spec["roof"]["verges"] = {90: 0.9}
+    b, _ = wfm.build_building(spec, object(), None, 0.0, 0.0, lambda e, n: 0.0)
+    roof = b.boxes[0]
+    assert (roof.u0, roof.u1) == pytest.approx((-6.0, 6.0))
 
 
 def test_limits_without_map_data() -> None:
@@ -401,3 +447,105 @@ def test_floating_band_keeps_the_sunnier_gap() -> None:
         np.array([5.0]), np.array([28.0]), [(a[:1], b[:1])]
     )
     assert (upper[0], lost[0]) == (20.0, False)
+
+
+def _balcony_window(**spec):
+    """A south window under the balcony (1 m deep, underside 2.5 m) of the
+    test house, with its openings fitted."""
+    b = _house()
+    spec = {"name": "W", "facing": 180, "width": 1.2, "bottom": 0.3, "top": 2.2, **spec}
+    win = wfm.place_window(b, spec)
+    lo, hi = wfm.sun_range(47.0, 8.0, win.azimuths)
+    horizon = [{"azimuth": 80, "elevation": 3}, {"azimuth": 280, "elevation": 3}]
+    lower, upper = wfm.limits(win, b, None, None, 400, horizon, (lo, hi))
+    ops = wfm.openings(win.azimuths, lower, upper, lo, hi, 0.5, win.orientation)
+    config = {"name": "W", "orientation": win.orientation, "openings": ops}
+    return b, win, spec, config
+
+
+def test_heights_and_edge_distance() -> None:
+    """Glass and sill from the plans, and the balcony's distance from the
+    glass (1 m deep, the glass 0.1 m behind the wall's face)."""
+    b, win, spec, config = _balcony_window(room_floor=0.1)
+    wfm.add_heights(config, win, b, spec)
+    assert config["glass_height"] == 1.9
+    assert config["sill_height"] == 0.2
+    assert "depth" not in config  # a setting of the device, not the window
+    assert list(config)[-1] == "openings"
+    ops = config["openings"]
+    straight_out = next(
+        o
+        for o, nxt in zip(ops, ops[1:], strict=False)
+        if o["azimuth"] <= 180 < nxt["azimuth"]
+    )
+    # straight out, the balcony's edge is 1.1 m from the glass
+    assert straight_out["below"][0]["distance"] == pytest.approx(1.1, abs=0.02)
+    # the integration takes it: every edge lies above the glass
+    ex = SunExposure(config)
+    assert ex.heights.glass == 1.9
+
+
+def test_edge_distance_for_a_window_across_north() -> None:
+    """A north window's openings run past 360 (270..450): the distance is
+    still taken straight out, under the roof edge 1.1 m from the glass."""
+    b, win, spec, config = _balcony_window(facing=0)
+    wfm.add_heights(config, win, b, spec)
+    ops = config["openings"]
+    assert ops[0]["azimuth"] < 360 < ops[-1]["azimuth"]
+    straight_out = next(
+        o
+        for o, nxt in zip(ops, ops[1:], strict=False)
+        if o["azimuth"] <= 360 < nxt["azimuth"]
+    )
+    assert straight_out["below"][0]["distance"] == pytest.approx(1.1, abs=0.02)
+    SunExposure(config)
+
+
+def test_no_heights_for_roof_windows_and_sensors() -> None:
+    b = _house()
+    b.pitch, b.ridge = 35.0, 6.0
+    sensor = wfm.place_window(
+        b, {"name": "Lux", "facing": 180, "out": 1.0, "height": 3.0}
+    )
+    config = {"name": "Lux", "orientation": 180.0, "openings": []}
+    wfm.add_heights(config, sensor, b, {})
+    assert "glass_height" not in config
+
+
+def test_roof_window_keeps_its_own_horizon() -> None:
+    """The measured horizon of a roof window isn't lost (it used to land in
+    another field)."""
+    b = _house()
+    b.pitch, b.ridge = 35.0, 6.0
+    horizon = [{"azimuth": 120, "elevation": 10}, {"azimuth": 140, "elevation": 10}]
+    win = wfm.place_window(
+        b,
+        {
+            "name": "R",
+            "roof": 90,
+            "height": 4.0,
+            "width": 0.8,
+            "length": 1.0,
+            "horizon": horizon,
+        },
+    )
+    assert win.horizon == horizon
+    assert win.outside is False
+
+
+def test_volume_beside_the_ray_parallel_to_an_axis() -> None:
+    """Straight out of a wall the ray runs parallel to the house's axis: a
+    volume beside it must not block (it used to, at exactly that azimuth)."""
+    b = _house()
+    # a patio roof on the south wall, 3 to 6 m to the west of the window
+    b.volumes.append(
+        wfm.place_volume(
+            b, {"facing": 180, "along": [3.0, 6.0], "out": [0, 3.0], "top": 2.5}
+        )
+    )
+    az = np.array([179.75, 180.0, 180.25])
+    ((low, high),) = b.solid(-4.9, 0.0, 0.0, az)
+    assert np.all(low == np.inf) and np.all(high == -np.inf)
+    # and in front of the window it still blocks
+    ((low, high),) = b.solid(-4.9, -4.5, 0.0, az)
+    assert np.all(np.isfinite(low))
