@@ -15,7 +15,7 @@ And two that follow the sun continuously, recomputed once a minute
 (coordinator.Now), written only when they have moved enough:
 
 - Profile angle (°): the sun's elevation seen from the side of the window;
-  unavailable while the sun is behind the wall. Disabled by default.
+  unavailable while the sun is behind the wall.
 - Clear-sky open limit (%): how much of the glass, from the bottom, may stay
   uncovered so that direct sun reaches at most the window's depth into the
   room (100: no sun in, or it stays within the depth).
@@ -327,7 +327,6 @@ class ProfileAngleSensor(_FollowsNow):
     step = 0.5
     _attr_native_unit_of_measurement = DEGREE
     _attr_suggested_display_precision = 1
-    _attr_entity_registry_enabled_default = False
 
     def _value(self) -> float | None:
         angle = self.forecast.now.profile_angle

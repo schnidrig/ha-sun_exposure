@@ -148,7 +148,8 @@ async def test_open_limit_sensor_without_heights(hass: HomeAssistant) -> None:
     # 10:00 on 21 December: the sun comes in under the balcony
     assert hass.states.get(OPEN_LIMIT).state == "0.0"
     assert hass.states.get(OPEN_LIMIT).attributes["unit_of_measurement"] == "%"
-    assert hass.states.get(PROFILE) is None  # disabled by default
+    assert hass.states.get(PROFILE).attributes["unit_of_measurement"] == "°"
+    assert hass.states.get(BEYOND) is None  # disabled by default
 
 
 @pytest.mark.usefixtures("now_sensors_enabled")

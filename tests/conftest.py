@@ -31,14 +31,14 @@ def forecast_sensors_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def now_sensors_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Create the profile angle and sun-beyond-depth entities enabled."""
+    """Create the sun-beyond-depth entity enabled."""
     from custom_components.sun_exposure.binary_sensor import (
         ClearSkySunBeyondDepthSensor,
     )
-    from custom_components.sun_exposure.sensor import ProfileAngleSensor
 
-    for cls in (ProfileAngleSensor, ClearSkySunBeyondDepthSensor):
-        monkeypatch.setattr(cls, "_attr_entity_registry_enabled_default", True)
+    monkeypatch.setattr(
+        ClearSkySunBeyondDepthSensor, "_attr_entity_registry_enabled_default", True
+    )
 
 
 @pytest.fixture(autouse=True)

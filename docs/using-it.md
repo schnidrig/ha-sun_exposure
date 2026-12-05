@@ -118,7 +118,7 @@ Three entities follow the sun continuously, recomputed once a minute:
 |---|---|---|
 | `sensor.<name>_clear_sky_open_limit` | % of the glass, from the bottom, that may stay uncovered | yes |
 | `binary_sensor.<name>_clear_sky_sun_beyond_depth` | on while the open limit is below 100 % | no |
-| `sensor.<name>_profile_angle` | the sun's [profile angle](math.md#profile-angle), in degrees | no |
+| `sensor.<name>_profile_angle` | the sun's [profile angle](math.md#profile-angle), in degrees | yes |
 
 The **open limit** is 100 % while the sun doesn't shine in, or stays within
 the window's `depth`. Otherwise it's how far a blind may stay open, measured
