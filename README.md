@@ -103,6 +103,13 @@ Node-RED, with input you can rely on.
 The base code of the integration has proven to be working well at an installation for
 more then ten years already.
 
+To go with it, [shade_control](https://github.com/schnidrig/ha-shade_control)
+is a shade controller in development that takes full advantage of Sun
+Exposure's features. When you add a blind, it finds the window's sensors for
+you. A passing cloud doesn't open the blind; the sun leaving the window does,
+at once. Venetian slats tilt just enough to block the sun, and a blind comes
+down only as far as it must to keep the sun out.
+
 ## Installation
 
 **With HACS:** add `https://github.com/schnidrig/ha-sun_exposure` as a custom
