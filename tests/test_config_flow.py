@@ -14,7 +14,7 @@ from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResult, FlowResultType
 
-from .const import LIVING_ROOM
+from .const import LIVING_ROOM, LIVING_ROOM_RELATIVE
 
 ENTITY_ID = "binary_sensor.living_room_clear_sky_sun"
 
@@ -543,6 +543,50 @@ async def test_add_window_as_yaml(hass: HomeAssistant) -> None:
             },
             "720",
         ),
+        (
+            {
+                "name": "Test",
+                "orientation": 180,
+                "openings": [
+                    {"azimuth": 120, "relative_azimuth": -60},
+                    {"azimuth": 240},
+                ],
+            },
+            "exclusion",
+        ),
+        (
+            {
+                "name": "Test",
+                "orientation": 180,
+                "openings": [{"relative_azimuth": -200}, {"azimuth": 240}],
+            },
+            "-180",
+        ),
+        (
+            {
+                "name": "Test",
+                "orientation": 180,
+                "openings": [{"note": "no azimuth"}, {"azimuth": 240}],
+            },
+            "relative_azimuth",
+        ),
+        (
+            {
+                "name": "Test",
+                "orientation": 180,
+                "openings": [
+                    {
+                        "azimuth": 120,
+                        "below": [
+                            {"relative_azimuth": 0, "elevation": 50},
+                            {"elevation": 40},
+                        ],
+                    },
+                    {"azimuth": 240},
+                ],
+            },
+            "openings[0].below",
+        ),
         (["not", "a", "window"], "expected"),
     ],
 )
@@ -580,3 +624,25 @@ async def test_yaml_window_facing_north(hass: HomeAssistant, starts) -> None:
     result = await _send(hass, result, {"window": window})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert [o["azimuth"] for o in result["data"]["openings"]] == list(starts)
+
+
+async def test_relative_azimuths_are_stored_as_written(hass: HomeAssistant) -> None:
+    """Relative azimuths stay relative, in the entry and in the options form."""
+    entry = await _add_living_room(hass)
+    window = {k: v for k, v in LIVING_ROOM_RELATIVE.items() if k != "platform"}
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"orientation": 180, "openings": window["openings"]},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options["openings"] == window["openings"]
+    assert "azimuth" not in entry.options["openings"][0]
+    assert hass.states.get(ENTITY_ID).state == "on"
+
+    # The form shows them as stored, for the next edit.
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    [openings] = [k for k in result["data_schema"].schema if k == "openings"]
+    assert openings.default() == window["openings"]

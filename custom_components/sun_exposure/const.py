@@ -14,6 +14,8 @@ CONF_OPENINGS = "openings"  # list of openings, by start azimuth
 CONF_ABOVE = "above"  # limit the sun must be above (blocks from below)
 CONF_BELOW = "below"  # limit the sun must be below (blocks from above)
 CONF_AZIMUTH = "azimuth"
+# Instead of an azimuth: degrees from the orientation (exposure.resolve_azimuth)
+CONF_RELATIVE_AZIMUTH = "relative_azimuth"
 CONF_ELEVATION = "elevation"
 CONF_ANGLE = "angle"  # slope of an inclined edge, instead of a second point
 CONF_DESCRIPTION = "description"  # free text about the window, may be multi-line

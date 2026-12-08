@@ -126,7 +126,9 @@ Requires Home Assistant 2026.10 or later.
 1. [Install](#installation) the integration and restart Home Assistant.
 2. Read [how a window is described](docs/describing-a-window.md): the
    directions it looks out in, and what blocks the sun from below and above in
-   each of them.
+   each of them. In a hurry? Start with the
+   [quick start](docs/describing-a-window.md#quick-start), a crude window you
+   can paste for every window and improve later.
 3. [Measure your window](docs/describing-a-window.md#measuring-your-window):
    with a phone app at the window, from the sun's position over the year, or
    generated from your house plans and open map data, which

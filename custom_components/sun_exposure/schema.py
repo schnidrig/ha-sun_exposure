@@ -15,7 +15,10 @@ the same shape whether it comes from YAML or from a config entry:
 
 Opening azimuths increase and may run below 0 or past 360, for a view across
 north (a window facing north: -90 to 90, or 270 to 450); the openings span at
-most 360 degrees.
+most 360 degrees. Instead of `azimuth`, an opening or a point may give
+`relative_azimuth`: degrees from the orientation, -180 to 180 (positive to
+the right, looking out). It's stored as written and resolved by the geometry
+(exposure.resolve_azimuth), so it follows the orientation when that changes.
 
 A window may also have heights, for the clear-sky open limit: `glass_height`
 and `sill_height` (metres), and the first point of a `below` limit a
@@ -65,6 +68,7 @@ from .const import (
     CONF_ORIENTATION,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
+    CONF_RELATIVE_AZIMUTH,
     CONF_SATURATION,
     CONF_SILL_HEIGHT,
     CONF_SUNSHINE,
@@ -82,10 +86,33 @@ TEXT = vol.All(cv.string, str.strip)
 # below 0 or past 360 so a view can cross north, e.g. -60 to 60 or 300 to 420.
 VIEW_AZIMUTH = vol.All(vol.Coerce(float), vol.Range(-360, 720))
 
+# Instead of an azimuth: degrees from the orientation, positive to the right
+RELATIVE_AZIMUTH = vol.All(vol.Coerce(float), vol.Range(-180, 180))
+
+# The two ways to give an azimuth, at most one of them
+AZIMUTH_FIELDS: dict[vol.Marker, Any] = {
+    vol.Exclusive(CONF_AZIMUTH, "azimuth"): VIEW_AZIMUTH,
+    vol.Exclusive(CONF_RELATIVE_AZIMUTH, "azimuth"): RELATIVE_AZIMUTH,
+}
+
+
+def has_azimuth(item: Mapping[str, Any]) -> bool:
+    """Whether an opening or a point gives an azimuth, in either way."""
+    return CONF_AZIMUTH in item or CONF_RELATIVE_AZIMUTH in item
+
+
+def _require_azimuth(opening: dict[str, Any]) -> dict[str, Any]:
+    if not has_azimuth(opening):
+        raise vol.Invalid(
+            f"an opening needs an {CONF_AZIMUTH} or a {CONF_RELATIVE_AZIMUTH}"
+        )
+    return opening
+
+
 # One point on an obstacle's edge. Without an azimuth, it's a horizon.
 POINT_SCHEMA = vol.Schema(
     {
-        vol.Optional(CONF_AZIMUTH): VIEW_AZIMUTH,
+        **AZIMUTH_FIELDS,
         vol.Required(CONF_ELEVATION): vol.Coerce(float),
         vol.Optional(CONF_ANGLE): vol.Coerce(float),
         # Only on the first point of a `below` limit: metres from the glass
@@ -109,9 +136,9 @@ def _validate_limit(points: list[dict[str, float]]) -> list[dict[str, float]]:
     """
     first = points[0]
     if len(points) == 2 or CONF_ANGLE in first:
-        if CONF_AZIMUTH not in first:
+        if not has_azimuth(first):
             raise vol.Invalid("the first point of an inclined line needs an azimuth")
-        if CONF_ANGLE not in first and CONF_AZIMUTH not in points[1]:
+        if CONF_ANGLE not in first and not has_azimuth(points[1]):
             raise vol.Invalid(
                 "the second point of an inclined line needs an azimuth"
                 " (or give an angle on the first point)"
@@ -125,14 +152,17 @@ LIMIT_SCHEMA = vol.Any(
     vol.All(cv.ensure_list, [POINT_SCHEMA], vol.Length(min=1, max=2), _validate_limit),
 )
 
-# An opening starts at `azimuth` and lasts until the next one starts.
-OPENING_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_AZIMUTH): VIEW_AZIMUTH,
-        vol.Optional(CONF_ABOVE): LIMIT_SCHEMA,
-        vol.Optional(CONF_BELOW): LIMIT_SCHEMA,
-        vol.Optional(CONF_NOTE): TEXT,
-    }
+# An opening starts at its azimuth and lasts until the next one starts.
+OPENING_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **AZIMUTH_FIELDS,
+            vol.Optional(CONF_ABOVE): LIMIT_SCHEMA,
+            vol.Optional(CONF_BELOW): LIMIT_SCHEMA,
+            vol.Optional(CONF_NOTE): TEXT,
+        }
+    ),
+    _require_azimuth,
 )
 
 # The fields of a window, to extend other schemas with (such as the

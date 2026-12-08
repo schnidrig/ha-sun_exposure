@@ -1,5 +1,31 @@
 # Describing a window
 
+## Quick start
+
+To get going quickly, start with a crude window: it sees everything except 10° at
+each edge, on the left and right, at the bottom and at the top. Add it with
+*Enter as YAML* (see [In the UI](#in-the-ui)) and paste this for every window.
+Only `name` and `orientation`, the compass direction straight out of the window,
+change from window to window:
+
+```yaml
+name: Living Room
+orientation: 180
+openings:
+  - relative_azimuth: -80       # starts 10° from the wall on the left
+    above:
+      - { elevation: 10 }       # bottom: nothing under 10°
+    below:
+      - { elevation: 80 }       # top: nothing over 80°
+  - relative_azimuth: 80        # ends 10° from the wall on the right
+```
+
+The sensor then says when the sun is in front of the window, not when it really
+shines in: it doesn't know the balcony, the roof or the neighbour's house yet.
+When you want it exact, come back, read the rest of this page and improve each
+window under **Configure**. The azimuths are given relative to the orientation
+here, see [Relative azimuths](#relative-azimuths).
+
 ## How it works
 
 The integration computes the sun's position (azimuth and elevation) for your home
@@ -150,6 +176,10 @@ the view from left to right, as described above:
    smaller than the previous goes on past north (20° after 330°), and is stored
    as 380°.
 
+*Step by step* takes compass directions only. For
+[relative azimuths](#relative-azimuths), use *Enter as YAML* or edit the openings
+under **Configure**.
+
 Along the way you can add an optional description of the window and a note on
 each opening and point, e.g. where or when you measured it; all of them can have
 several lines.
@@ -206,11 +236,11 @@ openings:
 | `orientation` | Azimuth perpendicular to the window. |
 | `description` | Optional. Free text about the window, may be multi-line. Shown as an attribute of the sensor. |
 | `openings` | At least two entries, by increasing `azimuth`. The last only marks the end. Across north, go on past 360 (or start below 0); at most 360° from the first to the last. |
-| `openings[].azimuth` | Where this opening starts. |
+| `openings[].azimuth` | Where this opening starts. Or give `relative_azimuth` instead, see [Relative azimuths](#relative-azimuths). |
 | `openings[].above` | Optional. What blocks the sun from below: one or two points. |
 | `openings[].below` | Optional. What blocks the sun from above: one or two points. |
 | point `elevation` | Elevation of a point on the obstacle's edge. |
-| point `azimuth` | Azimuth of that point. Leave it out for something far away (a horizon at a fixed elevation). |
+| point `azimuth` | Azimuth of that point, or `relative_azimuth` instead. Leave both out for something far away (a horizon at a fixed elevation). |
 | point `angle` | Slope of an inclined edge in the window view, instead of a second point. |
 | `note` | Optional, on an opening or a point. Free text, e.g. where or when it was measured; may be multi-line. |
 | `glass_height` | Optional, metres. Height of the glass, from its bottom to its top. See [Heights](#heights-optional). |
@@ -221,6 +251,35 @@ openings:
 The sensor computes the sun's position itself, from Home Assistant's home location
 (Settings > System > General), and switches exactly when the sun starts or stops
 shining in. It doesn't need the `sun` integration.
+
+#### Relative azimuths
+
+Instead of `azimuth`, an opening or a point can have `relative_azimuth`: degrees
+from straight out of the window, from −180 to 180. Positive is to the right as you
+look out, negative to the left. The azimuth is then `orientation` +
+`relative_azimuth`. This is handy when you measure from the window frame, not with
+a compass. The Living Room window, facing 180°, starts like this:
+
+```yaml
+openings:
+  - relative_azimuth: -60                 # 180 − 60 = 120°: the wall
+    above:
+      - { elevation: 3 }
+    below:
+      - { relative_azimuth: 0, elevation: 50 }   # balcony edge, straight out
+  - relative_azimuth: 10                  # 190°: the balcony ends
+    ...
+```
+
+- Give either `azimuth` or `relative_azimuth`, not both. You can mix them in one
+  window, and in one edge.
+- Relative azimuths aren't brought into 0 to 360. A window facing north (0) with
+  walls at −90 and 90 gives openings from −90° to 90°, so the view crosses north
+  as it should. With absolute azimuths in the same window, follow the rule above
+  (370, not 10).
+- The window keeps what you wrote. If you change `orientation` later, the openings
+  and points given as relative turn with it; those given as `azimuth` stay where
+  they are.
 
 ### Heights (optional)
 
@@ -278,6 +337,11 @@ point and sight along each edge:
   the neighbour's house starts
 - for each edge, the azimuth and elevation of one point on it, or of two points
   if it's inclined
+
+If it's easier to measure from the window than with a compass, measure the angle
+from straight out and write it as a
+[`relative_azimuth`](#relative-azimuths): then only the `orientation` needs the
+compass.
 
 Use true north, not magnetic north: correct the compass reading by the magnetic
 declination for your location, or use a phone app that does it for you. For the

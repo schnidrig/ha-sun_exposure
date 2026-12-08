@@ -15,6 +15,11 @@ Vocabulary (docs/describing-a-window.md explains it with pictures):
   increase and may run below 0 or past 360, so a view can cross north (e.g.
   -60 to 60, or 300 to 420, for a window facing north); the whole view spans
   at most 360 degrees.
+- relative azimuth: instead of `azimuth`, an opening or a point may give
+  `relative_azimuth`, degrees from the orientation (positive towards larger
+  azimuths, to the right looking out). It's resolved here, as orientation +
+  relative_azimuth, without wrapping, so -60 to 60 on a window facing north
+  is -60° to 60°. The config keeps what the user wrote.
 - limit: the edge of an obstacle. Within an opening, the sun has to be above
   the `above` limit and below the `below` limit. Both are optional.
 
@@ -50,7 +55,8 @@ import math
 from typing import Any
 
 # A point as written in the configuration: {"azimuth": ..., "elevation": ...},
-# optionally with "angle". The azimuth is missing for a horizon.
+# optionally with "angle"; "relative_azimuth" may stand for "azimuth". The
+# azimuth is missing for a horizon.
 type Point = Mapping[str, float]
 
 # A 3D vector in window coordinates, the frame used for all vectors here:
@@ -76,6 +82,18 @@ def direction(delta: float, elevation: float) -> Vector:
     """
     d, e = math.radians(delta), math.radians(elevation)
     return (math.cos(e) * math.sin(d), math.cos(e) * math.cos(d), math.sin(e))
+
+
+def resolve_azimuth(item: Mapping[str, Any], orientation: float) -> float | None:
+    """The absolute azimuth of an opening or a point (None: neither given).
+
+    `azimuth` as it is, or `relative_azimuth` added to the orientation.
+    """
+    if (azimuth := item.get("azimuth")) is not None:
+        return float(azimuth)
+    if (relative := item.get("relative_azimuth")) is not None:
+        return orientation + float(relative)
+    return None
 
 
 def cross(a: Vector, b: Vector) -> Vector:
@@ -193,14 +211,26 @@ class InclinedEdge(StraightEdge):
           drops by tan(angle) per unit (a second point, if given, is ignored)
         """
         first = points[0]
-        towards_first = direction(first["azimuth"] - orientation, first["elevation"])
+        towards_first = direction(
+            _azimuth(first, orientation) - orientation, first["elevation"]
+        )
         angle = first.get("angle")
         if angle is not None:
             other: Vector = (1.0, 0.0, -math.tan(math.radians(angle)))
         else:
             second = points[1]
-            other = direction(second["azimuth"] - orientation, second["elevation"])
+            other = direction(
+                _azimuth(second, orientation) - orientation, second["elevation"]
+            )
         super().__init__(orientation, cross(towards_first, other))
+
+
+def _azimuth(point: Mapping[str, Any], orientation: float) -> float:
+    """The absolute azimuth of an opening or point that must have one."""
+    azimuth = resolve_azimuth(point, orientation)
+    if azimuth is None:
+        raise ValueError("a point of a straight edge needs an azimuth")
+    return azimuth
 
 
 def _distance(points: Sequence[Point] | None) -> float | None:
@@ -218,9 +248,10 @@ def make_limit(points: Sequence[Point] | None, orientation: float) -> Limit | No
     first = points[0]
     if len(points) == 2 or first.get("angle") is not None:
         return InclinedEdge(orientation, points)
-    if first.get("azimuth") is None:
+    azimuth = resolve_azimuth(first, orientation)
+    if azimuth is None:
         return Horizon(first["elevation"])
-    return HorizontalEdge(orientation, first["azimuth"], first["elevation"])
+    return HorizontalEdge(orientation, azimuth, first["elevation"])
 
 
 def profile_angle(orientation: float, azimuth: float, elevation: float) -> float | None:
@@ -285,15 +316,16 @@ class SunExposure:
         """Build the openings from a validated config.
 
         The config has `orientation` and `openings`; each opening has an
-        `azimuth` and optional `above` and `below` points. Raises ValueError
-        for points that don't describe a possible edge.
+        `azimuth` (or `relative_azimuth`) and optional `above` and `below`
+        points. Raises ValueError for points that don't describe a possible
+        edge.
         """
         self.orientation: float = config["orientation"]
         # Sorted by start azimuth; the last opening only marks the end.
         self.openings: list[Opening] = sorted(
             (
                 Opening(
-                    start=opening["azimuth"],
+                    start=_azimuth(opening, self.orientation),
                     above=make_limit(opening.get("above"), self.orientation),
                     below=make_limit(opening.get("below"), self.orientation),
                     below_distance=_distance(opening.get("below")),

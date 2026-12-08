@@ -10,7 +10,7 @@ from custom_components.sun_exposure.exposure import (
     SunExposure,
 )
 
-from .const import LIVING_ROOM, ROOF, ROSE
+from .const import FOREST, LIVING_ROOM, LIVING_ROOM_RELATIVE, ROOF, ROSE
 
 
 @pytest.mark.parametrize(
@@ -266,3 +266,87 @@ def test_span_over_360_is_rejected() -> None:
         SunExposure(
             {"orientation": 0, "openings": [{"azimuth": -10}, {"azimuth": 355}]}
         )
+
+
+def _same_exposure(a: SunExposure, b: SunExposure) -> None:
+    """Both give the same result for the sun anywhere in the sky."""
+    for azimuth in range(0, 360, 2):
+        for elevation in range(1, 90, 3):
+            assert a.is_sunlit(azimuth, elevation) == b.is_sunlit(azimuth, elevation), (
+                azimuth,
+                elevation,
+            )
+
+
+def test_relative_azimuths() -> None:
+    """Azimuths relative to the orientation give the same window."""
+    relative = SunExposure(LIVING_ROOM_RELATIVE)
+    assert [o.start for o in relative.openings] == [120, 190, 205, 240]
+    _same_exposure(relative, SunExposure(LIVING_ROOM))
+
+
+def test_relative_and_absolute_mixed() -> None:
+    """Relative and absolute azimuths can be mixed, also with an angle."""
+    mixed = {
+        "orientation": 180,
+        "openings": [
+            {
+                "azimuth": 120,
+                "above": FOREST,
+                "below": [{"relative_azimuth": 0, "elevation": 50}],
+            },
+            {
+                "relative_azimuth": 10,
+                "below": [{"relative_azimuth": 10, "elevation": 62, "angle": 19.64}],
+            },
+            {"azimuth": 240},
+        ],
+    }
+    absolute = {
+        "orientation": 180,
+        "openings": [
+            {
+                "azimuth": 120,
+                "above": FOREST,
+                "below": [{"azimuth": 180, "elevation": 50}],
+            },
+            {
+                "azimuth": 190,
+                "below": [{"azimuth": 190, "elevation": 62, "angle": 19.64}],
+            },
+            {"azimuth": 240},
+        ],
+    }
+    _same_exposure(SunExposure(mixed), SunExposure(absolute))
+
+
+@pytest.mark.parametrize(("orientation", "starts"), [(0, (-90, 90)), (350, (260, 440))])
+def test_relative_azimuths_across_north(orientation: float, starts: tuple) -> None:
+    """Relative azimuths aren't wrapped: the view crosses north as it is."""
+    exposure = SunExposure(
+        {
+            "orientation": orientation,
+            "openings": [
+                {
+                    "relative_azimuth": -90,
+                    "below": [{"relative_azimuth": 0, "elevation": 40}],
+                },
+                {"relative_azimuth": 90},
+            ],
+        }
+    )
+    assert [o.start for o in exposure.openings] == list(starts)
+    assert exposure.is_sunlit(orientation + 20, 30)
+    assert not exposure.is_sunlit(orientation + 20, 50)
+    assert not exposure.is_sunlit(orientation + 180, 30)
+
+
+def test_relative_azimuths_follow_the_orientation() -> None:
+    """Turning the window turns relatively given openings and edges with it."""
+    turned = SunExposure({**LIVING_ROOM_RELATIVE, "orientation": 200})
+    original = SunExposure(LIVING_ROOM_RELATIVE)
+    for azimuth in range(120, 240, 3):
+        for elevation in range(1, 90, 3):
+            assert turned.is_sunlit(azimuth + 20, elevation) == original.is_sunlit(
+                azimuth, elevation
+            )

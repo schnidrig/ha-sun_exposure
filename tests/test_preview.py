@@ -13,7 +13,7 @@ from custom_components.sun_exposure.preview import (
     render,
 )
 
-from .const import LIVING_ROOM, ROSE
+from .const import LIVING_ROOM, LIVING_ROOM_RELATIVE, ROSE
 
 SVG = "{http://www.w3.org/2000/svg}"
 
@@ -337,3 +337,11 @@ def test_year_path_just_outside_the_flat_view() -> None:
     labels = {e.text for e in ET.fromstring(svg).iter(f"{SVG}text")}
     assert "Dec" not in labels
     assert "Mar · Sep" in labels
+
+
+@pytest.mark.parametrize("wide", [False, True])
+def test_relative_azimuths_draw_the_same(wide: bool) -> None:
+    """A window with relative azimuths draws exactly as the absolute one."""
+    assert render(
+        SunExposure(LIVING_ROOM_RELATIVE), "Living Room", wide=wide
+    ) == render(SunExposure(LIVING_ROOM), "Living Room", wide=wide)

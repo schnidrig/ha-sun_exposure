@@ -53,3 +53,35 @@ ROSE = {
         {"azimuth": 360},
     ],
 }
+
+# The same window, every azimuth given relative to its orientation (180°)
+LIVING_ROOM_RELATIVE = {
+    **LIVING_ROOM,
+    "openings": [
+        {
+            "relative_azimuth": -60,
+            "above": FOREST,
+            "below": [{"relative_azimuth": 0, "elevation": 50}],
+        },
+        {
+            "relative_azimuth": 10,
+            "above": FOREST,
+            "below": [
+                {"relative_azimuth": 10, "elevation": 62},
+                {"relative_azimuth": 55, "elevation": 40},
+            ],
+        },
+        {
+            "relative_azimuth": 25,
+            "above": [
+                {"relative_azimuth": 25, "elevation": 12},
+                {"relative_azimuth": 55, "elevation": 20},
+            ],
+            "below": [
+                {"relative_azimuth": 10, "elevation": 62},
+                {"relative_azimuth": 55, "elevation": 40},
+            ],
+        },
+        {"relative_azimuth": 60},
+    ],
+}
