@@ -834,6 +834,8 @@ async def test_add_and_edit_sources(hass: HomeAssistant) -> None:
         (entry.entry_id, "lux"), context={"source": SOURCE_USER}
     )
     assert result["step_id"] == "user"
+    # The title names the detector: the Add button may have picked it
+    assert result["description_placeholders"]["detector"] == entry.title
     assert "saturation" not in [str(f) for f in result["data_schema"].schema]
     hass.states.async_set(LUX, "1000", {"unit_of_measurement": "lx"})
     result = await hass.config_entries.subentries.async_configure(
@@ -860,6 +862,7 @@ async def test_add_and_edit_sources(hass: HomeAssistant) -> None:
         context={"source": "reconfigure", "subentry_id": roof_id},
     )
     assert result["step_id"] == "reconfigure"
+    assert result["description_placeholders"]["detector"] == entry.title
     assert "performance_ratio" in [str(f) for f in result["data_schema"].schema]
     text = result["description_placeholders"]["calibration"]
     assert "91.2%" in text

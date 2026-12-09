@@ -1,9 +1,12 @@
 """Config flow for the sun_exposure integration: add a window in the UI.
 
-Adding a window starts with a choice (user): step by step, or the whole
-window as YAML in one editor field (yaml), in the same format as YAML
-configuration. Step by step walks through the view from left to right, one
-opening at a time, the same way docs/describing-a-window.md describes it:
+Adding a window starts with a choice (user): a quick start, step by step,
+or the whole window as YAML in one editor field (yaml), in the same format
+as YAML configuration. The quick start (quick_start) asks only for the name
+and orientation and creates a crude window (QUICK_START_OPENINGS), to be
+improved later in the options. Step by step walks through the view from
+left to right, one opening at a time, the same way
+docs/describing-a-window.md describes it:
 
     guided       name, orientation, and the azimuth where the view starts
     opening      what blocks the sun in this opening, from below and above
@@ -42,6 +45,7 @@ calibrated.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from types import MappingProxyType
 from typing import Any
 
@@ -101,6 +105,7 @@ from .const import (
     CONF_ORIENTATION,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
+    CONF_RELATIVE_AZIMUTH,
     CONF_SATURATION,
     CONF_SUNSHINE,
     CONF_TILT,
@@ -548,6 +553,17 @@ YAML_EXAMPLE: dict[str, Any] = {
 }
 CONF_WINDOW = "window"
 
+# The quick start's crude window: everything but 10° at each edge, left and
+# right, bottom and top. Relative, so it's the same for every window.
+QUICK_START_OPENINGS: list[dict[str, Any]] = [
+    {
+        CONF_RELATIVE_AZIMUTH: -80,
+        CONF_ABOVE: [{CONF_ELEVATION: 10}],
+        CONF_BELOW: [{CONF_ELEVATION: 80}],
+    },
+    {CONF_RELATIVE_AZIMUTH: 80},
+]
+
 
 class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
     """Add a window, step by step or as YAML."""
@@ -613,9 +629,39 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Choose: step by step, or the whole window as YAML."""
+        """Choose: quick start, step by step, or the whole window as YAML."""
         return self.async_show_menu(
-            step_id="user", menu_options=["guided", "yaml", "sunshine"]
+            step_id="user",
+            menu_options=["quick_start", "guided", "yaml", "sunshine"],
+        )
+
+    async def async_step_quick_start(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Name and orientation; the openings are the crude default."""
+        if user_input is not None:
+            window: dict[str, Any] = {
+                CONF_NAME: user_input[CONF_NAME].strip(),
+                CONF_ORIENTATION: user_input[CONF_ORIENTATION],
+                CONF_OPENINGS: deepcopy(QUICK_START_OPENINGS),
+            }
+            if description := user_input.get(CONF_DESCRIPTION, "").strip():
+                window[CONF_DESCRIPTION] = description
+            window = WINDOW_SCHEMA(window)
+            await self.async_set_unique_id(f"{DOMAIN}_{window[CONF_NAME]}")
+            self._abort_if_unique_id_configured()
+            return self.async_create_entry(title=window[CONF_NAME], data=window)
+
+        return self.async_show_form(
+            step_id="quick_start",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_NAME): TextSelector(),
+                    vol.Required(CONF_ORIENTATION, default=180): AZIMUTH,
+                    vol.Optional(CONF_DESCRIPTION): TEXT,
+                }
+            ),
+            description_placeholders={"format_url": FORMAT_URL},
         )
 
     @classmethod
@@ -1288,6 +1334,9 @@ class SourceSubentryFlow(ConfigSubentryFlow):
                 "details": details,
                 "calibration": _calibration_text(self.kind, running),
                 "format_url": FORMAT_URL,
+                # In the title: the integration page's Add buttons pick the
+                # detector themselves when there's only one
+                "detector": entry.title,
             },
         )
 

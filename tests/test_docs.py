@@ -26,10 +26,9 @@ def _windows() -> list[dict]:
 
 
 def test_docs_have_windows() -> None:
-    """The quick start, the Living Room and the rose at least."""
+    """The Living Room and the rose at least."""
     names = [window["name"] for window in _windows()]
     assert {"Living Room", "Rose"} <= set(names)
-    assert len(names) >= 3
 
 
 @pytest.mark.parametrize("window", _windows(), ids=lambda w: w["name"])

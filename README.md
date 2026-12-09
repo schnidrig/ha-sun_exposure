@@ -124,19 +124,34 @@ Requires Home Assistant 2026.10 or later.
 ## Getting started
 
 1. [Install](#installation) the integration and restart Home Assistant.
-2. Read [how a window is described](docs/describing-a-window.md): the
-   directions it looks out in, and what blocks the sun from below and above in
-   each of them. In a hurry? Start with the
-   [quick start](docs/describing-a-window.md#quick-start), a crude window you
-   can paste for every window and improve later.
-3. [Measure your window](docs/describing-a-window.md#measuring-your-window):
-   with a phone app at the window, from the sun's position over the year, or
-   generated from your house plans and open map data, which
-   [Claude Code can do for you](docs/windows-with-claude-code.md).
-4. Add it under **Settings > Devices & Services > Add integration > Sun
-   Exposure**, and compare its
+2. Add each window under **Settings > Devices & Services > Add integration >
+   Sun Exposure > [Quick start](docs/describing-a-window.md#in-the-ui)**:
+   just its name and the direction it faces. That gives a crude window that
+   sees everything except 10° at each edge, so its sensors already say when
+   the sun is in front of it.
+3. Improve the windows when you like:
+   - read [how a window is described](docs/describing-a-window.md): the
+     directions it looks out in, and what blocks the sun from below and above
+     in each of them;
+   - [measure it](docs/describing-a-window.md#measuring-your-window), in one
+     of three ways:
+     - with a phone app at the window,
+     - from the sun's position over the year, or
+     - from your house plans and open map data, which
+       [Claude Code can do for you](docs/windows-with-claude-code.md);
+   - enter the result under the window's **Configure**.
+4. Compare each window's
    [preview image](docs/using-it.md#preview-the-view-out-of-the-window) with
    the real view.
+5. Add a [sunshine detector](docs/sunshine-detector.md) (**Add integration >
+   Sun Exposure > Sunshine detector**) with your PV strings or an outdoor
+   light sensor, and choose it as each window's *Sunshine sensor* under
+   **Configure**. The geometry only knows when the sun *could* shine in; the
+   detector knows whether it actually does, or hides behind clouds. With it,
+   the windows' *Sunshine* entities stop assuming a clear sky, so your
+   automations close the blinds only when the sun is really there. One
+   detector serves every window
+   ([more](#is-the-sun-actually-shining)).
 
 ## Overview dashboard
 

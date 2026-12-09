@@ -1,31 +1,5 @@
 # Describing a window
 
-## Quick start
-
-To get going quickly, start with a crude window: it sees everything except 10° at
-each edge, on the left and right, at the bottom and at the top. Add it with
-*Enter as YAML* (see [In the UI](#in-the-ui)) and paste this for every window.
-Only `name` and `orientation`, the compass direction straight out of the window,
-change from window to window:
-
-```yaml
-name: Living Room
-orientation: 180
-openings:
-  - relative_azimuth: -80       # starts 10° from the wall on the left
-    above:
-      - { elevation: 10 }       # bottom: nothing under 10°
-    below:
-      - { elevation: 80 }       # top: nothing over 80°
-  - relative_azimuth: 80        # ends 10° from the wall on the right
-```
-
-The sensor then says when the sun is in front of the window, not when it really
-shines in: it doesn't know the balcony, the roof or the neighbour's house yet.
-When you want it exact, come back, read the rest of this page and improve each
-window under **Configure**. The azimuths are given relative to the orientation
-here, see [Relative azimuths](#relative-azimuths).
-
 ## How it works
 
 The integration computes the sun's position (azimuth and elevation) for your home
@@ -161,8 +135,13 @@ the forest: at a constant 3°, it's straight here and curved in the window view.
 ### In the UI
 
 Go to **Settings > Devices & Services > Add integration > Sun Exposure**,
-and choose **Step by step** or **Enter as YAML**. (The third choice adds a
-[sunshine detector](sunshine-detector.md#sunshine-detector) instead of a window.)
+and choose **Quick start**, **Step by step** or **Enter as YAML**. (The fourth
+choice adds a [sunshine detector](sunshine-detector.md#sunshine-detector) instead
+of a window.)
+
+*Quick start* asks only for the name and orientation, and creates a crude window
+that sees everything except 10° at each edge (left and right, bottom and top), to
+improve later under **Configure**.
 
 *Enter as YAML* takes the whole window at once, in the [format below](#the-format-of-a-window),
 for example copied from an existing configuration. *Step by step* walks through

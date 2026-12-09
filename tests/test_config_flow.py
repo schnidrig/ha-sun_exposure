@@ -321,7 +321,12 @@ def test_every_step_has_texts() -> None:
         assert hasattr(config_flow.SunExposureConfigFlow, f"async_step_{step}")
         assert steps[step]["title"] and steps[step]["description"], step
     assert set(steps["next"]["menu_options"]) == {"add_opening", "finish"}
-    assert set(steps["user"]["menu_options"]) == {"guided", "yaml", "sunshine"}
+    assert set(steps["user"]["menu_options"]) == {
+        "quick_start",
+        "guided",
+        "yaml",
+        "sunshine",
+    }
     assert set(steps["sunshine_source"]["menu_options"]) == {
         "sunshine_pv",
         "sunshine_lux",
@@ -646,3 +651,30 @@ async def test_relative_azimuths_are_stored_as_written(hass: HomeAssistant) -> N
     result = await hass.config_entries.options.async_init(entry.entry_id)
     [openings] = [k for k in result["data_schema"].schema if k == "openings"]
     assert openings.default() == window["openings"]
+
+
+async def test_quick_start(hass: HomeAssistant) -> None:
+    """The quick start creates the crude window from a name and orientation."""
+    result = await _start(hass, "quick_start")
+    assert result["step_id"] == "quick_start"
+    result = await _send(
+        hass,
+        result,
+        {"name": " Living Room ", "orientation": 180, "description": "  "},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Living Room"
+    assert result["data"] == {
+        "name": "Living Room",
+        "orientation": 180.0,
+        "openings": config_flow.QUICK_START_OPENINGS,
+    }
+    await hass.async_block_till_done()
+    # The winter-morning sun is within 100° to 260°, between 10° and 80°.
+    assert hass.states.get(ENTITY_ID).state == "on"
+
+    # A second window with the same name is refused.
+    result = await _start(hass, "quick_start")
+    result = await _send(hass, result, {"name": "Living Room", "orientation": 90})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"

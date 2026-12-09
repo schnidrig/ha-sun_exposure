@@ -3,11 +3,26 @@
     "step": {
       "user": {
         "title": "Add a window or a sunshine detector",
-        "description": "Describe a window step by step, or enter the whole window at once in YAML (useful for copying an existing configuration). Or add a sunshine detector: it tells from PV strings or light sensors whether the sun is actually shining, for the windows' \"Sunshine\" sensors.",
+        "description": "Start quickly with a crude window and improve it later, describe a window step by step, or enter the whole window at once in YAML (useful for copying an existing configuration). Or add a sunshine detector: it tells from PV strings or light sensors whether the sun is actually shining, for the windows' \"Sunshine\" sensors.",
         "menu_options": {
+          "quick_start": "Quick start (a crude window, improve it later)",
           "guided": "Step by step",
           "yaml": "Enter as YAML",
           "sunshine": "Sunshine detector (PV strings, light sensors)"
+        }
+      },
+      "quick_start": {
+        "title": "Add a window: quick start",
+        "description": "Creates a window that sees everything except 10° at each edge: on the left and right, at the bottom and at the top. The sensor then says when the sun is in front of the window, not yet when it really shines in past the balcony, the roof or the neighbour's house. To make it exact, open the window's Configure later and describe its view; see [the format of a window]({format_url}).",
+        "data": {
+          "name": "Name",
+          "orientation": "Orientation (azimuth straight out)",
+          "description": "Description (optional)"
+        },
+        "data_description": {
+          "name": "Also the name of the sensor.",
+          "orientation": "The compass direction you face when you look straight out of the window, perpendicular to the wall. 180° for a window facing south.",
+          "description": "Anything you want to remember about this window, e.g. how and when you measured it. It can have several lines and is shown as an attribute of the sensor."
         }
       },
       "yaml": {
@@ -439,7 +454,7 @@
       "entry_type": "PV string",
       "step": {
         "user": {
-          "title": "Add PV string",
+          "title": "Add a PV string to {detector}",
           "description": "A string of PV panels, measured by its own power sensor. Panels facing another direction are another string: add it to the detector afterwards. {calibration} {details}",
           "data": {
             "name": "Name",
@@ -461,7 +476,7 @@
           }
         },
         "reconfigure": {
-          "title": "Edit PV string",
+          "title": "Edit a PV string of {detector}",
           "description": "A string of PV panels, measured by its own power sensor. {calibration} To override the calibration, enter your own value below; leave it empty to use the calibration, which keeps running either way. {details}",
           "data": {
             "name": "Name",
@@ -521,7 +536,7 @@
       "entry_type": "Light sensor",
       "step": {
         "user": {
-          "title": "Add light sensor",
+          "title": "Add a light sensor to {detector}",
           "description": "A light sensor that measures illuminance in lux, outdoors where nothing shades it. A flat sensor (tilt 0°) sees the sun all round, but only while it's high enough; one on a wall facing west can cover the evening. {calibration} {details}",
           "data": {
             "name": "Name",
@@ -541,7 +556,7 @@
           }
         },
         "reconfigure": {
-          "title": "Edit light sensor",
+          "title": "Edit a light sensor of {detector}",
           "description": "A light sensor that measures illuminance in lux, outdoors where nothing shades it. A flat sensor (tilt 0°) sees the sun all round, but only while it's high enough; one on a wall facing west can cover the evening. {calibration} To override the calibration, enter your own values below; leave them empty to use the calibration, which keeps running either way. {details}",
           "data": {
             "name": "Name",
