@@ -112,9 +112,10 @@ down only as far as it must to keep the sun out.
 
 ## Installation
 
-**With HACS:** add `https://github.com/schnidrig/ha-sun_exposure` as a custom
-repository of type *Integration*, download *Sun Exposure*, and restart Home
-Assistant.
+**With HACS:** open HACS, search for *Sun Exposure*, download it, and restart
+Home Assistant. Or open it directly:
+
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=schnidrig&repository=ha-sun_exposure&category=integration)
 
 **Manually:** copy `custom_components/sun_exposure` into the `custom_components`
 folder of your Home Assistant configuration, and restart.
