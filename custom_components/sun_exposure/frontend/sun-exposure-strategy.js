@@ -564,6 +564,11 @@ class SunExposureDashboardStrategy extends HTMLElement {
     return { title: "Sun Exposure", icon: "mdi:sun-angle" };
   }
 
+  /**
+   * The pages. shade_control's dashboard appends them to its own (without
+   * their icons): an interface between the two repositories, like
+   * windowEntities.
+   */
   static async generate(config, hass) {
     const entities = await hass.callWS({ type: "config/entity_registry/list" });
     const order = ORDER.includes(config.order) ? config.order : "sun";
