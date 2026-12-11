@@ -15,4 +15,7 @@ async def test_serves_the_dashboard_strategy(hass: HomeAssistant, hass_client) -
     response = await client.get(STRATEGY_URL)
     assert response.status == HTTPStatus.OK
     assert "javascript" in response.content_type
-    assert "ll-strategy-dashboard-sun-exposure" in await response.text()
+    text = await response.text()
+    assert "ll-strategy-dashboard-sun-exposure" in text
+    # Other dashboards (shade_control's) call it
+    assert "static windowEntities(entityId, entities, hass)" in text

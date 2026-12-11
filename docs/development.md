@@ -16,6 +16,13 @@ The overview dashboard is generated in the browser by
 JavaScript, no build step). The tests only check that it's served; check
 changes to it in a browser.
 
+Other dashboards use it too: shade_control's dashboard calls
+`windowEntities(entityId, entities, hass)` on the strategy class
+(`customElements.get("ll-strategy-dashboard-sun-exposure")`) to find the
+window behind a sun sensor: its name, area, floor, orientation and the
+entity of each role. That method is an interface between the two
+repositories: keep its arguments and result, or change both together.
+
 The geometry lives in `custom_components/sun_exposure/exposure.py`, the preview
 pictures in `preview.py`; neither has Home Assistant dependencies.
 

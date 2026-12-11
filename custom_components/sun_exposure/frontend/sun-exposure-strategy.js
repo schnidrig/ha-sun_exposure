@@ -66,9 +66,10 @@ function sunOrder(orientation, latitude) {
 }
 
 /**
- * The windows, in order: each with its name, area and floor (its device's,
- * as the user may have changed them), orientation, and the entity ID of each
- * role. Only entities that are enabled and not hidden.
+ * The windows, in order: each with its config entry, name, area and floor
+ * (its device's, as the user may have changed them), orientation (null if
+ * unknown), and the entity ID of each role. Only entities that are enabled
+ * and not hidden.
  *
  * - sun: by orientation, the way the sun goes round (see sunOrder); windows
  *   without one (their sensor disabled) last
@@ -94,6 +95,7 @@ function windows(entities, hass, order) {
       const area = hass.areas?.[device?.area_id || entity.area_id];
       const floor = area?.floor_id ? hass.floors?.[area.floor_id] : null;
       found.set(key, {
+        entryId: key,
         name:
           device?.name_by_user || device?.name || entity.original_name || "",
         area: area?.name || null,
@@ -115,7 +117,29 @@ function windows(entities, hass, order) {
         ? byName(a, b)
         : position(keyA) - position(keyB) || byName(a, b)
     )
-    .map(([, window]) => window);
+    .map(([key, window]) => ({
+      ...window,
+      orientation: orientations.get(key) ?? null,
+    }));
+}
+
+/**
+ * The window an entity belongs to (any of its entities, enabled or not), as
+ * windows() gives it; null for an entity that isn't a window's (another
+ * integration's, a sunshine detector's, or not in the registry).
+ */
+function windowOf(entityId, entities, hass) {
+  const entity = entities.find((e) => e.entity_id === entityId);
+  if (!entity || entity.platform !== DOMAIN) return null;
+  if (entity.unique_id.startsWith("sunshine_")) return null;
+  const key = entity.config_entry_id;
+  return (
+    windows(
+      entities.filter((e) => e.config_entry_id === key),
+      hass,
+      "name"
+    )[0] ?? null
+  );
 }
 
 function picture(entity) {
@@ -517,6 +541,25 @@ function detectorViews(found, hass, columns, windowsFound) {
 }
 
 class SunExposureDashboardStrategy extends HTMLElement {
+  /**
+   * For other dashboards (shade_control's): the window an entity belongs
+   * to, or null. An interface between the two repositories: keep its
+   * arguments and result, or change both together.
+   *
+   *   entityId  any entity of a window, e.g. its Sunshine sensor
+   *   entities  the entity registry (config/entity_registry/list)
+   *   hass      the frontend's hass object
+   *
+   * Result: { entryId, name, area, floor: { name, level } | null,
+   * orientation (degrees from north, null if unknown), and the entity ID of
+   * each enabled, shown entity by role: sunshine, sunshineToday, clearSky,
+   * clearSkyToday, next, until, openLimit, view, wide }. Roles without one
+   * are left out.
+   */
+  static windowEntities(entityId, entities, hass) {
+    return windowOf(entityId, entities, hass);
+  }
+
   static getCreateSuggestions() {
     return { title: "Sun Exposure", icon: "mdi:sun-angle" };
   }
