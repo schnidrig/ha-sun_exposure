@@ -5,16 +5,13 @@
  * now, the house from above and the day at each window at the top, then a
  * window card each: sun-exposure-*-card.js), the flat views, and the wide
  * views.
- * Then one page per sunshine detector: its verdict, its sunshine today, its
- * fallback sensors and
- * the last 24 hours, and for each of its sources (PV strings, light sensors)
- * its verdict, clear-sky index, calibration, what it measured against what
- * it would have under a clear sky, and the picture of its view, if it has
- * one. It
- * reads the entity and device registries, so it follows windows being added,
- * renamed or deleted, and entities being enabled or disabled. Windows are
- * grouped by the floor or the area of their device, and ordered the way the
- * sun goes round the house, by their orientation. The integration loads
+ * Then one page per sunshine detector: its card, and a card for each of its
+ * sources (PV strings, light sensors): sun-exposure-detector-card.js and
+ * sun-exposure-source-card.js. It reads the entity and device registries,
+ * so it follows windows being added, renamed or deleted, and entities being
+ * enabled or disabled. Windows are grouped by the floor or the area of their
+ * device, and ordered the way the sun goes round the house, by their
+ * orientation. The integration loads
  * this file itself (dashboard.py).
  *
  *   strategy:
@@ -28,11 +25,11 @@
 // The shared part and the cards, with this file's version (?v=…), so that
 // browsers fetch them again after an update
 const VERSION = new URL(import.meta.url).search;
-const { DOMAIN, texts, windowOf, windows } = await import(
+const { DOMAIN, detectors, settingsPath, texts, windowOf, windows } = await import(
   `./sun-exposure-common.js${VERSION}`
 );
 await Promise.all(
-  ["window", "status", "house", "day"].map((card) =>
+  ["window", "status", "house", "day", "detector", "source"].map((card) =>
     import(`./sun-exposure-${card}-card.js${VERSION}`)
   )
 );
@@ -220,186 +217,44 @@ function view(page, found, columns, by, order) {
 // --------------------------------------------------------------------------
 // Sunshine detectors
 
-/**
- * The integration page with the detector highlighted: where its sources are
- * listed, with "Add PV string" and "Add light sensor" (the same link Home
- * Assistant uses after setting up an integration).
- */
-const settingsPath = (entryId) =>
-  `/config/integrations/integration/${DOMAIN}#config_entry=${entryId}`;
-
 const addSource = (entryId) => T.noSources(settingsPath(entryId));
 
-const deviceName = (hass, entity) => {
-  const device = hass.devices?.[entity.device_id];
-  return device?.name_by_user || device?.name || entity.original_name || "";
-};
-
 /**
- * The sunshine detectors, by name: each with its name, binary sensor, and
- * its sources by name, each with its name and its entities by role (the end
- * of their unique IDs, "sunshine_<entry>_<source>_<role>"; the detector's
- * own binary sensor is "sunshine_<entry>", its Sunshine today
- * "sunshine_<entry>_sunshine_today"). Only entities that are enabled
- * and not hidden.
+ * The detector's own section: its card (its verdict and who decided, its
+ * sunshine today, its fallbacks, the windows that follow it, the link to its
+ * sources and settings).
  */
-function detectors(entities, hass) {
-  const found = new Map();
-  for (const entity of entities) {
-    if (entity.platform !== DOMAIN) continue;
-    if (!entity.unique_id.startsWith("sunshine_")) continue;
-    if (entity.disabled_by || entity.hidden_by) continue;
-    // Entry and subentry IDs are ULIDs, without underscores
-    const [, entryId, sourceId, ...role] = entity.unique_id.split("_");
-    if (!found.has(entryId)) {
-      found.set(entryId, {
-        entryId: entity.config_entry_id,
-        name: "",
-        sensor: null,
-        today: null,
-        sources: new Map(),
-      });
-    }
-    const detector = found.get(entryId);
-    if (sourceId === undefined) {
-      detector.sensor = entity.entity_id;
-      detector.name = deviceName(hass, entity);
-      continue;
-    }
-    // Subentry IDs are ULIDs: never "sunshine"
-    if (sourceId === "sunshine") {
-      detector.today = entity.entity_id;
-      continue;
-    }
-    if (!detector.sources.has(sourceId)) {
-      detector.sources.set(sourceId, { name: "", entities: {} });
-    }
-    const source = detector.sources.get(sourceId);
-    source.entities[role.join("_")] = entity.entity_id;
-    source.name = source.name || deviceName(hass, entity);
-  }
-  const byOwnName = (a, b) => a.name.localeCompare(b.name);
-  return [...found.values()]
-    .filter((detector) => detector.sensor)
-    .map((detector) => ({
-      ...detector,
-      sources: [...detector.sources.values()].sort(byOwnName),
-    }))
-    .sort(byOwnName);
-}
-
-const attribute = (hass, entity, name) =>
-  entity ? hass.states?.[entity]?.attributes?.[name] : undefined;
-
-const tile = (entity, name) => ({ type: "tile", entity, ...(name && { name }) });
-
-const history = (title, entities) => ({
-  type: "history-graph",
-  title,
-  hours_to_show: 24,
-  entities,
-});
-
-/**
- * A tile that opens the detector's page in the settings. A tile needs an
- * entity: the detector's binary sensor, without its state.
- */
-function settingsTile(detector) {
-  const open = { action: "navigate", navigation_path: settingsPath(detector.entryId) };
-  return {
-    ...tile(detector.sensor, T.settings),
-    icon: "mdi:cog",
-    hide_state: true,
-    tap_action: open,
-    icon_tap_action: open,
-  };
-}
-
-/**
- * The detector's own section: its verdict, how long it has seen sunshine
- * today, a link to its page in the
- * settings (sources, Add PV string, Add light sensor), the fallback sensors,
- * the last 24 hours of the detector, its sources and its fallbacks, and the
- * windows whose Sunshine follows it.
- */
-function detectorSection(detector, hass, windowsFound) {
-  const fallback = attribute(hass, detector.sensor, "fallback") || [];
-  // The windows whose Sunshine follows this detector
-  const shining = windowsFound.filter(
-    (window) =>
-      window.sunshine &&
-      attribute(hass, window.sunshine, "sunshine") === detector.sensor
-  );
-  const verdicts = detector.sources
-    .filter((source) => source.entities.sunshine)
-    .map((source) => ({ entity: source.entities.sunshine, name: source.name }));
+function detectorSection(detector) {
   return {
     type: "grid",
     cards: [
-      { type: "heading", heading: detector.name },
-      tile(detector.sensor, T.sunshine),
-      ...(detector.today ? [tile(detector.today, T.sunshineToday)] : []),
-      settingsTile(detector),
-      ...fallback.map((entity) => tile(entity)),
-      history(T.last24, [
-        { entity: detector.sensor, name: detector.name },
-        ...verdicts,
-        ...fallback.map((entity) => ({ entity })),
-      ]),
-      ...(shining.length
-        ? [
-            { type: "heading", heading: T.windows, heading_style: "subtitle" },
-            ...shining.map((window) => tile(window.sunshine, window.name)),
-          ]
-        : []),
+      {
+        type: "custom:sun-exposure-detector-card",
+        detector: detector.sensor,
+        grid_options: { columns: "full" },
+      },
     ],
   };
 }
 
 /**
- * A source's section: its verdict, clear-sky index and calibration, the
- * Recalibrate button, what it measured against what it would have under a
- * clear sky, its clear-sky index over the day, and its view, if it has one.
+ * A source's section: its card (its verdict, its view, the clear-sky index
+ * with its thresholds, today's measurements against a clear sky, its
+ * calibration, Recalibrate). Two columns wide where there are two.
  */
-function sourceSection(source, hass) {
-  const e = source.entities;
-  const sensor = attribute(hass, e.sunshine, "sensor");
-  const expected = e.expected_power || e.expected_illuminance;
-  const cards = [{ type: "heading", heading: source.name }];
-  if (e.sunshine) cards.push(tile(e.sunshine, T.sunshine));
-  if (e.clear_sky_index) cards.push(tile(e.clear_sky_index, T.clearSkyIndex));
-  for (const [role, name] of [
-    ["performance_ratio", T.performanceRatio],
-    ["lux_factor", T.luxFactor],
-    ["saturation", T.saturation],
-  ]) {
-    if (e[role]) cards.push(tile(e[role], name));
-  }
-  if (e.recalibrate) {
-    // A tile like the others (a button card would be much bigger); tapping
-    // it presses the button
-    const press = {
-      action: "perform-action",
-      perform_action: "button.press",
-      target: { entity_id: e.recalibrate },
-    };
-    cards.push({
-      ...tile(e.recalibrate, T.recalibrate),
-      hide_state: true,
-      tap_action: press,
-      icon_tap_action: press,
-    });
-  }
-  const measured = [
-    ...(sensor ? [{ entity: sensor, name: T.measured }] : []),
-    ...(expected ? [{ entity: expected, name: T.underClearSky }] : []),
-  ];
-  if (measured.length) cards.push(history(T.measuredAndClearSky, measured));
-  if (e.clear_sky_index) {
-    cards.push(history(T.clearSkyIndex, [{ entity: e.clear_sky_index }]));
-  }
-  if (e.view) cards.push(picture(e.view));
-  return { type: "grid", cards };
+function sourceSection(source, columns) {
+  const entity = source.entities.sunshine || Object.values(source.entities)[0];
+  return {
+    type: "grid",
+    column_span: Math.min(2, columns),
+    cards: [
+      {
+        type: "custom:sun-exposure-source-card",
+        source: entity,
+        grid_options: { columns: "full" },
+      },
+    ],
+  };
 }
 
 const slug = (name) =>
@@ -410,7 +265,7 @@ const slug = (name) =>
     .replace(/^-|-$/g, "") || "detector";
 
 /** One page per detector; paths stay unique if names don't. */
-function detectorViews(found, hass, columns, windowsFound) {
+function detectorViews(found, columns) {
   const used = new Set(PAGES.map((page) => page.path));
   return found.map((detector) => {
     let path = `sunshine-${slug(detector.name)}`;
@@ -419,13 +274,13 @@ function detectorViews(found, hass, columns, windowsFound) {
     }
     used.add(path);
     const base = { title: detector.name, path, icon: "mdi:weather-sunny" };
-    const sources = detector.sources.map((source) => sourceSection(source, hass));
+    const sources = detector.sources.map((source) => sourceSection(source, columns));
     return {
       ...base,
       type: "sections",
       max_columns: columns,
       sections: [
-        detectorSection(detector, hass, windowsFound),
+        detectorSection(detector),
         ...(sources.length
           ? sources
           : [
@@ -478,7 +333,7 @@ class SunExposureDashboardStrategy extends HTMLElement {
     return {
       views: [
         ...PAGES.map((page) => view(page, found, columns, by, order)),
-        ...detectorViews(detectors(entities, hass), hass, columns, found),
+        ...detectorViews(detectors(entities, hass), columns),
       ],
     };
   }

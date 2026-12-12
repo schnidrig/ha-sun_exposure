@@ -394,6 +394,9 @@ class SourceSunshineSensor(BinarySensorEntity):
     - saturated: a light sensor at its maximum (counts as sunshine)
     - kind: pv (a PV string) or lux (a light sensor)
     - sensor: the sensor it measures with (power or illuminance)
+    - azimuth, tilt: where it faces and how steep it is (degrees)
+    - on_index, off_index: the clear-sky index (%) at which it sees sunshine,
+      and below which clouds; on_delay, off_delay: for how long (minutes)
     """
 
     _attr_should_poll = False
@@ -401,7 +404,18 @@ class SourceSunshineSensor(BinarySensorEntity):
     _attr_translation_key = "source_sunshine"
     _attr_device_class = BinarySensorDeviceClass.LIGHT
     # Fixed per source: not worth recording with every state
-    _unrecorded_attributes = frozenset({"kind", "sensor"})
+    _unrecorded_attributes = frozenset(
+        {
+            "kind",
+            "sensor",
+            "azimuth",
+            "tilt",
+            "on_index",
+            "off_index",
+            "on_delay",
+            "off_delay",
+        }
+    )
 
     def __init__(self, entry_id: str, monitor: SunshineMonitor, source: Source) -> None:
         """Initialize for one source of a detector."""
@@ -419,13 +433,21 @@ class SourceSunshineSensor(BinarySensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Why it can't tell, and whether it's saturated."""
+        """Why it can't tell, whether it's saturated, and what it is."""
         reading = self.source.reading
+        plane = self.source.planes[0]
+        thresholds = self.source.thresholds
         return {
             "limitation": reading.limitation,
             "saturated": reading.saturated,
             "kind": self.source.kind,
             "sensor": self.source.entity_id,
+            "azimuth": plane.azimuth,
+            "tilt": plane.tilt,
+            "on_index": round(thresholds.on_index * 100, 1),
+            "off_index": round(thresholds.off_index * 100, 1),
+            "on_delay": thresholds.on_delay.total_seconds() / 60,
+            "off_delay": thresholds.off_delay.total_seconds() / 60,
         }
 
     async def async_added_to_hass(self) -> None:

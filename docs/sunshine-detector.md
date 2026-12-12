@@ -74,7 +74,9 @@ so far today, at any time of day, and starts again at 0 at midnight. Each
 source has a device of its own, linked to the detector's, with:
 
 - a binary sensor with the source's own verdict, and why it can't tell
-  (`limitation`, see below);
+  (`limitation`, see below). Its attributes also say where it faces
+  (`azimuth`, `tilt`) and its thresholds (`on_index`, `off_index` in %,
+  `on_delay`, `off_delay` in minutes; see below);
 - **Clear-sky index** (%), and **Expected power** (W) or **Expected
   illuminance** (lx) under a clear sky;
 - its calibration (see below), and a **Recalibrate** button;
@@ -82,7 +84,7 @@ source has a device of its own, linked to the detector's, with:
   view, like a window's, with today's sun path, thick while the source sees
   the sun, and the year's.
 
-The [overview dashboard](using-it.md#overview-dashboard) has a page per detector with all
+The [overview dashboard](using-it.md#the-detector-and-source-cards) has a page per detector with all
 of this.
 
 **How the sources are combined.** Sunshine as soon as one source that can tell

@@ -29,13 +29,15 @@ async def test_serves_the_shared_part_and_the_cards(
     client = await hass_client()
     strategy = await (await client.get(STRATEGY_URL)).text()
     assert "./sun-exposure-common.js" in strategy
-    assert '["window", "status", "house", "day"]' in strategy
+    assert '["window", "status", "house", "day", "detector", "source"]' in strategy
     for name, defines in (
         ("sun-exposure-common.js", "export function windowOf("),
         ("sun-exposure-window-card.js", '"sun-exposure-window-card"'),
         ("sun-exposure-status-card.js", '"sun-exposure-status-card"'),
         ("sun-exposure-house-card.js", '"sun-exposure-house-card"'),
         ("sun-exposure-day-card.js", '"sun-exposure-day-card"'),
+        ("sun-exposure-detector-card.js", '"sun-exposure-detector-card"'),
+        ("sun-exposure-source-card.js", '"sun-exposure-source-card"'),
     ):
         response = await client.get(f"{FRONTEND_URL}/{name}")
         assert response.status == HTTPStatus.OK

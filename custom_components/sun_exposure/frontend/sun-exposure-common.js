@@ -18,25 +18,9 @@ export const TEXT = {
     today: "Today",
     views: "Views",
     wideViews: "Wide views",
-    sunshine: "Sunshine",
-    sunshineToday: "Sunshine today",
-    clearSkyToday: "Clear-sky sun today",
-    next: "Clear-sky sun next",
-    until: "Clear-sky sun until",
-    openLimit: "Clear-sky open limit",
     noSources: (link) =>
       `No sources yet. Add a PV string or a light sensor on the [detector's page](${link}).`,
-    settings: "Sources and settings",
-    last24: "Last 24 hours",
     windows: "Windows",
-    clearSkyIndex: "Clear-sky index",
-    performanceRatio: "Performance ratio",
-    luxFactor: "Lux factor",
-    saturation: "Saturation",
-    recalibrate: "Recalibrate",
-    measured: "Measured",
-    underClearSky: "Under a clear sky",
-    measuredAndClearSky: "Measured and clear sky",
     // The day card
     dayCard: {
       title: "The day at each window",
@@ -85,6 +69,78 @@ export const TEXT = {
         "Where the sun is, sunrise and sunset, the sunshine detectors, and in " +
         "how many windows the sun shines.",
     },
+    // The detector card
+    detectorCard: {
+      sunny: "Sunny",
+      notSunny: "No sunshine",
+      unknown: "Unknown",
+      decidedBy: "Decided by",
+      rule: (index, on, onDelay, off, offDelay) =>
+        `clear-sky index ${index} (sunshine from ${on} after ${onDelay} min, ` +
+        `clouds below ${off} after ${offDelay} min)`,
+      byFallback: (name) => `No source can tell; the fallback ${name} decides.`,
+      noneCanTell: "No source can tell now",
+      sunshineToday: "Sunshine today",
+      daylight: "Sun above the horizon",
+      fallback: "When no source can tell",
+      noFallback: "No fallback sensors: the detector is unknown then.",
+      fallbackOrder: "The first of these that is on or off decides:",
+      windows: "Windows that follow it",
+      noWindows: "No window follows it yet.",
+      settings: "Sources and settings",
+      notADetector: "Not a sunshine detector. Pick its binary sensor.",
+      detector: "Sunshine detector",
+      pickerName: "Sun Exposure detector",
+      pickerDescription:
+        "A sunshine detector: its verdict and who decided, its sunshine today, " +
+        "its fallbacks and the windows that follow it.",
+    },
+    // The source card
+    sourceCard: {
+      pv: "PV",
+      lux: "Light sensor",
+      limitations: {
+        night: "night",
+        sun_low: "sun too low",
+        sun_not_on_plane: "sun not on it",
+        shaded: "sun behind something in its view",
+        no_data: "no data",
+        no_output: "no output",
+      },
+      cantTell: (why) => `Can't tell: ${why}`,
+      index: "Clear-sky index",
+      off: (value) => `off below ${value}`,
+      on: (value) => `on from ${value}`,
+      indexLabel: (index, off, on) =>
+        `Clear-sky index ${index}: off below ${off}, on from ${on}`,
+      chart: "Measured and under a clear sky",
+      measured: "Measured",
+      clearSky: "Under a clear sky",
+      cantTellLegend: "Can't tell (sun too low, shaded)",
+      sawSun: "Saw sunshine",
+      now: "Now",
+      of: (value) => `of ${value}`,
+      performanceRatio: "Performance ratio",
+      luxFactor: "Lux factor",
+      saturation: "Saturation",
+      fromHours: (hours) => `from ${hours} h`,
+      override: "your own",
+      notYet: "not yet",
+      calibrated: "Calibrated",
+      recalibrate: "Recalibrate",
+      viewNote:
+        "Its view, with today's sun path: thick while it can see the sun.",
+      showView: "What it sees",
+      enlarge: "Enlarge the view",
+      close: "Close",
+      notASource: "Not a source of a sunshine detector. Pick one of its entities.",
+      source: "Source (any of its entities)",
+      pickerName: "Sun Exposure source",
+      pickerDescription:
+        "A PV string or light sensor of a sunshine detector: its verdict, the " +
+        "clear-sky index with its thresholds, today's measurements against a " +
+        "clear sky, its calibration and its view.",
+    },
     // The window card
     card: {
       compass: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
@@ -127,25 +183,9 @@ export const TEXT = {
     today: "Heute",
     views: "Aussicht",
     wideViews: "Weite Aussicht",
-    sunshine: "Sonnenschein",
-    sunshineToday: "Sonnenschein heute",
-    clearSkyToday: "Sonne möglich",
-    next: "Nächste Sonne",
-    until: "Sonne bis",
-    openLimit: "Öffnungsgrenze",
     noSources: (link) =>
       `Noch keine Quellen. Füge einen PV-String oder einen Lichtsensor auf der [Seite des Detektors](${link}) hinzu.`,
-    settings: "Quellen und Einstellungen",
-    last24: "Letzte 24 Stunden",
     windows: "Fenster",
-    clearSkyIndex: "Klarhimmel-Index",
-    performanceRatio: "Performance Ratio",
-    luxFactor: "Lux-Faktor",
-    saturation: "Sättigung",
-    recalibrate: "Neu kalibrieren",
-    measured: "Gemessen",
-    underClearSky: "Bei klarem Himmel",
-    measuredAndClearSky: "Gemessen und bei klarem Himmel",
     // The day card
     dayCard: {
       title: "Der Tag an jedem Fenster",
@@ -193,6 +233,78 @@ export const TEXT = {
       pickerDescription:
         "Wo die Sonne steht, Auf- und Untergang, die Sonnenschein-Detektoren und " +
         "in wie viele Fenster die Sonne scheint.",
+    },
+    // The detector card
+    detectorCard: {
+      sunny: "Sonnig",
+      notSunny: "Kein Sonnenschein",
+      unknown: "Unbekannt",
+      decidedBy: "Entschieden von",
+      rule: (index, on, onDelay, off, offDelay) =>
+        `Klarhimmel-Index ${index} (Sonnenschein ab ${on} nach ${onDelay} min, ` +
+        `Wolken unter ${off} nach ${offDelay} min)`,
+      byFallback: (name) => `Keine Quelle kann es sagen; es entscheidet ${name}.`,
+      noneCanTell: "Jetzt kann keine Quelle es sagen",
+      sunshineToday: "Sonnenschein heute",
+      daylight: "Sonne über dem Horizont",
+      fallback: "Wenn keine Quelle es sagen kann",
+      noFallback: "Keine Ersatzsensoren: der Detektor ist dann unbekannt.",
+      fallbackOrder: "Der erste davon, der an oder aus ist, entscheidet:",
+      windows: "Fenster, die ihm folgen",
+      noWindows: "Noch folgt ihm kein Fenster.",
+      settings: "Quellen und Einstellungen",
+      notADetector: "Kein Sonnenschein-Detektor. Wähle seinen Binärsensor.",
+      detector: "Sonnenschein-Detektor",
+      pickerName: "Sun-Exposure-Detektor",
+      pickerDescription:
+        "Ein Sonnenschein-Detektor: was er sagt und wer entschied, sein " +
+        "Sonnenschein heute, seine Ersatzsensoren und die Fenster, die ihm folgen.",
+    },
+    // The source card
+    sourceCard: {
+      pv: "PV",
+      lux: "Lichtsensor",
+      limitations: {
+        night: "Nacht",
+        sun_low: "Sonne zu tief",
+        sun_not_on_plane: "Sonne nicht darauf",
+        shaded: "Sonne hinter etwas in seiner Sicht",
+        no_data: "keine Daten",
+        no_output: "keine Leistung",
+      },
+      cantTell: (why) => `Kann es nicht sagen: ${why}`,
+      index: "Klarhimmel-Index",
+      off: (value) => `aus unter ${value}`,
+      on: (value) => `an ab ${value}`,
+      indexLabel: (index, off, on) =>
+        `Klarhimmel-Index ${index}: aus unter ${off}, an ab ${on}`,
+      chart: "Gemessen und bei klarem Himmel",
+      measured: "Gemessen",
+      clearSky: "Bei klarem Himmel",
+      cantTellLegend: "Kann es nicht sagen (Sonne zu tief, verdeckt)",
+      sawSun: "Sah Sonnenschein",
+      now: "Jetzt",
+      of: (value) => `von ${value}`,
+      performanceRatio: "Performance Ratio",
+      luxFactor: "Lux-Faktor",
+      saturation: "Sättigung",
+      fromHours: (hours) => `aus ${hours} h`,
+      override: "eigener Wert",
+      notYet: "noch nicht",
+      calibrated: "Kalibriert",
+      recalibrate: "Neu kalibrieren",
+      viewNote:
+        "Seine Sicht, mit dem Weg der Sonne heute: dick, solange es die Sonne sieht.",
+      showView: "Was es sieht",
+      enlarge: "Sicht vergrössern",
+      close: "Schliessen",
+      notASource: "Keine Quelle eines Sonnenschein-Detektors. Wähle eine ihrer Entitäten.",
+      source: "Quelle (eine ihrer Entitäten)",
+      pickerName: "Sun-Exposure-Quelle",
+      pickerDescription:
+        "Ein PV-String oder Lichtsensor eines Sonnenschein-Detektors: was er sagt, " +
+        "der Klarhimmel-Index mit den Schwellen, die Messung heute gegen klaren " +
+        "Himmel, die Kalibrierung und seine Sicht.",
     },
     // The window card
     card: {
@@ -401,6 +513,104 @@ export async function detectorSensors(hass) {
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+const deviceName = (hass, entity) => {
+  const device = hass.devices?.[entity.device_id];
+  return device?.name_by_user || device?.name || entity.original_name || "";
+};
+
+/**
+ * The sunshine detectors, by name: each with its config entry, name, binary
+ * sensor, Sunshine today, and its sources by name, each with its ID, name
+ * and its entities by role (the end of their unique IDs,
+ * "sunshine_<entry>_<source>_<role>": sunshine, clear_sky_index,
+ * expected_power or expected_illuminance, performance_ratio or lux_factor
+ * and saturation, recalibrate, view; the detector's own binary sensor is
+ * "sunshine_<entry>", its Sunshine today "sunshine_<entry>_sunshine_today").
+ * Only entities that are enabled and not hidden.
+ */
+export function detectors(entities, hass) {
+  const found = new Map();
+  for (const entity of entities) {
+    if (entity.platform !== DOMAIN) continue;
+    if (!entity.unique_id.startsWith("sunshine_")) continue;
+    if (entity.disabled_by || entity.hidden_by) continue;
+    // Entry and subentry IDs are ULIDs, without underscores
+    const [, entryId, sourceId, ...role] = entity.unique_id.split("_");
+    if (!found.has(entryId)) {
+      found.set(entryId, {
+        entryId: entity.config_entry_id,
+        name: "",
+        sensor: null,
+        today: null,
+        sources: new Map(),
+      });
+    }
+    const detector = found.get(entryId);
+    if (sourceId === undefined) {
+      detector.sensor = entity.entity_id;
+      detector.name = deviceName(hass, entity);
+      continue;
+    }
+    // Subentry IDs are ULIDs: never "sunshine"
+    if (sourceId === "sunshine") {
+      detector.today = entity.entity_id;
+      continue;
+    }
+    if (!detector.sources.has(sourceId)) {
+      detector.sources.set(sourceId, { id: sourceId, name: "", entities: {} });
+    }
+    const source = detector.sources.get(sourceId);
+    source.entities[role.join("_")] = entity.entity_id;
+    source.name = source.name || deviceName(hass, entity);
+  }
+  const byOwnName = (a, b) => a.name.localeCompare(b.name);
+  return [...found.values()]
+    .filter((detector) => detector.sensor)
+    .map((detector) => ({
+      ...detector,
+      sources: [...detector.sources.values()].sort(byOwnName),
+    }))
+    .sort(byOwnName);
+}
+
+/** The detector of an entity (its binary sensor, or any other of its own), or null. */
+export async function findDetector(hass, entityId) {
+  const found = detectors(await registry(hass), hass);
+  return (
+    found.find(
+      (d) =>
+        d.sensor === entityId ||
+        d.today === entityId ||
+        d.sources.some((s) => Object.values(s.entities).includes(entityId))
+    ) ?? null
+  );
+}
+
+/** The source of an entity (any of its own), with its detector, or null. */
+export async function findSource(hass, entityId) {
+  for (const detector of detectors(await registry(hass), hass)) {
+    const source = detector.sources.find((s) =>
+      Object.values(s.entities).includes(entityId)
+    );
+    if (source) return { ...source, detector };
+  }
+  return null;
+}
+
+/** Opens a page of Home Assistant's frontend, as its own links do. */
+export function navigate(path) {
+  history.pushState(null, "", path);
+  fire(window, "location-changed", { replace: false });
+}
+
+/**
+ * The integration page with the detector highlighted: where its sources are
+ * listed, with "Add PV string" and "Add light sensor" (the same link Home
+ * Assistant uses after setting up an integration).
+ */
+export const settingsPath = (entryId) =>
+  `/config/integrations/integration/${DOMAIN}#config_entry=${entryId}`;
 
 /** The window of an entity (as windowOf gives it), or null. */
 export async function findWindow(hass, entityId) {

@@ -325,15 +325,8 @@ and one per [sunshine detector](sunshine-detector.md#sunshine-detector):
 - **Views:** the [flat view](#preview-the-view-out-of-the-window) of every
   window and plant, sorted by name.
 - **Wide views:** their wide-angle views, and the sky charts.
-- **One page per sunshine detector**, named after it: whether the sun shines,
-  how long it has shone today, a **Sources and settings** tile that opens the detector on the integration
-  page (its sources, *Add PV string*, *Add light sensor*; for
-  administrators), its fallback sensors, the windows that use it (their
-  *Sunshine*), and the last 24 hours of the detector, each of its
-  sources and the fallbacks. Then a section per source: its own verdict, its
-  clear-sky index and calibration, a *Recalibrate* button, what it measured
-  against what it would have under a clear sky over the last 24 hours, its
-  clear-sky index over the day, and the picture of its view, if it has one.
+- **One page per sunshine detector**, named after it: a
+  [detector card, and a card per source](#the-detector-and-source-cards).
 
 The labels are in English or German, by your language in Home Assistant.
 
@@ -437,6 +430,42 @@ type: custom:sun-exposure-window-card
 window: binary_sensor.living_room_sunshine   # any entity of the window
 name: Living room    # optional: instead of the window's name
 picture: wide        # optional: view (the default), wide or none
+```
+
+### The detector and source cards
+
+The page of a [sunshine detector](sunshine-detector.md#sunshine-detector):
+
+- **The detector:** whether it sees sunshine, and who decided: the source,
+  with its clear-sky index and its thresholds ("clear-sky index 82 %
+  (sunshine from 65 % after 3 min, clouds below 50 % after 5 min)"), or the
+  fallback sensor; why no source can tell, if none can. How long the sun has
+  shone today, of how long it was above the horizon. The fallback sensors, in
+  their order, and the windows that follow the detector, lit while the sun
+  shines in. For administrators, **Sources and settings** opens the detector
+  on the integration page (its sources, *Add PV string*, *Add light sensor*).
+- **Each source:** its own verdict, what it is and where it faces ("PV · SE
+  151° · 35°"), and why it can't tell, if it can't. The picture of its view,
+  if it has one, with today's sun path (tap to enlarge; on a phone it folds
+  away as on the window card). Its clear-sky index on a bar, with the off and
+  on thresholds. Today's measurements against what it would measure under a
+  clear sky, from the hour before sunrise to the hour after sunset: grey where
+  it couldn't tell, a strip along the bottom where it saw sunshine. What it
+  measures now, its calibration (the value in use, *your own* if you
+  overrode it), when it calibrated, and **Recalibrate**.
+
+Both work on your own dashboards too (**Add card → Sun Exposure detector**
+or **source**):
+
+```yaml
+type: custom:sun-exposure-detector-card
+detector: binary_sensor.sunshine          # the detector's binary sensor
+```
+
+```yaml
+type: custom:sun-exposure-source-card
+source: binary_sensor.roof_sunshine       # any entity of the source
+name: Roof                                # optional
 ```
 
 ## Calendar: when the sun will come

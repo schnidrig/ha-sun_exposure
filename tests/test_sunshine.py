@@ -1289,3 +1289,12 @@ async def test_attributes_for_the_dashboard(hass: HomeAssistant) -> None:
     assert (roof["kind"], roof["sensor"]) == ("pv", POWER)
     mast = hass.states.get(MAST).attributes
     assert (mast["kind"], mast["sensor"]) == ("lux", LUX)
+
+
+async def test_source_shows_its_thresholds(hass: HomeAssistant) -> None:
+    """The source card draws the thresholds and the facing from the attributes."""
+    await _setup(hass, pv(on_index=75, off_index=55, on_delay=2.0))
+    roof = hass.states.get(ROOF).attributes
+    assert (roof["azimuth"], roof["tilt"]) == (180.0, 30.0)
+    assert (roof["on_index"], roof["off_index"]) == (75.0, 55.0)
+    assert (roof["on_delay"], roof["off_delay"]) == (2.0, 5.0)
