@@ -52,6 +52,21 @@ def test_minimum_elevation_is_a_threshold() -> None:
     assert detection.limitation(12, light, low) == detection.SUN_LOW
 
 
+def test_minimum_direct_light_is_a_threshold() -> None:
+    """The direct clear-sky light a source needs can be changed."""
+    light = detection.clear_sky(SOUTH, 180, 12)
+    assert 100 < light.direct < 600
+    assert detection.limitation(12, light, DEFAULT) is (
+        None if light.direct >= 250 else detection.SUN_NOT_ON_PLANE
+    )
+    assert detection.limitation(12, light, Thresholds(min_direct=light.direct + 1)) == (
+        detection.SUN_NOT_ON_PLANE
+    )
+    assert (
+        detection.limitation(12, light, Thresholds(min_direct=light.direct - 1)) is None
+    )
+
+
 def test_flat_plane_sees_the_sun_all_round() -> None:
     """A flat plane gets direct light from any direction the sun is up in."""
     flat = Plane(azimuth=180, tilt=0)

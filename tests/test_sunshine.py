@@ -936,6 +936,7 @@ async def test_edit_source_thresholds(hass: HomeAssistant) -> None:
         "off_index": 55,
         "off_delay": 5,  # the default
         "min_elevation": 8,  # the default
+        "min_direct": 200,
     }
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
@@ -948,8 +949,9 @@ async def test_edit_source_thresholds(hass: HomeAssistant) -> None:
     assert data["off_index"] == 55
     assert "on_delay" not in data
     assert "min_elevation" not in data
+    assert data["min_direct"] == 200
     assert _source(entry, "Roof").thresholds == detection.Thresholds(
-        on_index=0.7, off_index=0.55
+        on_index=0.7, off_index=0.55, min_direct=200
     )
     # The other source keeps its own
     assert _source(entry, "Shed").thresholds.on_index == 0.65
@@ -990,6 +992,7 @@ async def test_source_thresholds_must_be_in_order(hass: HomeAssistant) -> None:
                 "off_index": 60,
                 "off_delay": 5,
                 "min_elevation": 8,
+                "min_direct": 250,
             },
         },
     )

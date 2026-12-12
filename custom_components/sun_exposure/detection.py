@@ -56,9 +56,8 @@ SOLAR_CONSTANT = 1361.0  # W/m², outside the atmosphere
 ALBEDO = 0.2  # ground reflection onto tilted planes
 IAM_B0 = 0.05  # reflection losses at the glass at flat angles (ASHRAE)
 
-# When a source can tell sunshine from clouds (besides the sun's elevation,
-# which is a threshold)
-MIN_DIRECT = 250.0  # W/m² of direct clear-sky light on the planes
+# When a source can tell sunshine from clouds (besides the sun's elevation
+# and the direct light, which are thresholds)
 MIN_DIRECT_SHARE = 0.6  # of the clear-sky light on the planes
 
 # Calibration
@@ -92,6 +91,8 @@ class Thresholds:
     off_index: float = 0.5
     off_delay: timedelta = timedelta(minutes=5)
     min_elevation: float = 8.0  # degrees; below, sources can't tell
+    # W/m² of direct clear-sky light on the planes; below, sources can't tell
+    min_direct: float = 250.0
 
 
 @dataclass(frozen=True)
@@ -164,7 +165,10 @@ def limitation(
         return NIGHT
     if elevation < thresholds.min_elevation:
         return SUN_LOW
-    if light.direct < MIN_DIRECT or light.direct < MIN_DIRECT_SHARE * light.total:
+    if (
+        light.direct < thresholds.min_direct
+        or light.direct < MIN_DIRECT_SHARE * light.total
+    ):
         return SUN_NOT_ON_PLANE
     return None
 

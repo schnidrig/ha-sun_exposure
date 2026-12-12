@@ -42,6 +42,7 @@ CONF_ON_DELAY = "on_delay"  # minutes
 CONF_OFF_INDEX = "off_index"  # %
 CONF_OFF_DELAY = "off_delay"  # minutes
 CONF_MIN_ELEVATION = "min_elevation"  # degrees
+CONF_MIN_DIRECT = "min_direct"  # W/m² of direct clear-sky light on the planes
 # A source's sensor is CONF_ENTITY_ID; a plane faces CONF_AZIMUTH
 CONF_TILT = "tilt"
 CONF_PEAK_POWER = "peak_power"  # kWp

@@ -357,6 +357,7 @@ def test_every_step_has_texts() -> None:
         "off_index",
         "off_delay",
         "min_elevation",
+        "min_direct",
     }
     assert set(options["add_pv"]["data"]) == set(steps["sunshine_pv"]["data"])
     assert set(options["add_lux"]["data"]) == set(steps["sunshine_lux"]["data"])
