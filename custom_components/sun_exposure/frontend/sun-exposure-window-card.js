@@ -14,8 +14,10 @@
  * clear-sky sun still ahead, with a line for now); today's sunshine of the
  * clear-sky sun possible; and the open limit, with a small drawing.
  *
- * In a narrow card (a phone) the picture folds away behind a row that
- * unfolds it. The card finds the window's other entities itself, from the
+ * On a phone (a screen narrower than 600 px) the picture folds away behind
+ * a row that unfolds it. By the screen, not the card's width, so all cards
+ * on a page do the same (a window alone on its floor has a narrower card).
+ * The card finds the window's other entities itself, from the
  * registry, as the dashboard strategy does (sun-exposure-common.js). Times
  * come from Clear-sky sun's periods_today and periods_tomorrow, so the
  * Next and Until sensors needn't be enabled; the sunshine so far comes
@@ -28,8 +30,8 @@ const { DOMAIN, dayOf, escape, findWindow, fire, formatTime, startOfDay, texts }
 
 const CARD = "sun-exposure-window-card";
 const PICTURES = ["view", "wide", "none"];
-// Narrower than this (px), the picture folds away
-const FOLD_WIDTH = 400;
+// On a screen this narrow (a phone), the picture folds away
+const PHONE = "(max-width: 600px)";
 // How often the now line and the times move on
 const TICK = 60 * 1000;
 // How often the sunshine so far is loaded again, at the latest; and at
@@ -78,7 +80,6 @@ function daylight(hass, now) {
 }
 
 const STYLE = `
-  /* A block, so its width (for folding the picture) can be measured */
   :host { display: block; }
   ha-card { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
   /* The parts are rendered apart; the card's gap is between their contents */
@@ -212,19 +213,18 @@ class SunExposureWindowCard extends HTMLElement {
       this._render();
       if (Date.now() - this._loaded >= REFRESH) this._load(true);
     }, TICK);
-    this._resize = new ResizeObserver(() => {
-      const narrow = this.clientWidth > 0 && this.clientWidth < FOLD_WIDTH;
-      if (narrow !== this._narrow) {
-        this._narrow = narrow;
-        this._render();
-      }
-    });
-    this._resize.observe(this);
+    this._phone = window.matchMedia(PHONE);
+    this._onPhone = () => {
+      this._narrow = this._phone.matches;
+      this._render();
+    };
+    this._phone.addEventListener("change", this._onPhone);
+    this._onPhone();
   }
 
   disconnectedCallback() {
     clearInterval(this._tick);
-    this._resize?.disconnect();
+    this._phone?.removeEventListener("change", this._onPhone);
   }
 
   async _find() {

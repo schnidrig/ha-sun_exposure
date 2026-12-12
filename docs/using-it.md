@@ -380,8 +380,8 @@ One window in one card, on the *Today* page:
   your [sunshine sensor](#combining-with-real-sunshine) says it doesn't; *No sun*.
 - **The view out of the window**, the [preview image](#preview-the-view-out-of-the-window).
   Tap it to see it large, and to switch between the view and the wide view.
-  On a phone (a card narrower than 400 pixels) it folds away: tap *View out
-  of the window* to show it.
+  On a phone (a screen narrower than 600 pixels) it folds away: tap *View
+  out of the window* to show it.
 - **Until when** the clear-sky sun shines in, or when it comes next (today or
   tomorrow).
 - **A bar of today**, from sunrise to sunset: where the sun shone in (from the
