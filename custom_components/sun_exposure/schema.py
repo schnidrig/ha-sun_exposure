@@ -59,6 +59,7 @@ from .const import (
     CONF_KIND,
     CONF_LUX_FACTOR,
     CONF_MIN_DIRECT,
+    CONF_MIN_DIRECT_SHARE,
     CONF_MIN_ELEVATION,
     CONF_NOTE,
     CONF_OFF_DELAY,
@@ -230,6 +231,7 @@ THRESHOLD_DEFAULTS: dict[str, float] = {
     CONF_OFF_DELAY: 5,  # minutes
     CONF_MIN_ELEVATION: 8,  # degrees
     CONF_MIN_DIRECT: 250,  # W/m²
+    CONF_MIN_DIRECT_SHARE: 60,  # %
 }
 THRESHOLD_FIELDS: dict[vol.Marker, Any] = {
     vol.Optional(CONF_ON_INDEX): vol.All(vol.Coerce(float), vol.Range(1, 200)),
@@ -238,6 +240,7 @@ THRESHOLD_FIELDS: dict[vol.Marker, Any] = {
     vol.Optional(CONF_OFF_DELAY): vol.All(vol.Coerce(float), vol.Range(0, 120)),
     vol.Optional(CONF_MIN_ELEVATION): vol.All(vol.Coerce(float), vol.Range(0, 60)),
     vol.Optional(CONF_MIN_DIRECT): vol.All(vol.Coerce(float), vol.Range(0, 1000)),
+    vol.Optional(CONF_MIN_DIRECT_SHARE): vol.All(vol.Coerce(float), vol.Range(0, 100)),
 }
 
 

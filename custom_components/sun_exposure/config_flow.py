@@ -96,6 +96,7 @@ from .const import (
     CONF_KIND,
     CONF_LUX_FACTOR,
     CONF_MIN_DIRECT,
+    CONF_MIN_DIRECT_SHARE,
     CONF_MIN_ELEVATION,
     CONF_NOTE,
     CONF_OFF_DELAY,
@@ -346,6 +347,9 @@ def _source_schema(
                     vol.Required(CONF_MIN_DIRECT, default=values[CONF_MIN_DIRECT]): (
                         _number("W/m²", 0, 1000, 10)
                     ),
+                    vol.Required(
+                        CONF_MIN_DIRECT_SHARE, default=values[CONF_MIN_DIRECT_SHARE]
+                    ): _number("%", 0, 100, 1),
                 }
             ),
             {"collapsed": True},

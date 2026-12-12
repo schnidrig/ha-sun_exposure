@@ -102,7 +102,8 @@ sunshine. So it can't tell (`limitation`):
   elevation (8° by default);
 - `sun_not_on_plane`: the sun is behind the source, or so much at its side
   that a clear sky would put less than 250 W/m² of direct light on it (by
-  default), or direct light would make less than 60% of what it measures;
+  default), or direct light would make less than 60% of what it measures
+  (by default);
 - `shaded`: the sun is behind an obstacle in the source's view (see above);
 - `no_data`: the sensor is unavailable, or stuck: a power value that hasn't
   changed for 30 minutes, or a light sensor that hasn't reported for 30
@@ -146,9 +147,10 @@ edit it; they aren't calibrated. A source switches on once its clear-sky index
 has been at least 65% for 3 minutes, and off once it has been below 50% for 5
 minutes. The delays keep a bright gap in thin cloud from closing the blinds,
 and a passing cloud from opening them. Below a sun elevation of 8°, or with
-less than 250 W/m² of direct clear-sky light on its planes, it can't tell;
-lowering the latter lets a source tell earlier and later in the day, at the
-cost of more false alarms. Thresholds you change are kept for that source; the others follow the
+less than 250 W/m² of direct clear-sky light on its planes, or when direct
+light would make less than 60% of what it measures, it can't tell; lowering
+the last two lets a source tell earlier and later in the day, at the cost of
+more false alarms. Thresholds you change are kept for that source; the others follow the
 defaults. Raising the thresholds to 70% and 55% gives fewer false alarms under
 bright, thin cloud, but misses some sunshine in winter; without the on delay,
 it's the other way round (see below).

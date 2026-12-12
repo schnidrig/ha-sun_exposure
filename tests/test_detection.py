@@ -67,6 +67,17 @@ def test_minimum_direct_light_is_a_threshold() -> None:
     )
 
 
+def test_minimum_direct_share_is_a_threshold() -> None:
+    """The share of direct light a source needs can be changed."""
+    light = detection.clear_sky(SOUTH, 180, 40)
+    share = light.direct / light.total
+    assert detection.limitation(40, light, DEFAULT) is None
+    above = Thresholds(min_direct_share=share + 0.01)
+    assert detection.limitation(40, light, above) == detection.SUN_NOT_ON_PLANE
+    below = Thresholds(min_direct_share=share - 0.01)
+    assert detection.limitation(40, light, below) is None
+
+
 def test_flat_plane_sees_the_sun_all_round() -> None:
     """A flat plane gets direct light from any direction the sun is up in."""
     flat = Plane(azimuth=180, tilt=0)

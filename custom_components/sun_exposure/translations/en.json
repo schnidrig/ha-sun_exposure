@@ -420,7 +420,8 @@
               "off_index": "Off below clear-sky index",
               "off_delay": "Off after",
               "min_elevation": "Minimum sun elevation",
-              "min_direct": "Minimum direct sunlight"
+              "min_direct": "Minimum direct sunlight",
+              "min_direct_share": "Minimum direct share"
             },
             "data_description": {
               "on_index": "Sunshine once a source measures this share of what it would under a clear sky (for the time below). Default 65%.",
@@ -428,7 +429,8 @@
               "off_index": "Clouds once the index has stayed below this for the delay. Must be below the on threshold; thin fog reaches about 45% on PV panels. Default 50%.",
               "off_delay": "How long the index must stay low before it's clouds, so a passing cloud doesn't move the blinds. Default 5 minutes.",
               "min_elevation": "Below this sun elevation, sources can't tell (the clear-sky model is unreliable there). Default 8°.",
-              "min_direct": "Sources can't tell while the direct sunlight a clear sky would put on their planes is below this: with the sun at a flat angle, a bright overcast sky gives about the same as sunshine. Lower it to let a source tell earlier and later in the day, at the cost of more false alarms. Default 250 W/m²."
+              "min_direct": "Sources can't tell while the direct sunlight a clear sky would put on their planes is below this: with the sun at a flat angle, a bright overcast sky gives about the same as sunshine. Lower it to let a source tell earlier and later in the day, at the cost of more false alarms. Default 250 W/m².",
+              "min_direct_share": "Sources can't tell while direct sunlight would make less than this share of what they measure under a clear sky: with the sun at their side, most of the light comes from the sky, overcast or not. Lower it to let a source tell with the sun further to its side, at the cost of more false alarms. Default 60%."
             }
           }
         }
@@ -510,7 +512,8 @@
                 "off_index": "Off below clear-sky index",
                 "off_delay": "Off after",
                 "min_elevation": "Minimum sun elevation",
-                "min_direct": "Minimum direct sunlight"
+                "min_direct": "Minimum direct sunlight",
+                "min_direct_share": "Minimum direct share"
               },
               "data_description": {
                 "on_index": "Sunshine once a source measures this share of what it would under a clear sky (for the time below). Default 65%.",
@@ -518,7 +521,8 @@
                 "off_index": "Clouds once the index has stayed below this for the delay. Must be below the on threshold; thin fog reaches about 45% on PV panels. Default 50%.",
                 "off_delay": "How long the index must stay low before it's clouds, so a passing cloud doesn't move the blinds. Default 5 minutes.",
                 "min_elevation": "Below this sun elevation, sources can't tell (the clear-sky model is unreliable there). Default 8°.",
-                "min_direct": "Sources can't tell while the direct sunlight a clear sky would put on their planes is below this: with the sun at a flat angle, a bright overcast sky gives about the same as sunshine. Lower it to let a source tell earlier and later in the day, at the cost of more false alarms. Default 250 W/m²."
+                "min_direct": "Sources can't tell while the direct sunlight a clear sky would put on their planes is below this: with the sun at a flat angle, a bright overcast sky gives about the same as sunshine. Lower it to let a source tell earlier and later in the day, at the cost of more false alarms. Default 250 W/m².",
+                "min_direct_share": "Sources can't tell while direct sunlight would make less than this share of what they measure under a clear sky: with the sun at their side, most of the light comes from the sky, overcast or not. Lower it to let a source tell with the sun further to its side, at the cost of more false alarms. Default 60%."
               }
             }
           }
@@ -592,7 +596,8 @@
                 "off_index": "Off below clear-sky index",
                 "off_delay": "Off after",
                 "min_elevation": "Minimum sun elevation",
-                "min_direct": "Minimum direct sunlight"
+                "min_direct": "Minimum direct sunlight",
+                "min_direct_share": "Minimum direct share"
               },
               "data_description": {
                 "on_index": "Sunshine once a source measures this share of what it would under a clear sky (for the time below). Default 65%.",
@@ -600,7 +605,8 @@
                 "off_index": "Clouds once the index has stayed below this for the delay. Must be below the on threshold; thin fog reaches about 45% on PV panels. Default 50%.",
                 "off_delay": "How long the index must stay low before it's clouds, so a passing cloud doesn't move the blinds. Default 5 minutes.",
                 "min_elevation": "Below this sun elevation, sources can't tell (the clear-sky model is unreliable there). Default 8°.",
-                "min_direct": "Sources can't tell while the direct sunlight a clear sky would put on their planes is below this: with the sun at a flat angle, a bright overcast sky gives about the same as sunshine. Lower it to let a source tell earlier and later in the day, at the cost of more false alarms. Default 250 W/m²."
+                "min_direct": "Sources can't tell while the direct sunlight a clear sky would put on their planes is below this: with the sun at a flat angle, a bright overcast sky gives about the same as sunshine. Lower it to let a source tell earlier and later in the day, at the cost of more false alarms. Default 250 W/m².",
+                "min_direct_share": "Sources can't tell while direct sunlight would make less than this share of what they measure under a clear sky: with the sun at their side, most of the light comes from the sky, overcast or not. Lower it to let a source tell with the sun further to its side, at the cost of more false alarms. Default 60%."
               }
             }
           }

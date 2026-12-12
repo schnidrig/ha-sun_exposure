@@ -64,6 +64,7 @@ from .const import (
     CONF_FALLBACK,
     CONF_LUX_FACTOR,
     CONF_MIN_DIRECT,
+    CONF_MIN_DIRECT_SHARE,
     CONF_MIN_ELEVATION,
     CONF_OFF_DELAY,
     CONF_OFF_INDEX,
@@ -106,6 +107,7 @@ def thresholds(data: Mapping[str, Any]) -> detection.Thresholds:
         off_delay=timedelta(minutes=values[CONF_OFF_DELAY]),
         min_elevation=values[CONF_MIN_ELEVATION],
         min_direct=values[CONF_MIN_DIRECT],
+        min_direct_share=values[CONF_MIN_DIRECT_SHARE] / 100,
     )
 
 
