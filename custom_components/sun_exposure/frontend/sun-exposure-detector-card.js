@@ -202,11 +202,12 @@ class SunExposureDetectorCard extends HTMLElement {
     }
     if (decided.length) {
       const parts = decided.map((name) => {
-        const source = d.sources.find((s) => s.name === name);
+        const source = d.sources.find((s) => s.title === name);
+        const shown = source?.name || name;
         const index = source && hass.states[source.entities.clear_sky_index];
         const own = source && hass.states[source.entities.sunshine]?.attributes;
         if (!usable(index) || !own || own.on_index === undefined) {
-          return `<strong>${escape(name)}</strong>`;
+          return `<strong>${escape(shown)}</strong>`;
         }
         const rule = c.rule(
           hass.formatEntityState(index),
@@ -215,7 +216,7 @@ class SunExposureDetectorCard extends HTMLElement {
           `${own.off_index} %`,
           own.off_delay
         );
-        return `<strong>${escape(name)}</strong>: ${escape(rule)}`;
+        return `<strong>${escape(shown)}</strong>: ${escape(rule)}`;
       });
       return `<p class="why">${escape(c.decidedBy)} ${parts.join("; ")}.</p>`;
     }
@@ -223,7 +224,7 @@ class SunExposureDetectorCard extends HTMLElement {
     const sources = attributes.sources ?? {};
     const why = Object.entries(sources)
       .filter(([, s]) => s?.limitation)
-      .map(([name, s]) => `${escape(name)} (${escape(t.sourceCard.limitations[s.limitation] ?? s.limitation)})`);
+      .map(([name, s]) => `${escape(d.sources.find((x) => x.title === name)?.name || name)} (${escape(t.sourceCard.limitations[s.limitation] ?? s.limitation)})`);
     return `<p class="why">${escape(c.noneCanTell)}${why.length ? `: ${why.join(", ")}` : ""}.</p>`;
   }
 

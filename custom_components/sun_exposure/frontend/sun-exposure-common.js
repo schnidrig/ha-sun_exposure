@@ -527,7 +527,8 @@ const deviceName = (hass, entity) => {
  * expected_power or expected_illuminance, performance_ratio or lux_factor
  * and saturation, recalibrate, view; the detector's own binary sensor is
  * "sunshine_<entry>", its Sunshine today "sunshine_<entry>_sunshine_today").
- * Only entities that are enabled and not hidden.
+ * A source's title is the name the detector's attributes use for it; its
+ * name is its device's, which the user may have changed. Only entities that are enabled and not hidden.
  */
 export function detectors(entities, hass) {
   const found = new Map();
@@ -558,11 +559,14 @@ export function detectors(entities, hass) {
       continue;
     }
     if (!detector.sources.has(sourceId)) {
-      detector.sources.set(sourceId, { id: sourceId, name: "", entities: {} });
+      detector.sources.set(sourceId, { id: sourceId, name: "", title: "", entities: {} });
     }
     const source = detector.sources.get(sourceId);
     source.entities[role.join("_")] = entity.entity_id;
     source.name = source.name || deviceName(hass, entity);
+    // The name the detector's attributes use (decided_by, sources): the
+    // source's own, which its device has unless the user renamed it
+    source.title = source.title || hass.devices?.[entity.device_id]?.name || source.name;
   }
   const byOwnName = (a, b) => a.name.localeCompare(b.name);
   return [...found.values()]
