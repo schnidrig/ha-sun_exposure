@@ -372,12 +372,13 @@ The top of the *Today* page:
   sunrise and sunset (after sunset, tomorrow's sunrise), what each
   [sunshine detector](sunshine-detector.md#sunshine-detector) says, and in how
   many windows the sun shines now.
-- **Around the house:** the house seen from above, north up. Rings for 0°,
-  30° and 60° above the horizon, today's sun path (solid where the sun has
-  been, dashed ahead) and the sun now. Each window is a dot in the direction
+- **Around the house:** the house seen from above, north up. The circle is
+  the horizon; today's sun path (closer to the middle the higher the sun,
+  solid where the sun has been, dashed ahead) and the sun now. Each window is a dot in the direction
   it faces: amber while the sun shines in, dashed while the clear sky would
   bring sun but clouds don't, grey otherwise. Windows that face the same way
-  line up. Tap a dot to jump to that window's card.
+  line up. The house is a square, turned so that its walls face the way the
+  windows do. Tap a dot to jump to that window's card.
 - **The day at each window:** a lane per window, in the order the sun goes
   round, from the hour before sunrise to the hour after sunset. A lane per
   detector first. Amber where the sun shone in, pale where clouds kept it
@@ -396,6 +397,10 @@ windows:
   - binary_sensor.living_room_sunshine
   - binary_sensor.kitchen_sunshine
 ```
+
+If the windows don't show which way the house's walls face (say, all on one
+wall), give the house card the direction of one wall in degrees:
+`rotation: 61`.
 
 ### The window card
 

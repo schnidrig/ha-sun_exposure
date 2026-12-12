@@ -4,9 +4,13 @@
  *   type: custom:sun-exposure-house-card
  *   windows:                 # optional: the windows shown (any entity of
  *     - binary_sensor.living_room_sunshine   # each); by default all
+ *   rotation: 61             # optional: where one wall faces (degrees);
+ *                            # by default from the windows' facings
  *
- * North is up. Rings for 0°, 30° and 60° elevation; today's sun path,
- * solid where the sun has been and dashed ahead; the sun now. Each window
+ * North is up. The house is a square, turned so that its walls face the
+ * way the windows do. The circle is the horizon; today's sun path (closer
+ * to the middle the higher the sun), solid where the sun has been and
+ * dashed ahead; the sun now. Each window
  * is a dot in the direction it faces: amber while the sun shines in,
  * dashed while the clear sky would bring sun but clouds don't, grey
  * otherwise. Windows facing the same way line up outwards. A tap on a dot
@@ -45,6 +49,26 @@ const STEP = 15;
 // Windows this close (degrees) share a line
 const SAME = 8;
 
+/**
+ * Where the house's walls face, 0 to 90°: as configured, else the mean of
+ * the windows' facings on a quarter turn (a window facing 61° and one
+ * facing 151° agree on 61°), else 0.
+ */
+function houseRotation(config, windows) {
+  if (typeof config.rotation === "number") return ((config.rotation % 90) + 90) % 90;
+  let x = 0;
+  let y = 0;
+  for (const w of windows) {
+    if (typeof w.orientation !== "number") continue;
+    const angle = (w.orientation * 4 * Math.PI) / 180;
+    x += Math.cos(angle);
+    y += Math.sin(angle);
+  }
+  if (Math.hypot(x, y) < 1e-6) return 0;
+  const mean = (Math.atan2(y, x) * 180) / Math.PI / 4;
+  return ((mean % 90) + 90) % 90;
+}
+
 const STYLE = `
   :host { display: block; }
   ha-card { padding: 16px; display: flex; flex-direction: column; gap: 10px; height: 100%;
@@ -53,9 +77,7 @@ const STYLE = `
   svg { display: block; width: 100%; max-width: 380px; align-self: center; }
   .ground { fill: color-mix(in srgb, var(--secondary-text-color) 7%, transparent);
     stroke: var(--divider-color); }
-  .ring { fill: none; stroke: var(--divider-color); stroke-dasharray: 3 4; }
   .compass { font-size: 12px; font-weight: 600; fill: var(--secondary-text-color); }
-  .degrees { font-size: 9px; fill: var(--secondary-text-color); }
   .house { fill: var(--card-background-color, #fff); stroke: var(--secondary-text-color); stroke-width: 1.5; }
   .path { fill: none; stroke: ${SUN}; stroke-linecap: round; }
   .path.ahead { stroke-dasharray: 4 5; opacity: 0.75; }
@@ -199,13 +221,8 @@ class SunExposureHouseCard extends HTMLElement {
     const [latitude, longitude] = location(hass);
     const parts = [];
 
-    // The ground, the rings and the compass
+    // The ground (to the horizon) and the compass
     parts.push(`<circle class="ground" cx="${C}" cy="${C}" r="${R}"></circle>`);
-    for (const elevation of [30, 60]) {
-      const r = radius(elevation);
-      parts.push(`<circle class="ring" cx="${C}" cy="${C}" r="${r}"></circle>
-        <text class="degrees" x="${C + 3}" y="${C - r - 3}">${elevation}°</text>`);
-    }
     t.card.compass.forEach((label, i) => {
       if (i % 2) return;
       const [x, y] = point(i * 45, R + 14);
@@ -232,8 +249,14 @@ class SunExposureHouseCard extends HTMLElement {
     }
 
     // The house and the windows, those facing the same way in a line
+    const turn = houseRotation(this._config, this._windows);
     parts.push(`<rect class="house" x="${C - HOUSE}" y="${C - HOUSE}" width="${2 * HOUSE}"
-      height="${2 * HOUSE}" rx="4"></rect>`);
+      height="${2 * HOUSE}" rx="4" transform="rotate(${turn.toFixed(1)} ${C} ${C})"></rect>`);
+    // From the centre to the house's wall, in a direction
+    const wall = (azimuth) => {
+      const a = ((azimuth - turn) * Math.PI) / 180;
+      return HOUSE / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+    };
     const facing = this._windows
       .filter((w) => typeof w.orientation === "number")
       .map((w) => ({ w, azimuth: ((w.orientation % 360) + 360) % 360 }))
@@ -252,7 +275,7 @@ class SunExposureHouseCard extends HTMLElement {
     for (const line of lines) {
       const azimuth = line.items.reduce((sum, i) => sum + i.azimuth, 0) / line.items.length;
       const states = line.items.map((i) => this._state(i.w));
-      const [x1, y1] = point(azimuth, HOUSE + 2);
+      const [x1, y1] = point(azimuth, wall(azimuth) + 2);
       const [x2, y2] = point(azimuth, FIRST + STEP * (line.items.length - 1));
       parts.push(`<line class="ray ${states.includes("sun") ? "sun" : ""}"
         x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"></line>`);

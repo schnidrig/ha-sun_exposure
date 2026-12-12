@@ -45,7 +45,7 @@ export const TEXT = {
       sunIn: "Sun shining in",
       clouds: "Clear sky would, clouds now",
       noSun: "No sun",
-      note: "Rings: 0°, 30° and 60° high. Each window is a dot in the way it faces.",
+      note: "The line is the sun's path today. Each window is a dot in the way it faces.",
       pickerName: "Sun Exposure house",
       pickerDescription:
         "The sun's path today and where it is now, with each window as a dot " +
@@ -220,7 +220,7 @@ export const TEXT = {
       sunIn: "Sonne scheint herein",
       clouds: "Bei klarem Himmel ja, jetzt Wolken",
       noSun: "Keine Sonne",
-      note: "Ringe: 0°, 30° und 60° hoch. Jedes Fenster ist ein Punkt in seiner Blickrichtung.",
+      note: "Die Linie ist der Weg der Sonne heute. Jedes Fenster ist ein Punkt in seiner Blickrichtung.",
       pickerName: "Sun-Exposure-Haus",
       pickerDescription:
         "Der Weg der Sonne heute und wo sie jetzt steht, mit jedem Fenster als " +
