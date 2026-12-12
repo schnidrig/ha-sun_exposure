@@ -17,7 +17,6 @@ export const TEXT = {
     noImages: (add) => `No images to show. ${add}, or enable its preview images.`,
     today: "Today",
     views: "Views",
-    wideViews: "Wide views",
     noSources: (link) =>
       `No sources yet. Add a PV string or a light sensor on the [detector's page](${link}).`,
     windows: "Windows",
@@ -68,6 +67,17 @@ export const TEXT = {
       pickerDescription:
         "Where the sun is, sunrise and sunset, the sunshine detectors, and in " +
         "how many windows the sun shines.",
+    },
+    // The views card
+    viewsCard: {
+      pictures: "Pictures",
+      noImages: "No pictures: enable a window's preview images.",
+      groupBy: "Group by",
+      groups: { floor: "Floor", area: "Area", none: "None" },
+      pickerName: "Sun Exposure views",
+      pickerDescription:
+        "The view out of every window, larger, with the view or the wide view " +
+        "for all at once, whether the sun shines in and until when.",
     },
     // The detector card
     detectorCard: {
@@ -182,7 +192,6 @@ export const TEXT = {
     noImages: (add) => `Keine Bilder. ${add}, oder aktiviere seine Vorschaubilder.`,
     today: "Heute",
     views: "Aussicht",
-    wideViews: "Weite Aussicht",
     noSources: (link) =>
       `Noch keine Quellen. Füge einen PV-String oder einen Lichtsensor auf der [Seite des Detektors](${link}) hinzu.`,
     windows: "Fenster",
@@ -233,6 +242,17 @@ export const TEXT = {
       pickerDescription:
         "Wo die Sonne steht, Auf- und Untergang, die Sonnenschein-Detektoren und " +
         "in wie viele Fenster die Sonne scheint.",
+    },
+    // The views card
+    viewsCard: {
+      pictures: "Bilder",
+      noImages: "Keine Bilder: aktiviere die Vorschaubilder eines Fensters.",
+      groupBy: "Gruppieren nach",
+      groups: { floor: "Etage", area: "Bereich", none: "Keine" },
+      pickerName: "Sun-Exposure-Aussicht",
+      pickerDescription:
+        "Die Aussicht aus jedem Fenster, grösser, mit Aussicht oder weiter " +
+        "Aussicht für alle auf einmal, ob die Sonne hereinscheint und bis wann.",
     },
     // The detector card
     detectorCard: {
@@ -600,6 +620,68 @@ export async function findSource(hass, entityId) {
     if (source) return { ...source, detector };
   }
   return null;
+}
+
+/** Whether the sun shines into a window: sun, clouds, none or unknown. */
+export function sunNow(hass, w) {
+  const sunshine = w.sunshine ? hass.states[w.sunshine] : null;
+  const clearSky = w.clearSky ? hass.states[w.clearSky] : null;
+  const state = (sunshine ?? clearSky)?.state;
+  if (state === "on") return "sun";
+  if (state !== "off") return "unknown";
+  return clearSky?.state === "on" ? "clouds" : "none";
+}
+
+/** A window's facing, as "SW 241°", or "" if unknown. */
+export function facing(t, orientation) {
+  if (typeof orientation !== "number") return "";
+  const degrees = ((Math.round(orientation) % 360) + 360) % 360;
+  return `${t.card.compass[compassIndex(degrees)]} ${degrees}°`;
+}
+
+/** Today's and tomorrow's clear-sky periods of a window. */
+export function windowPeriods(hass, w) {
+  const attributes = (w.clearSky && hass.states[w.clearSky]?.attributes) || {};
+  return {
+    today: periods(attributes.periods_today),
+    tomorrow: periods(attributes.periods_tomorrow),
+    known: Array.isArray(attributes.periods_today),
+  };
+}
+
+/**
+ * Until when the clear-sky sun shines into a window, or when it comes next
+ * (with "tomorrow" if it isn't today); "" if that isn't known.
+ */
+export function whenText(hass, w, t) {
+  const time = (at) => {
+    const text = formatTime(hass, new Date(at));
+    return dayOf(hass, new Date(at)) === dayOf(hass, new Date())
+      ? text
+      : `${t.card.tomorrow} ${text}`;
+  };
+  const now = Date.now();
+  const { today, tomorrow, known } = windowPeriods(hass, w);
+  if (known) {
+    const all = [...today, ...tomorrow];
+    const current = all.find((p) => p.from <= now && now < p.to);
+    const next = all.find((p) => p.from > now);
+    if (current) return t.card.until(time(current.to));
+    if (next) return t.card.next(time(next.from));
+    return t.card.none;
+  }
+  // Without the periods (a window from before they existed): the sensors
+  const until = Date.parse(hass.states[w.until]?.state);
+  const next = Date.parse(hass.states[w.next]?.state);
+  if (!Number.isNaN(until)) return t.card.until(time(until));
+  if (!Number.isNaN(next)) return t.card.next(time(next));
+  return "";
+}
+
+/** An image entity's picture; its state (when it last changed) makes the browser fetch it again. */
+export function imageUrl(image) {
+  const url = image.attributes.entity_picture ?? "";
+  return `${url}${url.includes("?") ? "&" : "?"}state=${encodeURIComponent(image.state)}`;
 }
 
 /** Opens a page of Home Assistant's frontend, as its own links do. */

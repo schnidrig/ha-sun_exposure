@@ -27,16 +27,19 @@
 const VERSION = new URL(import.meta.url).search;
 const {
   DOMAIN,
-  dayOf,
   daylight,
   escape,
+  facing,
   findWindow,
   fire,
   formatTime,
+  imageUrl,
   onIntervals,
-  periods,
   startOfDay,
+  sunNow,
   texts,
+  whenText,
+  windowPeriods,
 } = await import(`./sun-exposure-common.js${VERSION}`);
 
 const CARD = "sun-exposure-window-card";
@@ -320,21 +323,13 @@ class SunExposureWindowCard extends HTMLElement {
     }
   }
 
-  /** An image entity's picture; its state (when it last changed) makes the browser fetch it again. */
   _url(image) {
-    const url = image.attributes.entity_picture ?? "";
-    return `${url}${url.includes("?") ? "&" : "?"}state=${encodeURIComponent(image.state)}`;
+    return imageUrl(image);
   }
 
   /** Whether the sun shines in: sun, clouds, none or unknown. */
   _now() {
-    const w = this._window;
-    const sunshine = w.sunshine ? this._hass.states[w.sunshine] : null;
-    const clearSky = w.clearSky ? this._hass.states[w.clearSky] : null;
-    const state = (sunshine ?? clearSky)?.state;
-    if (state === "on") return "sun";
-    if (state !== "off") return "unknown";
-    return clearSky?.state === "on" ? "clouds" : "none";
+    return sunNow(this._hass, this._window);
   }
 
   _head(t, dialog) {
@@ -342,57 +337,23 @@ class SunExposureWindowCard extends HTMLElement {
     const name = this._config.name || w.name;
     const now = this._now();
     const label = { sun: t.card.sunIn, clouds: t.card.clouds, none: t.card.noSun, unknown: t.card.unknown }[now];
-    let facing = "";
-    if (typeof w.orientation === "number") {
-      const degrees = ((Math.round(w.orientation) % 360) + 360) % 360;
-      facing = `<span class="facing">${t.card.compass[Math.round(degrees / 45) % 8]} ${degrees}°</span>`;
-    }
+    const faces = facing(t, w.orientation);
+    const facingChip = faces ? `<span class="facing">${escape(faces)}</span>` : "";
     const chip = `<span class="chip ${now}">${escape(label)}</span>`;
-    if (dialog) return `<div class="head"><span class="title">${escape(name)}</span>${facing}${chip}`;
+    if (dialog) return `<div class="head"><span class="title">${escape(name)}</span>${facingChip}${chip}`;
     return `<div class="head"><button class="name" data-action="more-info">${escape(name)}</button>
-      ${facing}${chip}</div>`;
+      ${facingChip}${chip}</div>`;
   }
 
   /** Today's and tomorrow's clear-sky periods. */
   _periods() {
-    const attributes = this._hass.states[this._window.clearSky]?.attributes ?? {};
-    return {
-      today: periods(attributes.periods_today),
-      tomorrow: periods(attributes.periods_tomorrow),
-      known: Array.isArray(attributes.periods_today),
-    };
-  }
-
-  /** A time, with "tomorrow" in front if it isn't today. */
-  _time(at, t) {
-    const time = formatTime(this._hass, new Date(at));
-    return dayOf(this._hass, new Date(at)) === dayOf(this._hass, new Date())
-      ? time
-      : `${t.card.tomorrow} ${time}`;
+    return windowPeriods(this._hass, this._window);
   }
 
   /** Until when the clear-sky sun shines in, or when it comes next. */
   _when(t) {
-    const hass = this._hass;
-    const w = this._window;
-    const now = Date.now();
-    const { today, tomorrow, known } = this._periods();
-    let text;
-    if (known) {
-      const all = [...today, ...tomorrow];
-      const current = all.find((p) => p.from <= now && now < p.to);
-      const next = all.find((p) => p.from > now);
-      if (current) text = t.card.until(this._time(current.to, t));
-      else if (next) text = t.card.next(this._time(next.from, t));
-      else text = t.card.none;
-    } else {
-      // Without the periods (a window from before they existed): the sensors
-      const until = Date.parse(hass.states[w.until]?.state);
-      const next = Date.parse(hass.states[w.next]?.state);
-      if (!Number.isNaN(until)) text = t.card.until(this._time(until, t));
-      else if (!Number.isNaN(next)) text = t.card.next(this._time(next, t));
-      else return "";
-    }
+    const text = whenText(this._hass, this._window, t);
+    if (!text) return "";
     const on = this._now() === "sun";
     return `<div class="when ${on ? "on" : ""}">
       <ha-icon icon="${on ? "mdi:white-balance-sunny" : "mdi:weather-sunny-off"}"></ha-icon>

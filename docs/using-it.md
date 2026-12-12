@@ -316,15 +316,13 @@ keep working.
 
 To see all windows at once, go to **Settings → Dashboards → Add dashboard**,
 and pick **Sun Exposure** under *Community dashboards*. You don't need to write
-YAML or install anything else. The dashboard has three pages for the windows,
+YAML or install anything else. The dashboard has two pages for the windows,
 and one per [sunshine detector](sunshine-detector.md#sunshine-detector):
 
 - **Today** (the first page): at the top [the sun now, the house from above
   and the day at each window](#the-status-house-and-day-cards), then a
   [window card](#the-window-card) per window.
-- **Views:** the [flat view](#preview-the-view-out-of-the-window) of every
-  window and plant, sorted by name.
-- **Wide views:** their wide-angle views, and the sky charts.
+- **Views:** [the view out of every window](#the-views-card), flat or wide.
 - **One page per sunshine detector**, named after it: a
   [detector card, and a card per source](#the-detector-and-source-cards).
 
@@ -430,6 +428,26 @@ type: custom:sun-exposure-window-card
 window: binary_sensor.living_room_sunshine   # any entity of the window
 name: Living room    # optional: instead of the window's name
 picture: wide        # optional: view (the default), wide or none
+```
+
+### The views card
+
+The *Views* page: the [preview image](#preview-the-view-out-of-the-window) of
+every window and plant, larger than on the window cards, grouped like the
+*Today* page. **View** and **Wide view** at the top switch all of them at
+once (your browser remembers the choice). Each has the window's name, where
+it faces, whether the sun shines in, and until when the clear-sky sun shines
+in or when it comes next. Tap a picture to see it large.
+
+On your own dashboards (**Add card → Sun Exposure views**):
+
+```yaml
+type: custom:sun-exposure-views-card
+windows:                      # optional: by default all windows
+  - binary_sensor.living_room_sunshine
+picture: wide                 # optional: view (the default) or wide
+group_by: none                # optional: floor, area or none
+order: name                   # optional: sun (the default) or name
 ```
 
 ### The detector and source cards

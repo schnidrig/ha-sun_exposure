@@ -1,10 +1,10 @@
 /**
  * Dashboard strategy: an overview of all windows.
  *
- * Generates three pages, with one card per window: today's sun (the sun
- * now, the house from above and the day at each window at the top, then a
- * window card each: sun-exposure-*-card.js), the flat views, and the wide
- * views.
+ * Generates two pages for the windows: today's sun (the sun now, the house
+ * from above and the day at each window at the top, then a window card
+ * each: sun-exposure-*-card.js), and a gallery of the views out of them,
+ * flat or wide.
  * Then one page per sunshine detector: its card, and a card for each of its
  * sources (PV strings, light sensors): sun-exposure-detector-card.js and
  * sun-exposure-source-card.js. It reads the entity and device registries,
@@ -29,7 +29,7 @@ const { DOMAIN, detectors, settingsPath, texts, windowOf, windows } = await impo
   `./sun-exposure-common.js${VERSION}`
 );
 await Promise.all(
-  ["window", "status", "house", "day", "detector", "source"].map((card) =>
+  ["window", "status", "house", "day", "views", "detector", "source"].map((card) =>
     import(`./sun-exposure-${card}-card.js${VERSION}`)
   )
 );
@@ -40,16 +40,6 @@ const ORDER = ["sun", "name"];
 
 // The labels of the page being made (set by generate)
 let T = texts(null);
-
-function picture(entity) {
-  return {
-    type: "picture-entity",
-    entity,
-    // The picture has the window's name and the time in it
-    show_name: false,
-    show_state: false,
-  };
-}
 
 /** A window card (sun-exposure-window-card.js): the window by its Sunshine. */
 function windowCard(window) {
@@ -95,18 +85,22 @@ const PAGES = [
     },
     path: "views",
     icon: "mdi:window-closed-variant",
-    card: (window) => window.view && picture(window.view),
-    get empty() {
-      return T.noImages(T.addWindow);
-    },
-  },
-  {
-    get title() {
-      return T.wideViews;
-    },
-    path: "wide-views",
-    icon: "mdi:panorama-wide-angle",
-    card: (window) => window.wide && picture(window.wide),
+    card: (window) => (window.view || window.wide) && {},
+    // One gallery of all pictures, with the view or the wide view for all at once
+    page: (columns, by, order) => [
+      {
+        type: "grid",
+        column_span: columns,
+        cards: [
+          {
+            type: "custom:sun-exposure-views-card",
+            group_by: by,
+            order,
+            grid_options: { columns: "full" },
+          },
+        ],
+      },
+    ],
     get empty() {
       return T.noImages(T.addWindow);
     },
@@ -210,7 +204,9 @@ function view(page, found, columns, by, order) {
     ...base,
     type: "sections",
     max_columns: columns,
-    sections: [...(page.top?.(columns) ?? []), ...sections(shown, columns, by, order)],
+    sections: page.page
+      ? page.page(columns, by, order)
+      : [...(page.top?.(columns) ?? []), ...sections(shown, columns, by, order)],
   };
 }
 
