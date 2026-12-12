@@ -6,12 +6,12 @@
  *   source: binary_sensor.roof_sunshine   # any entity of the source
  *   name: Roof                            # optional, else the device's name
  *
- * Shows its verdict, where it faces; the picture of its view, if it has
- * one (folded away on a phone, as on the window card); its clear-sky index
- * on a bar with its thresholds; today's measurements against what it would
- * measure under a clear sky, with the hours it can't tell greyed and the
- * ones it saw sunshine marked; and what it measures now, its calibration,
- * and a Recalibrate button. The thresholds and the facing are attributes
+ * Shows its verdict, where it faces; its clear-sky index on a bar with its
+ * thresholds; today's measurements against what it would measure under a
+ * clear sky, with the hours it can't tell greyed and the ones it saw
+ * sunshine marked; what it measures now, its calibration, and a
+ * Recalibrate button; and at the bottom the picture of its view, if it has
+ * one (folded away on a phone, as on the window card). The thresholds and the facing are attributes
  * of its Sunshine binary sensor.
  */
 
@@ -300,7 +300,7 @@ class SunExposureSourceCard extends HTMLElement {
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.innerHTML = `<style>${STYLE}</style>
-        <ha-card><div class="top"></div><div class="pic"></div><div class="rest"></div></ha-card>
+        <ha-card><div class="top"></div><div class="rest"></div><div class="pic"></div></ha-card>
         <dialog></dialog>`;
       this.shadowRoot.addEventListener("click", (ev) => this._click(ev));
       this.shadowRoot.querySelector("dialog").addEventListener("close", () => {
