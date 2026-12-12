@@ -28,10 +28,72 @@ const DOMAIN = "sun_exposure";
 const DEFAULT_COLUMNS = 3;
 const GROUP_BY = ["floor", "area", "none"];
 const ORDER = ["sun", "name"];
-const OTHER = "Other";
-const ADD_WINDOW =
-  "Add a window under **Settings → Devices & services → Add integration → " +
-  "Sun Exposure**";
+
+/** The labels, in English and German (by the user's language). */
+const TEXT = {
+  en: {
+    other: "Other",
+    addWindow:
+      "Add a window under **Settings → Devices & services → Add integration → " +
+      "Sun Exposure**",
+    noWindows: (add) => `No windows to show. ${add}.`,
+    noImages: (add) => `No images to show. ${add}, or enable its preview images.`,
+    today: "Today",
+    views: "Views",
+    wideViews: "Wide views",
+    sunshine: "Sunshine",
+    sunshineToday: "Sunshine today",
+    clearSkyToday: "Clear-sky sun today",
+    next: "Clear-sky sun next",
+    until: "Clear-sky sun until",
+    openLimit: "Clear-sky open limit",
+    noSources: (link) =>
+      `No sources yet. Add a PV string or a light sensor on the [detector's page](${link}).`,
+    settings: "Sources and settings",
+    last24: "Last 24 hours",
+    windows: "Windows",
+    clearSkyIndex: "Clear-sky index",
+    performanceRatio: "Performance ratio",
+    luxFactor: "Lux factor",
+    saturation: "Saturation",
+    recalibrate: "Recalibrate",
+    measured: "Measured",
+    underClearSky: "Under a clear sky",
+    measuredAndClearSky: "Measured and clear sky",
+  },
+  de: {
+    other: "Andere",
+    addWindow:
+      "Füge ein Fenster hinzu unter **Einstellungen → Geräte & Dienste → " +
+      "Integration hinzufügen → Sun Exposure**",
+    noWindows: (add) => `Keine Fenster. ${add}.`,
+    noImages: (add) => `Keine Bilder. ${add}, oder aktiviere seine Vorschaubilder.`,
+    today: "Heute",
+    views: "Aussicht",
+    wideViews: "Weite Aussicht",
+    sunshine: "Sonnenschein",
+    sunshineToday: "Sonnenschein heute",
+    clearSkyToday: "Sonne möglich",
+    next: "Nächste Sonne",
+    until: "Sonne bis",
+    openLimit: "Öffnungsgrenze",
+    noSources: (link) =>
+      `Noch keine Quellen. Füge einen PV-String oder einen Lichtsensor auf der [Seite des Detektors](${link}) hinzu.`,
+    settings: "Quellen und Einstellungen",
+    last24: "Letzte 24 Stunden",
+    windows: "Fenster",
+    clearSkyIndex: "Klarhimmel-Index",
+    performanceRatio: "Performance Ratio",
+    luxFactor: "Lux-Faktor",
+    saturation: "Sättigung",
+    recalibrate: "Neu kalibrieren",
+    measured: "Gemessen",
+    underClearSky: "Bei klarem Himmel",
+    measuredAndClearSky: "Gemessen und bei klarem Himmel",
+  },
+};
+// The labels of the page being made (set by generate)
+let T = TEXT.en;
 
 /**
  * The role of an entity in its window, from its domain and translation key
@@ -172,43 +234,55 @@ function sunToday(window) {
   if (window.sunshine) cards.push(tile(window.sunshine, window.name));
   else if (window.clearSky) cards.push(tile(window.clearSky, window.name));
   if (window.sunshineToday)
-    cards.push(tile(window.sunshineToday, "Sunshine today"));
+    cards.push(tile(window.sunshineToday, T.sunshineToday));
   if (window.clearSkyToday)
-    cards.push(tile(window.clearSkyToday, "Clear-sky sun today"));
+    cards.push(tile(window.clearSkyToday, T.clearSkyToday));
   if (window.next) {
-    const next = tile(window.next, "Clear-sky sun next");
+    const next = tile(window.next, T.next);
     // Without "until", the next sun also while it shines in
     cards.push(window.until ? when("off", next) : next);
   }
   if (window.until)
-    cards.push(when("on", tile(window.until, "Clear-sky sun until")));
+    cards.push(when("on", tile(window.until, T.until)));
   if (window.openLimit)
-    cards.push(tile(window.openLimit, "Clear-sky open limit"));
+    cards.push(tile(window.openLimit, T.openLimit));
   return { type: "grid", columns: 5, square: false, cards };
 }
 
 const PAGES = [
   {
-    title: "Today",
+    get title() {
+      return T.today;
+    },
     path: "today",
     icon: "mdi:sun-clock",
     card: (window) => (window.clearSky || window.sunshine) && sunToday(window),
     rows: true,
-    empty: `No windows to show. ${ADD_WINDOW}.`,
+    get empty() {
+      return T.noWindows(T.addWindow);
+    },
   },
   {
-    title: "Views",
+    get title() {
+      return T.views;
+    },
     path: "views",
     icon: "mdi:window-closed-variant",
     card: (window) => window.view && picture(window.view),
-    empty: `No images to show. ${ADD_WINDOW}, or enable its preview images.`,
+    get empty() {
+      return T.noImages(T.addWindow);
+    },
   },
   {
-    title: "Wide views",
+    get title() {
+      return T.wideViews;
+    },
     path: "wide-views",
     icon: "mdi:panorama-wide-angle",
     card: (window) => window.wide && picture(window.wide),
-    empty: `No images to show. ${ADD_WINDOW}, or enable its preview images.`,
+    get empty() {
+      return T.noImages(T.addWindow);
+    },
   },
 ];
 
@@ -222,7 +296,7 @@ function groupBy(config, found) {
 
 /** Sort by name, with "Other" last. */
 const byName = (a, b) =>
-  a === OTHER ? 1 : b === OTHER ? -1 : a.localeCompare(b);
+  a === T.other ? 1 : b === T.other ? -1 : a.localeCompare(b);
 
 /** Group the items by key into a map, in the order of the items. */
 function collect(items, key) {
@@ -250,15 +324,15 @@ function groups(shown, by, order) {
   const cards = (pairs) => pairs.map(([, card]) => card);
   if (by === "none") return [{ heading: null, cards: cards(shown) }];
   if (by === "area") {
-    const areas = collect(shown, ([window]) => window.area || OTHER);
+    const areas = collect(shown, ([window]) => window.area || T.other);
     return [...areas.keys()]
       .sort(byName)
       .map((area) => ({ heading: area, cards: cards(areas.get(area)) }));
   }
-  const floors = collect(shown, ([window]) => window.floor?.name || OTHER);
+  const floors = collect(shown, ([window]) => window.floor?.name || T.other);
   const level = (name) => {
     const floor = floors.get(name)[0][0].floor;
-    return name === OTHER || floor.level === null ? Infinity : floor.level;
+    return name === T.other || floor.level === null ? Infinity : floor.level;
   };
   return [...floors.keys()]
     .sort((a, b) => level(a) - level(b) || byName(a, b))
@@ -266,7 +340,7 @@ function groups(shown, by, order) {
       if (order !== "name") {
         return { heading: floor, cards: cards(floors.get(floor)) };
       }
-      const areas = collect(floors.get(floor), ([w]) => w.area || OTHER);
+      const areas = collect(floors.get(floor), ([w]) => w.area || T.other);
       return {
         heading: floor,
         cards: [...areas.keys()]
@@ -327,9 +401,7 @@ function view(page, found, columns, by, order) {
 const settingsPath = (entryId) =>
   `/config/integrations/integration/${DOMAIN}#config_entry=${entryId}`;
 
-const addSource = (entryId) =>
-  "No sources yet. Add a PV string or a light sensor on the " +
-  `[detector's page](${settingsPath(entryId)}).`;
+const addSource = (entryId) => T.noSources(settingsPath(entryId));
 
 const deviceName = (hass, entity) => {
   const device = hass.devices?.[entity.device_id];
@@ -408,7 +480,7 @@ const history = (title, entities) => ({
 function settingsTile(detector) {
   const open = { action: "navigate", navigation_path: settingsPath(detector.entryId) };
   return {
-    ...tile(detector.sensor, "Sources and settings"),
+    ...tile(detector.sensor, T.settings),
     icon: "mdi:cog",
     hide_state: true,
     tap_action: open,
@@ -438,18 +510,18 @@ function detectorSection(detector, hass, windowsFound) {
     type: "grid",
     cards: [
       { type: "heading", heading: detector.name },
-      tile(detector.sensor, "Sunshine"),
-      ...(detector.today ? [tile(detector.today, "Sunshine today")] : []),
+      tile(detector.sensor, T.sunshine),
+      ...(detector.today ? [tile(detector.today, T.sunshineToday)] : []),
       settingsTile(detector),
       ...fallback.map((entity) => tile(entity)),
-      history("Last 24 hours", [
+      history(T.last24, [
         { entity: detector.sensor, name: detector.name },
         ...verdicts,
         ...fallback.map((entity) => ({ entity })),
       ]),
       ...(shining.length
         ? [
-            { type: "heading", heading: "Windows", heading_style: "subtitle" },
+            { type: "heading", heading: T.windows, heading_style: "subtitle" },
             ...shining.map((window) => tile(window.sunshine, window.name)),
           ]
         : []),
@@ -467,12 +539,12 @@ function sourceSection(source, hass) {
   const sensor = attribute(hass, e.sunshine, "sensor");
   const expected = e.expected_power || e.expected_illuminance;
   const cards = [{ type: "heading", heading: source.name }];
-  if (e.sunshine) cards.push(tile(e.sunshine, "Sunshine"));
-  if (e.clear_sky_index) cards.push(tile(e.clear_sky_index, "Clear-sky index"));
+  if (e.sunshine) cards.push(tile(e.sunshine, T.sunshine));
+  if (e.clear_sky_index) cards.push(tile(e.clear_sky_index, T.clearSkyIndex));
   for (const [role, name] of [
-    ["performance_ratio", "Performance ratio"],
-    ["lux_factor", "Lux factor"],
-    ["saturation", "Saturation"],
+    ["performance_ratio", T.performanceRatio],
+    ["lux_factor", T.luxFactor],
+    ["saturation", T.saturation],
   ]) {
     if (e[role]) cards.push(tile(e[role], name));
   }
@@ -485,19 +557,19 @@ function sourceSection(source, hass) {
       target: { entity_id: e.recalibrate },
     };
     cards.push({
-      ...tile(e.recalibrate, "Recalibrate"),
+      ...tile(e.recalibrate, T.recalibrate),
       hide_state: true,
       tap_action: press,
       icon_tap_action: press,
     });
   }
   const measured = [
-    ...(sensor ? [{ entity: sensor, name: "Measured" }] : []),
-    ...(expected ? [{ entity: expected, name: "Under a clear sky" }] : []),
+    ...(sensor ? [{ entity: sensor, name: T.measured }] : []),
+    ...(expected ? [{ entity: expected, name: T.underClearSky }] : []),
   ];
-  if (measured.length) cards.push(history("Measured and clear sky", measured));
+  if (measured.length) cards.push(history(T.measuredAndClearSky, measured));
   if (e.clear_sky_index) {
-    cards.push(history("Clear-sky index", [{ entity: e.clear_sky_index }]));
+    cards.push(history(T.clearSkyIndex, [{ entity: e.clear_sky_index }]));
   }
   if (e.view) cards.push(picture(e.view));
   return { type: "grid", cards };
@@ -570,6 +642,7 @@ class SunExposureDashboardStrategy extends HTMLElement {
    * windowEntities.
    */
   static async generate(config, hass) {
+    T = (hass.language || "en").startsWith("de") ? TEXT.de : TEXT.en;
     const entities = await hass.callWS({ type: "config/entity_registry/list" });
     const order = ORDER.includes(config.order) ? config.order : "sun";
     const found = windows(entities, hass, order);

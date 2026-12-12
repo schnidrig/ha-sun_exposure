@@ -339,6 +339,8 @@ and one per [sunshine detector](sunshine-detector.md#sunshine-detector):
   against what it would have under a clear sky over the last 24 hours, its
   clear-sky index over the day, and the picture of its view, if it has one.
 
+The labels are in English or German, by your language in Home Assistant.
+
 The pages group the windows by where they are. Give each window's device an
 area (its room), and the areas a floor, under **Settings → Areas, labels &
 zones**. A floor doesn't have to be a storey: a *Garden* floor works too.
