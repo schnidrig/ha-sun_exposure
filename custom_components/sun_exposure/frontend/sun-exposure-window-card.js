@@ -25,8 +25,19 @@
  */
 
 const VERSION = new URL(import.meta.url).search;
-const { DOMAIN, dayOf, escape, findWindow, fire, formatTime, startOfDay, texts } =
-  await import(`./sun-exposure-common.js${VERSION}`);
+const {
+  DOMAIN,
+  dayOf,
+  daylight,
+  escape,
+  findWindow,
+  fire,
+  formatTime,
+  onIntervals,
+  periods,
+  startOfDay,
+  texts,
+} = await import(`./sun-exposure-common.js${VERSION}`);
 
 const CARD = "sun-exposure-window-card";
 const PICTURES = ["view", "wide", "none"];
@@ -40,44 +51,6 @@ const REFRESH = 5 * 60 * 1000;
 const THROTTLE = 20 * 1000;
 
 const SUN = "#f59e0b";
-
-/** The periods of an attribute ([{start, end}], ISO), as [{from, to}] in ms. */
-function periods(list) {
-  return (Array.isArray(list) ? list : [])
-    .map((p) => ({ from: Date.parse(p.start), to: Date.parse(p.end) }))
-    .filter((p) => p.from < p.to);
-}
-
-/** The intervals in which a history list (compressed states) was on. */
-function onIntervals(list, until) {
-  const out = [];
-  const entries = (list ?? [])
-    .map((e) => ({ state: e.s, at: (e.lu ?? e.lc ?? 0) * 1000 }))
-    .sort((a, b) => a.at - b.at);
-  entries.forEach((e, i) => {
-    if (e.state !== "on") return;
-    const end = i + 1 < entries.length ? entries[i + 1].at : until;
-    if (end > e.at) out.push({ from: e.at, to: end });
-  });
-  return out;
-}
-
-/** Today's daylight, from sun.sun's next rising and setting: [from, to] in ms, on the hour. */
-function daylight(hass, now) {
-  const day = startOfDay(hass, new Date(now)).getTime();
-  const sun = hass.states["sun.sun"]?.attributes;
-  const today = (iso, fallback) => {
-    let at = Date.parse(iso);
-    if (Number.isNaN(at)) return day + fallback * 3600 * 1000;
-    // The next one is tomorrow's once today's is past
-    while (at >= day + 24 * 3600 * 1000) at -= 24 * 3600 * 1000;
-    return at;
-  };
-  const hour = 3600 * 1000;
-  const from = day + Math.floor((today(sun?.next_rising, 6) - day) / hour) * hour;
-  const to = day + Math.ceil((today(sun?.next_setting, 20) - day) / hour) * hour;
-  return to > from ? [from, to] : [day + 6 * hour, day + 20 * hour];
-}
 
 const STYLE = `
   :host { display: block; }
@@ -436,7 +409,7 @@ class SunExposureWindowCard extends HTMLElement {
     const { today, known } = this._periods();
     if (!known) return "";
     const now = Date.now();
-    const [from, to] = daylight(hass, now);
+    const [from, to] = daylight(hass, startOfDay(hass).getTime());
     const pct = (at) => ((Math.min(Math.max(at, from), to) - from) / (to - from)) * 100;
     const seg = (a, b, kind) =>
       b > a

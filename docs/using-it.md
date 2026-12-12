@@ -319,7 +319,9 @@ and pick **Sun Exposure** under *Community dashboards*. You don't need to write
 YAML or install anything else. The dashboard has three pages for the windows,
 and one per [sunshine detector](sunshine-detector.md#sunshine-detector):
 
-- **Today** (the first page): a [window card](#the-window-card) per window.
+- **Today** (the first page): at the top [the sun now, the house from above
+  and the day at each window](#the-status-house-and-day-cards), then a
+  [window card](#the-window-card) per window.
 - **Views:** the [flat view](#preview-the-view-out-of-the-window) of every
   window and plant, sorted by name.
 - **Wide views:** their wide-angle views, and the sky charts.
@@ -369,6 +371,39 @@ strategy:
   group_by: area     # floor, area or none; by default as described above
   order: name        # sun (the default) or name; by name, each room's
                      # windows are together within a floor
+```
+
+### The status, house and day cards
+
+The top of the *Today* page:
+
+- **Status:** where the sun is now (how high, in which direction), today's
+  sunrise and sunset (after sunset, tomorrow's sunrise), what each
+  [sunshine detector](sunshine-detector.md#sunshine-detector) says, and in how
+  many windows the sun shines now.
+- **Around the house:** the house seen from above, north up. Rings for 0°,
+  30° and 60° above the horizon, today's sun path (solid where the sun has
+  been, dashed ahead) and the sun now. Each window is a dot in the direction
+  it faces: amber while the sun shines in, dashed while the clear sky would
+  bring sun but clouds don't, grey otherwise. Windows that face the same way
+  line up. Tap a dot to jump to that window's card.
+- **The day at each window:** a lane per window, in the order the sun goes
+  round, from the hour before sunrise to the hour after sunset. A lane per
+  detector first. Amber where the sun shone in, pale where clouds kept it
+  out, hatched where the clear-sky sun is still ahead, and a line for now.
+  ‹ and › go back to earlier days (as far as Home Assistant keeps the
+  history) and forward to tomorrow. Tap a name for its details.
+
+Sunrise, sunset and the sun's path are computed for the location set in
+Home Assistant. All three cards work on your own dashboards too (**Add card →
+Sun Exposure status**, **house** or **day**). By default they show all
+windows; to show some, list them (any entity of each window):
+
+```yaml
+type: custom:sun-exposure-day-card   # or sun-exposure-house-card, sun-exposure-status-card
+windows:
+  - binary_sensor.living_room_sunshine
+  - binary_sensor.kitchen_sunshine
 ```
 
 ### The window card

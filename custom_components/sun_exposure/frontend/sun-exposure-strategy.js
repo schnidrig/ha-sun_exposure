@@ -1,8 +1,9 @@
 /**
  * Dashboard strategy: an overview of all windows.
  *
- * Generates three pages, with one card per window: today's sun (a window
- * card each, sun-exposure-window-card.js), the flat views, and the wide
+ * Generates three pages, with one card per window: today's sun (the sun
+ * now, the house from above and the day at each window at the top, then a
+ * window card each: sun-exposure-*-card.js), the flat views, and the wide
  * views.
  * Then one page per sunshine detector: its verdict, its sunshine today, its
  * fallback sensors and
@@ -30,7 +31,11 @@ const VERSION = new URL(import.meta.url).search;
 const { DOMAIN, texts, windowOf, windows } = await import(
   `./sun-exposure-common.js${VERSION}`
 );
-await import(`./sun-exposure-window-card.js${VERSION}`);
+await Promise.all(
+  ["window", "status", "house", "day"].map((card) =>
+    import(`./sun-exposure-${card}-card.js${VERSION}`)
+  )
+);
 
 const DEFAULT_COLUMNS = 3;
 const GROUP_BY = ["floor", "area", "none"];
@@ -57,6 +62,23 @@ function windowCard(window) {
   };
 }
 
+/**
+ * The top of the Today page: the sun now across the page, then the house
+ * from above and the day at each window side by side.
+ */
+function overview(columns) {
+  const full = (card) => ({ ...card, grid_options: { columns: "full" } });
+  return [
+    { type: "grid", column_span: columns, cards: [full({ type: "custom:sun-exposure-status-card" })] },
+    { type: "grid", column_span: 1, cards: [full({ type: "custom:sun-exposure-house-card" })] },
+    {
+      type: "grid",
+      column_span: Math.max(columns - 1, 1),
+      cards: [full({ type: "custom:sun-exposure-day-card" })],
+    },
+  ];
+}
+
 const PAGES = [
   {
     get title() {
@@ -65,6 +87,7 @@ const PAGES = [
     path: "today",
     icon: "mdi:sun-clock",
     card: (window) => (window.clearSky || window.sunshine) && windowCard(window),
+    top: overview,
     get empty() {
       return T.noWindows(T.addWindow);
     },
@@ -190,7 +213,7 @@ function view(page, found, columns, by, order) {
     ...base,
     type: "sections",
     max_columns: columns,
-    sections: sections(shown, columns, by, order),
+    sections: [...(page.top?.(columns) ?? []), ...sections(shown, columns, by, order)],
   };
 }
 

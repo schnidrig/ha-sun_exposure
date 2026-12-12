@@ -37,6 +37,54 @@ export const TEXT = {
     measured: "Measured",
     underClearSky: "Under a clear sky",
     measuredAndClearSky: "Measured and clear sky",
+    // The day card
+    dayCard: {
+      title: "The day at each window",
+      today: "Today",
+      yesterday: "Yesterday",
+      tomorrow: "Tomorrow",
+      previous: "Previous day",
+      next: "Next day",
+      shone: "Sun shone in",
+      clouds: "Clear sky would have, clouds didn't",
+      ahead: "Clear-sky sun ahead",
+      detector: "Sunshine",
+      order: "in the order the sun goes round",
+      noWindows: "No windows.",
+      pickerName: "Sun Exposure day",
+      pickerDescription:
+        "A lane per window: when the sun shone in, when clouds kept it out, " +
+        "and when the clear-sky sun comes; earlier days and tomorrow too.",
+    },
+    // The house card
+    houseCard: {
+      title: "Around the house",
+      sunIn: "Sun shining in",
+      clouds: "Clear sky would, clouds now",
+      noSun: "No sun",
+      note: "Rings: 0°, 30° and 60° high. Each window is a dot in the way it faces.",
+      pickerName: "Sun Exposure house",
+      pickerDescription:
+        "The sun's path today and where it is now, with each window as a dot " +
+        "in the way it faces, lit while the sun shines in.",
+    },
+    // The status card
+    statusCard: {
+      directions: ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"],
+      sunHigh: (elevation, direction, azimuth) =>
+        `Sun ${elevation}° high in the ${direction} (${azimuth}°)`,
+      sunDown: "Sun below the horizon",
+      riseSet: (rise, set) => `Sunrise ${rise} · Sunset ${set}`,
+      riseTomorrow: (rise) => `Sunrise tomorrow ${rise}`,
+      sunny: "sunny",
+      notSunny: "no sunshine",
+      unknown: "unknown",
+      shining: (count, total) => `Shining in: ${count} of ${total} windows`,
+      pickerName: "Sun Exposure status",
+      pickerDescription:
+        "Where the sun is, sunrise and sunset, the sunshine detectors, and in " +
+        "how many windows the sun shines.",
+    },
     // The window card
     card: {
       compass: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
@@ -98,6 +146,54 @@ export const TEXT = {
     measured: "Gemessen",
     underClearSky: "Bei klarem Himmel",
     measuredAndClearSky: "Gemessen und bei klarem Himmel",
+    // The day card
+    dayCard: {
+      title: "Der Tag an jedem Fenster",
+      today: "Heute",
+      yesterday: "Gestern",
+      tomorrow: "Morgen",
+      previous: "Vorheriger Tag",
+      next: "Nächster Tag",
+      shone: "Sonne schien herein",
+      clouds: "Bei klarem Himmel möglich, Wolken davor",
+      ahead: "Sonne möglich (noch vor uns)",
+      detector: "Sonnenschein",
+      order: "in der Reihenfolge, in der die Sonne ums Haus geht",
+      noWindows: "Keine Fenster.",
+      pickerName: "Sun-Exposure-Tag",
+      pickerDescription:
+        "Eine Zeile pro Fenster: wann die Sonne hereinschien, wann Wolken " +
+        "davor waren und wann sie bei klarem Himmel kommt; auch frühere Tage und morgen.",
+    },
+    // The house card
+    houseCard: {
+      title: "Rund ums Haus",
+      sunIn: "Sonne scheint herein",
+      clouds: "Bei klarem Himmel ja, jetzt Wolken",
+      noSun: "Keine Sonne",
+      note: "Ringe: 0°, 30° und 60° hoch. Jedes Fenster ist ein Punkt in seiner Blickrichtung.",
+      pickerName: "Sun-Exposure-Haus",
+      pickerDescription:
+        "Der Weg der Sonne heute und wo sie jetzt steht, mit jedem Fenster als " +
+        "Punkt in seiner Blickrichtung, hell solange die Sonne hereinscheint.",
+    },
+    // The status card
+    statusCard: {
+      directions: ["Norden", "Nordosten", "Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten"],
+      sunHigh: (elevation, direction, azimuth) =>
+        `Sonne ${elevation}° hoch im ${direction} (${azimuth}°)`,
+      sunDown: "Sonne unter dem Horizont",
+      riseSet: (rise, set) => `Aufgang ${rise} · Untergang ${set}`,
+      riseTomorrow: (rise) => `Aufgang morgen ${rise}`,
+      sunny: "sonnig",
+      notSunny: "kein Sonnenschein",
+      unknown: "unbekannt",
+      shining: (count, total) => `Scheint herein: ${count} von ${total} Fenstern`,
+      pickerName: "Sun-Exposure-Status",
+      pickerDescription:
+        "Wo die Sonne steht, Auf- und Untergang, die Sonnenschein-Detektoren und " +
+        "in wie viele Fenster die Sonne scheint.",
+    },
     // The window card
     card: {
       compass: ["N", "NO", "O", "SO", "S", "SW", "W", "NW"],
@@ -262,6 +358,50 @@ export function registry(hass) {
   return registryCache.list;
 }
 
+/** All windows, in the order the sun goes round (as windows gives them). */
+let windowsCache = null;
+export async function allWindows(hass) {
+  const list = registry(hass);
+  if (!windowsCache || windowsCache.list !== list) {
+    windowsCache = { list, found: list.then((entities) => windows(entities, hass, "sun")) };
+  }
+  return windowsCache.found;
+}
+
+/**
+ * The windows of a card: those of the listed entities (any entity of each
+ * window), in that order, or all windows.
+ */
+export async function cardWindows(hass, entityIds) {
+  if (!Array.isArray(entityIds) || !entityIds.length) return allWindows(hass);
+  const entities = await registry(hass);
+  return entityIds.map((id) => windowOf(id, entities, hass)).filter(Boolean);
+}
+
+/**
+ * The sunshine detectors' binary sensors (unique ID "sunshine_<entry>"),
+ * enabled and not hidden, each with its device's name.
+ */
+export async function detectorSensors(hass) {
+  const entities = await registry(hass);
+  return entities
+    .filter(
+      (e) =>
+        e.platform === DOMAIN &&
+        /^sunshine_[^_]+$/.test(e.unique_id) &&
+        !e.disabled_by &&
+        !e.hidden_by
+    )
+    .map((e) => {
+      const device = hass.devices?.[e.device_id];
+      return {
+        entity: e.entity_id,
+        name: device?.name_by_user || device?.name || e.original_name || "",
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** The window of an entity (as windowOf gives it), or null. */
 export async function findWindow(hass, entityId) {
   return windowOf(entityId, await registry(hass), hass);
@@ -315,4 +455,195 @@ export function escape(text) {
 /** An event for Home Assistant's frontend (hass-more-info, config-changed…). */
 export function fire(node, type, detail) {
   node.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+}
+
+/** The periods of an attribute ([{start, end}], ISO), as [{from, to}] in ms. */
+export function periods(list) {
+  return (Array.isArray(list) ? list : [])
+    .map((p) => ({ from: Date.parse(p.start), to: Date.parse(p.end) }))
+    .filter((p) => p.from < p.to);
+}
+
+/** The intervals in which a history list (compressed states) was on, until then. */
+export function onIntervals(list, until) {
+  const out = [];
+  const entries = (list ?? [])
+    .map((e) => ({ state: e.s, at: (e.lu ?? e.lc ?? 0) * 1000 }))
+    .sort((a, b) => a.at - b.at);
+  entries.forEach((e, i) => {
+    if (e.state !== "on") return;
+    const end = i + 1 < entries.length ? entries[i + 1].at : until;
+    if (end > e.at) out.push({ from: e.at, to: end });
+  });
+  return out;
+}
+
+const RAD = Math.PI / 180;
+
+/**
+ * Where the sun is at a time (ms), seen from latitude and longitude:
+ * { azimuth (degrees from north, clockwise), elevation (degrees) }.
+ * NOAA's approximation: good to a fraction of a degree, enough to draw.
+ */
+export function sunPosition(latitude, longitude, at) {
+  const days = at / 86400000 + 2440587.5 - 2451545.0;
+  const t = days / 36525;
+  const meanLong = (280.46646 + t * (36000.76983 + t * 0.0003032)) % 360;
+  const meanAnomaly = 357.52911 + t * (35999.05029 - 0.0001537 * t);
+  const eccentricity = 0.016708634 - t * (0.000042037 + 0.0000001267 * t);
+  const centre =
+    Math.sin(meanAnomaly * RAD) * (1.914602 - t * (0.004817 + 0.000014 * t)) +
+    Math.sin(2 * meanAnomaly * RAD) * (0.019993 - 0.000101 * t) +
+    Math.sin(3 * meanAnomaly * RAD) * 0.000289;
+  const omega = 125.04 - 1934.136 * t;
+  const apparent = meanLong + centre - 0.00569 - 0.00478 * Math.sin(omega * RAD);
+  const obliquity =
+    23 + (26 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60) / 60 +
+    0.00256 * Math.cos(omega * RAD);
+  const declination = Math.asin(Math.sin(obliquity * RAD) * Math.sin(apparent * RAD));
+  const y = Math.tan((obliquity / 2) * RAD) ** 2;
+  const equation =
+    4 / RAD *
+    (y * Math.sin(2 * meanLong * RAD) -
+      2 * eccentricity * Math.sin(meanAnomaly * RAD) +
+      4 * eccentricity * y * Math.sin(meanAnomaly * RAD) * Math.cos(2 * meanLong * RAD) -
+      0.5 * y * y * Math.sin(4 * meanLong * RAD) -
+      1.25 * eccentricity * eccentricity * Math.sin(2 * meanAnomaly * RAD));
+  const minutes = ((at / 60000) % 1440 + 1440) % 1440;
+  const solarTime = (((minutes + equation + 4 * longitude) % 1440) + 1440) % 1440;
+  const hourAngle = (solarTime / 4 - 180) * RAD;
+  const lat = latitude * RAD;
+  const cosZenith =
+    Math.sin(lat) * Math.sin(declination) +
+    Math.cos(lat) * Math.cos(declination) * Math.cos(hourAngle);
+  const zenith = Math.acos(Math.min(1, Math.max(-1, cosZenith)));
+  const azimuth =
+    (Math.atan2(
+      Math.sin(hourAngle),
+      Math.cos(hourAngle) * Math.sin(lat) - Math.tan(declination) * Math.cos(lat)
+    ) / RAD + 180) % 360;
+  return { azimuth, elevation: 90 - zenith / RAD };
+}
+
+/** The location of Home Assistant: [latitude, longitude]. */
+export function location(hass) {
+  return [hass.config?.latitude ?? 0, hass.config?.longitude ?? 0];
+}
+
+/**
+ * Sunrise and sunset on the day starting at midnight day (ms): { rise, set }
+ * in ms, null where the sun doesn't rise or set that day. To the minute.
+ */
+export function sunTimes(hass, day) {
+  const [latitude, longitude] = location(hass);
+  const above = (at) => sunPosition(latitude, longitude, at).elevation > -0.833;
+  const step = 10 * 60000;
+  let rise = null;
+  let set = null;
+  let was = above(day);
+  for (let at = day + step; at <= day + 86400000; at += step) {
+    const is = above(at);
+    if (is !== was) {
+      // To the minute, between the two samples
+      let lo = at - step;
+      let hi = at;
+      while (hi - lo > 60000) {
+        const mid = (lo + hi) / 2;
+        if (above(mid) === was) lo = mid;
+        else hi = mid;
+      }
+      if (is) rise = rise ?? hi;
+      else set = hi;
+    }
+    was = is;
+  }
+  return { rise, set };
+}
+
+/**
+ * The hours a day's bars show: from the full hour before sunrise to the
+ * full hour after sunset, or 06:00 to 20:00 if the sun doesn't set or rise.
+ * [from, to] in ms.
+ */
+export function daylight(hass, day) {
+  const hour = 3600000;
+  const { rise, set } = sunTimes(hass, day);
+  if (rise === null || set === null || set <= rise) return [day + 6 * hour, day + 20 * hour];
+  return [day + Math.floor((rise - day) / hour) * hour, day + Math.ceil((set - day) / hour) * hour];
+}
+
+/** Midnight of the day after midnight day (whatever the clocks do). */
+export function nextDay(hass, day) {
+  return startOfDay(hass, new Date(day + 36 * 3600000)).getTime();
+}
+
+/** Midnight of the day before midnight day. */
+export function previousDay(hass, day) {
+  return startOfDay(hass, new Date(day - 12 * 3600000)).getTime();
+}
+
+/** One of the eight compass directions, as an index 0 (north) to 7. */
+export function compassIndex(degrees) {
+  return Math.round((((degrees % 360) + 360) % 360) / 45) % 8;
+}
+
+/**
+ * The element in the page (through shadow roots) that matches, or null:
+ * for the house card, to scroll to a window's card.
+ */
+export function deepFind(root, match) {
+  for (const el of root.querySelectorAll("*")) {
+    if (match(el)) return el;
+    if (el.shadowRoot) {
+      const found = deepFind(el.shadowRoot, match);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * The settings of the cards that show several windows: which ones (by
+ * default all). Defined once; returns its tag.
+ */
+export function windowsEditor() {
+  const tag = "sun-exposure-windows-editor";
+  if (customElements.get(tag)) return tag;
+  customElements.define(
+    tag,
+    class extends HTMLElement {
+      setConfig(config) {
+        this._config = config;
+        this._render();
+      }
+
+      set hass(hass) {
+        this._hass = hass;
+        this._render();
+      }
+
+      _render() {
+        if (!this._hass || !this._config) return;
+        if (!this._form) {
+          this._form = document.createElement("ha-form");
+          this._form.addEventListener("value-changed", (ev) =>
+            fire(this, "config-changed", { config: ev.detail.value })
+          );
+          this.appendChild(this._form);
+        }
+        this._form.hass = this._hass;
+        this._form.data = this._config;
+        this._form.schema = [
+          {
+            name: "windows",
+            selector: {
+              entity: { multiple: true, filter: { integration: DOMAIN, domain: "binary_sensor" } },
+            },
+          },
+        ];
+        this._form.computeLabel = () => texts(this._hass).windows;
+      }
+    }
+  );
+  return tag;
 }

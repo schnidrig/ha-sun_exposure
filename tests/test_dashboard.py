@@ -24,15 +24,19 @@ async def test_serves_the_dashboard_strategy(hass: HomeAssistant, hass_client) -
 async def test_serves_the_shared_part_and_the_cards(
     hass: HomeAssistant, hass_client
 ) -> None:
-    """The strategy loads the shared part and the window card from the same folder."""
+    """The strategy loads the shared part and the cards from the same folder."""
     assert await async_setup_component(hass, DOMAIN, {})
     client = await hass_client()
     strategy = await (await client.get(STRATEGY_URL)).text()
+    assert "./sun-exposure-common.js" in strategy
+    assert '["window", "status", "house", "day"]' in strategy
     for name, defines in (
         ("sun-exposure-common.js", "export function windowOf("),
         ("sun-exposure-window-card.js", '"sun-exposure-window-card"'),
+        ("sun-exposure-status-card.js", '"sun-exposure-status-card"'),
+        ("sun-exposure-house-card.js", '"sun-exposure-house-card"'),
+        ("sun-exposure-day-card.js", '"sun-exposure-day-card"'),
     ):
-        assert f"./{name}" in strategy
         response = await client.get(f"{FRONTEND_URL}/{name}")
         assert response.status == HTTPStatus.OK
         assert "javascript" in response.content_type
