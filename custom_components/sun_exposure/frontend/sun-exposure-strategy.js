@@ -1,9 +1,9 @@
 /**
  * Dashboard strategy: an overview of all windows.
  *
- * Generates three pages, with one card per window: today's sun (sunshine
- * now and today, the clear-sky sun today, next and until when, and the
- * clear-sky open limit), the flat views, and the wide views.
+ * Generates three pages, with one card per window: today's sun (a window
+ * card each, sun-exposure-window-card.js), the flat views, and the wide
+ * views.
  * Then one page per sunshine detector: its verdict, its sunshine today, its
  * fallback sensors and
  * the last 24 hours, and for each of its sources (PV strings, light sensors)
@@ -24,185 +24,20 @@
  *     order: sun        # optional: sun (by orientation, the default) or name
  */
 
-const DOMAIN = "sun_exposure";
+// The shared part and the cards, with this file's version (?v=…), so that
+// browsers fetch them again after an update
+const VERSION = new URL(import.meta.url).search;
+const { DOMAIN, texts, windowOf, windows } = await import(
+  `./sun-exposure-common.js${VERSION}`
+);
+await import(`./sun-exposure-window-card.js${VERSION}`);
+
 const DEFAULT_COLUMNS = 3;
 const GROUP_BY = ["floor", "area", "none"];
 const ORDER = ["sun", "name"];
 
-/** The labels, in English and German (by the user's language). */
-const TEXT = {
-  en: {
-    other: "Other",
-    addWindow:
-      "Add a window under **Settings → Devices & services → Add integration → " +
-      "Sun Exposure**",
-    noWindows: (add) => `No windows to show. ${add}.`,
-    noImages: (add) => `No images to show. ${add}, or enable its preview images.`,
-    today: "Today",
-    views: "Views",
-    wideViews: "Wide views",
-    sunshine: "Sunshine",
-    sunshineToday: "Sunshine today",
-    clearSkyToday: "Clear-sky sun today",
-    next: "Clear-sky sun next",
-    until: "Clear-sky sun until",
-    openLimit: "Clear-sky open limit",
-    noSources: (link) =>
-      `No sources yet. Add a PV string or a light sensor on the [detector's page](${link}).`,
-    settings: "Sources and settings",
-    last24: "Last 24 hours",
-    windows: "Windows",
-    clearSkyIndex: "Clear-sky index",
-    performanceRatio: "Performance ratio",
-    luxFactor: "Lux factor",
-    saturation: "Saturation",
-    recalibrate: "Recalibrate",
-    measured: "Measured",
-    underClearSky: "Under a clear sky",
-    measuredAndClearSky: "Measured and clear sky",
-  },
-  de: {
-    other: "Andere",
-    addWindow:
-      "Füge ein Fenster hinzu unter **Einstellungen → Geräte & Dienste → " +
-      "Integration hinzufügen → Sun Exposure**",
-    noWindows: (add) => `Keine Fenster. ${add}.`,
-    noImages: (add) => `Keine Bilder. ${add}, oder aktiviere seine Vorschaubilder.`,
-    today: "Heute",
-    views: "Aussicht",
-    wideViews: "Weite Aussicht",
-    sunshine: "Sonnenschein",
-    sunshineToday: "Sonnenschein heute",
-    clearSkyToday: "Sonne möglich",
-    next: "Nächste Sonne",
-    until: "Sonne bis",
-    openLimit: "Öffnungsgrenze",
-    noSources: (link) =>
-      `Noch keine Quellen. Füge einen PV-String oder einen Lichtsensor auf der [Seite des Detektors](${link}) hinzu.`,
-    settings: "Quellen und Einstellungen",
-    last24: "Letzte 24 Stunden",
-    windows: "Fenster",
-    clearSkyIndex: "Klarhimmel-Index",
-    performanceRatio: "Performance Ratio",
-    luxFactor: "Lux-Faktor",
-    saturation: "Sättigung",
-    recalibrate: "Neu kalibrieren",
-    measured: "Gemessen",
-    underClearSky: "Bei klarem Himmel",
-    measuredAndClearSky: "Gemessen und bei klarem Himmel",
-  },
-};
 // The labels of the page being made (set by generate)
-let T = TEXT.en;
-
-/**
- * The role of an entity in its window, from its domain and translation key
- * (users may rename entity IDs), or null for the ones no page shows.
- */
-const ROLES = {
-  "binary_sensor.clear_sky_sun": "clearSky",
-  "binary_sensor.sunshine": "sunshine",
-  "image.view": "view",
-  "image.wide_view": "wide",
-  "sensor.clear_sky_sun_today": "clearSkyToday",
-  "sensor.clear_sky_sun_next": "next",
-  "sensor.clear_sky_sun_until": "until",
-  "sensor.clear_sky_open_limit": "openLimit",
-  "sensor.sunshine_today": "sunshineToday",
-};
-
-function role(entity) {
-  const [domain] = entity.entity_id.split(".");
-  return ROLES[`${domain}.${entity.translation_key}`] ?? null;
-}
-
-/**
- * Where the sun is on its way round the house when it faces this azimuth:
- * 0 straight away from the sun at noon, then rising as the sun goes round.
- * In the northern hemisphere it goes north, east, south, west; in the
- * southern one south, east, north, west.
- */
-function sunOrder(orientation, latitude) {
-  const azimuth = latitude < 0 ? 180 - orientation : orientation;
-  return ((azimuth % 360) + 360) % 360;
-}
-
-/**
- * The windows, in order: each with its config entry, name, area and floor
- * (its device's, as the user may have changed them), orientation (null if
- * unknown), and the entity ID of each role. Only entities that are enabled
- * and not hidden.
- *
- * - sun: by orientation, the way the sun goes round (see sunOrder); windows
- *   without one (their sensor disabled) last
- * - name: by name
- */
-function windows(entities, hass, order) {
-  const found = new Map();
-  const orientations = new Map();
-  for (const entity of entities) {
-    if (entity.platform !== DOMAIN) continue;
-    // Sunshine detectors aren't windows (their unique IDs start "sunshine_")
-    if (entity.unique_id.startsWith("sunshine_")) continue;
-    const key = entity.config_entry_id;
-    // The orientation is an attribute of Clear-sky sun, even if it's hidden
-    const orientation =
-      role(entity) === "clearSky"
-        ? hass.states?.[entity.entity_id]?.attributes?.orientation
-        : undefined;
-    if (orientation !== undefined) orientations.set(key, orientation);
-    if (entity.disabled_by || entity.hidden_by) continue;
-    if (!found.has(key)) {
-      const device = hass.devices?.[entity.device_id];
-      const area = hass.areas?.[device?.area_id || entity.area_id];
-      const floor = area?.floor_id ? hass.floors?.[area.floor_id] : null;
-      found.set(key, {
-        entryId: key,
-        name:
-          device?.name_by_user || device?.name || entity.original_name || "",
-        area: area?.name || null,
-        floor: floor ? { name: floor.name, level: floor.level ?? null } : null,
-      });
-    }
-    const which = role(entity);
-    if (which) found.get(key)[which] = entity.entity_id;
-  }
-  const latitude = hass.config?.latitude ?? 0;
-  const position = (key) =>
-    orientations.has(key)
-      ? sunOrder(orientations.get(key), latitude)
-      : Infinity;
-  const byName = (a, b) => a.name.localeCompare(b.name);
-  return [...found.entries()]
-    .sort(([keyA, a], [keyB, b]) =>
-      order === "name"
-        ? byName(a, b)
-        : position(keyA) - position(keyB) || byName(a, b)
-    )
-    .map(([key, window]) => ({
-      ...window,
-      orientation: orientations.get(key) ?? null,
-    }));
-}
-
-/**
- * The window an entity belongs to (any of its entities, enabled or not), as
- * windows() gives it; null for an entity that isn't a window's (another
- * integration's, a sunshine detector's, or not in the registry).
- */
-function windowOf(entityId, entities, hass) {
-  const entity = entities.find((e) => e.entity_id === entityId);
-  if (!entity || entity.platform !== DOMAIN) return null;
-  if (entity.unique_id.startsWith("sunshine_")) return null;
-  const key = entity.config_entry_id;
-  return (
-    windows(
-      entities.filter((e) => e.config_entry_id === key),
-      hass,
-      "name"
-    )[0] ?? null
-  );
-}
+let T = texts(null);
 
 function picture(entity) {
   return {
@@ -214,39 +49,12 @@ function picture(entity) {
   };
 }
 
-/**
- * Today's sun at a window, in one row: Sunshine now (named after the
- * window) and today so far, then those of the clear-sky sensors that are
- * enabled (all but "today" are disabled by default): the clear-sky sun
- * today, and when it comes next or, while it shines in, until when; never
- * both; and the clear-sky open limit. Without Clear-sky sun, Sunshine
- * stands in for it.
- */
-function sunToday(window) {
-  const tile = (entity, name) => ({ type: "tile", entity, name });
-  const now = window.clearSky || window.sunshine;
-  const when = (state, card) => ({
-    type: "conditional",
-    conditions: [{ condition: "state", entity: now, state }],
-    card,
-  });
-  const cards = [];
-  if (window.sunshine) cards.push(tile(window.sunshine, window.name));
-  else if (window.clearSky) cards.push(tile(window.clearSky, window.name));
-  if (window.sunshineToday)
-    cards.push(tile(window.sunshineToday, T.sunshineToday));
-  if (window.clearSkyToday)
-    cards.push(tile(window.clearSkyToday, T.clearSkyToday));
-  if (window.next) {
-    const next = tile(window.next, T.next);
-    // Without "until", the next sun also while it shines in
-    cards.push(window.until ? when("off", next) : next);
-  }
-  if (window.until)
-    cards.push(when("on", tile(window.until, T.until)));
-  if (window.openLimit)
-    cards.push(tile(window.openLimit, T.openLimit));
-  return { type: "grid", columns: 5, square: false, cards };
+/** A window card (sun-exposure-window-card.js): the window by its Sunshine. */
+function windowCard(window) {
+  return {
+    type: "custom:sun-exposure-window-card",
+    window: window.sunshine || window.clearSky,
+  };
 }
 
 const PAGES = [
@@ -256,8 +64,7 @@ const PAGES = [
     },
     path: "today",
     icon: "mdi:sun-clock",
-    card: (window) => (window.clearSky || window.sunshine) && sunToday(window),
-    rows: true,
+    card: (window) => (window.clearSky || window.sunshine) && windowCard(window),
     get empty() {
       return T.noWindows(T.addWindow);
     },
@@ -351,22 +158,19 @@ function groups(shown, by, order) {
 }
 
 /**
- * The sections of a page: one per group, with its heading.
- *
- * - Cards: as wide as the group's windows (up to the columns), so small
- *   groups sit side by side. Without groups, one section per window, so
- *   they flow into as many columns as fit.
- * - Rows: as wide as the page, one window per row.
+ * The sections of a page: one per group, with its heading, as wide as the
+ * group's windows (up to the columns), so small groups sit side by side.
+ * Without groups, one section per window, so they flow into as many
+ * columns as fit.
  */
-function sections(shown, columns, rows, by, order) {
-  const width = rows ? "full" : 12;
-  const sized = (card) => ({ ...card, grid_options: { columns: width } });
-  if (by === "none" && !rows) {
+function sections(shown, columns, by, order) {
+  const sized = (card) => ({ ...card, grid_options: { columns: 12 } });
+  if (by === "none") {
     return shown.map(([, card]) => ({ type: "grid", cards: [sized(card)] }));
   }
   return groups(shown, by, order).map((group) => ({
     type: "grid",
-    column_span: rows ? columns : Math.min(group.cards.length, columns),
+    column_span: Math.min(group.cards.length, columns),
     cards: [
       ...(group.heading ? [{ type: "heading", heading: group.heading }] : []),
       ...group.cards.map(sized),
@@ -386,7 +190,7 @@ function view(page, found, columns, by, order) {
     ...base,
     type: "sections",
     max_columns: columns,
-    sections: sections(shown, columns, page.rows, by, order),
+    sections: sections(shown, columns, by, order),
   };
 }
 
@@ -642,7 +446,7 @@ class SunExposureDashboardStrategy extends HTMLElement {
    * windowEntities.
    */
   static async generate(config, hass) {
-    T = (hass.language || "en").startsWith("de") ? TEXT.de : TEXT.en;
+    T = texts(hass);
     const entities = await hass.callWS({ type: "config/entity_registry/list" });
     const order = ORDER.includes(config.order) ? config.order : "sun";
     const found = windows(entities, hass, order);

@@ -316,16 +316,10 @@ keep working.
 
 To see all windows at once, go to **Settings → Dashboards → Add dashboard**,
 and pick **Sun Exposure** under *Community dashboards*. You don't need to write
-YAML or install custom cards. The dashboard has three pages for the windows,
+YAML or install anything else. The dashboard has three pages for the windows,
 and one per [sunshine detector](sunshine-detector.md#sunshine-detector):
 
-- **Today** (the first page): one row per window: whether the sun shines in
-  now (*Sunshine*) and how long it has today (*Sunshine today*), from the
-  [clear-sky sensors](#clear-sky-sensors-when-until-when-and-how-long) how long
-  it would today and when the sun comes next, or, while it shines in, until
-  when, and the [clear-sky open limit](#clear-sky-open-limit-how-far-the-sun-reaches-in).
-  Of the clear-sky sensors, only *Clear-sky sun today* is enabled by
-  default: enable the others you want to see, and the page shows them.
+- **Today** (the first page): a [window card](#the-window-card) per window.
 - **Views:** the [flat view](#preview-the-view-out-of-the-window) of every
   window and plant, sorted by name.
 - **Wide views:** their wide-angle views, and the sky charts.
@@ -375,6 +369,39 @@ strategy:
   group_by: area     # floor, area or none; by default as described above
   order: name        # sun (the default) or name; by name, each room's
                      # windows are together within a floor
+```
+
+### The window card
+
+One window in one card, on the *Today* page:
+
+- **The name**, the way the window faces (*SE 135°*) and whether the sun
+  shines in now: *Sun in*; *Clouds* while the clear sky would bring sun but
+  your [sunshine sensor](#combining-with-real-sunshine) says it doesn't; *No sun*.
+- **The view out of the window**, the [preview image](#preview-the-view-out-of-the-window).
+  Tap it to see it large, and to switch between the view and the wide view.
+  On a phone (a card narrower than 400 pixels) it folds away: tap *View out
+  of the window* to show it.
+- **Until when** the clear-sky sun shines in, or when it comes next (today or
+  tomorrow).
+- **A bar of today**, from sunrise to sunset: where the sun shone in (from the
+  history of *Sunshine*), where clouds kept it out, the clear-sky sun still
+  ahead (hatched), and a line for now.
+- **Sunshine today** of the *Clear-sky sun today* possible, and the
+  [open limit](#clear-sky-open-limit-how-far-the-sun-reaches-in), with a small
+  drawing of the window and how far a blind must come down.
+
+The times come from *Clear-sky sun*, so the *Clear-sky sun next* and *until*
+sensors needn't be enabled. Tap the name or a figure for its details.
+
+You can put the card on your own dashboards too: **Add card → Sun Exposure
+window**, and pick any entity of the window. In YAML:
+
+```yaml
+type: custom:sun-exposure-window-card
+window: binary_sensor.living_room_sunshine   # any entity of the window
+name: Living room    # optional: instead of the window's name
+picture: wide        # optional: view (the default), wide or none
 ```
 
 ## Calendar: when the sun will come
