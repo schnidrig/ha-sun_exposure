@@ -216,13 +216,14 @@ function view(page, found, columns, by, order) {
 const addSource = (entryId) => T.noSources(settingsPath(entryId));
 
 /**
- * The detector's own section: its card (its verdict and who decided, its
- * sunshine today, its fallbacks, the windows that follow it, the link to its
- * sources and settings).
+ * The detector's own section, across the page: its card (its verdict and
+ * who decided, its sunshine today, its fallbacks, the windows that follow
+ * it, the link to its sources and settings). The sources follow below.
  */
-function detectorSection(detector) {
+function detectorSection(detector, columns) {
   return {
     type: "grid",
+    column_span: columns,
     cards: [
       {
         type: "custom:sun-exposure-detector-card",
@@ -276,7 +277,7 @@ function detectorViews(found, columns) {
       type: "sections",
       max_columns: columns,
       sections: [
-        detectorSection(detector),
+        detectorSection(detector, columns),
         ...(sources.length
           ? sources
           : [

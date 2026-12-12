@@ -32,7 +32,13 @@ const SUN = "#f59e0b";
 
 const STYLE = `
   :host { display: block; }
-  ha-card { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  ha-card { padding: 16px; container-type: inline-size; }
+  .body { display: flex; flex-direction: column; gap: 14px; }
+  .side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  /* Across a wide page: the verdict on the left, fallbacks and windows on the right */
+  @container (min-width: 720px) {
+    .body { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 32px; align-items: start; }
+  }
   .head { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .name { min-width: 0; padding: 0; border: none; background: none; font: inherit;
     font-size: 16px; font-weight: 600; color: var(--primary-text-color); text-align: left;
@@ -170,11 +176,12 @@ class SunExposureDetectorCard extends HTMLElement {
       card.innerHTML = `<div class="warning">${escape(t.detectorCard.notADetector)}</div>`;
       return;
     }
-    card.innerHTML =
-      this._head(t) + this._why(t) + this._figures(t) + this._fallback(t) + this._windowsPart(t) +
-      (this._hass.user?.is_admin
-        ? `<button class="link" data-action="settings">${escape(t.detectorCard.settings)} ›</button>`
-        : "");
+    const link = this._hass.user?.is_admin
+      ? `<button class="link" data-action="settings">${escape(t.detectorCard.settings)} ›</button>`
+      : "";
+    card.innerHTML = `<div class="body">
+      <div class="side">${this._head(t) + this._why(t) + this._figures(t)}</div>
+      <div class="side">${this._fallback(t) + this._windowsPart(t) + link}</div></div>`;
   }
 
   _head(t) {
