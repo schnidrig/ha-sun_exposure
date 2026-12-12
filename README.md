@@ -159,8 +159,10 @@ Requires Home Assistant 2026.10 or later.
 Go to **Settings → Dashboards → Add dashboard** and pick **Sun Exposure** under
 *Community dashboards*: what the sun does at each window today, the views of
 all windows, and a page per sunshine detector, grouped by floor or room. No YAML,
-nothing else to install. Its window card also works on your own dashboards.
+nothing else to install. Its cards also work on your own dashboards.
 [More about the dashboard](docs/using-it.md#overview-dashboard).
+
+![The Today page of the dashboard in the evening. At the top: the sun below the horizon, sunrise tomorrow at 08:06, the sunshine detector unknown, the sun shining in 0 of 15 windows. Below on the left, the house from above with north up, today's sun path low in the south, and a dot for each window in the direction it faces. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, amber where the sun shone in today and pale where clouds kept it out. Then the window cards of the ground floor, Kitchen, Lounge Side and Study, each with its view, when the clear-sky sun comes next and a bar of today.](docs/dashboard-today.png)
 
 ## Documentation
 

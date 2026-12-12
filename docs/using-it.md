@@ -439,6 +439,8 @@ once (your browser remembers the choice). Each has the window's name, where
 it faces, whether the sun shines in, and until when the clear-sky sun shines
 in or when it comes next. Tap a picture to see it large.
 
+![The Views page: View and Wide view at the top, View chosen. Under the heading Ground Floor, tiles three to a row: Kitchen facing NE 61°, Lounge Side and Study facing SE 151°, Guest Room and Living Room facing S, Dining Room facing SW. Each has its name, the facing, a No sun chip, the flat view out of the window with today's sun path, and when the clear-sky sun comes next tomorrow.](dashboard-views.png)
+
 On your own dashboards (**Add card → Sun Exposure views**):
 
 ```yaml
