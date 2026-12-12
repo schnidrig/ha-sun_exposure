@@ -5,30 +5,43 @@
  *   detector: binary_sensor.sunshine   # the detector's binary sensor
  *
  * Shows whether the detector sees sunshine and who decided: the source and
- * its clear-sky index against its threshold, or the fallback sensor; how
- * long the sun has shone today, of how long it was above the horizon; the
- * fallback sensors; the windows whose Sunshine follows it (lit while the
+ * its clear-sky index against its threshold, or the fallback sensor; a day,
+ * today or an earlier one picked with ‹ ›: when it saw sunshine, and how long
+ * of how long the sun was above the horizon; the fallback sensors; the windows whose Sunshine follows it (lit while the
  * sun shines in); and, for administrators, a link to its sources and
  * settings. The sources have cards of their own
- * (sun-exposure-source-card.js).
+ * (sun-exposure-source-card.js); they show the day this card shows.
  */
 
 const VERSION = new URL(import.meta.url).search;
 const {
   DOMAIN,
+  NAV_STYLE,
   allWindows,
+  dayNav,
+  daylight,
   escape,
   findDetector,
   fire,
+  formatTime,
   navigate,
+  nextDay,
+  onDayShown,
+  onIntervals,
   settingsPath,
+  shownDay,
   startOfDay,
+  stepDay,
   sunTimes,
   texts,
+  unknownIntervals,
 } = await import(`./sun-exposure-common.js${VERSION}`);
 
 const CARD = "sun-exposure-detector-card";
 const SUN = "#f59e0b";
+const TICK = 60 * 1000;
+const REFRESH = 5 * 60 * 1000;
+const THROTTLE = 20 * 1000;
 
 const STYLE = `
   :host { display: block; }
@@ -59,6 +72,22 @@ const STYLE = `
   .figure .label { font-size: 11px; color: var(--secondary-text-color); }
   .figure .value { font-size: 15px; font-weight: 600; }
   .part { display: flex; flex-direction: column; gap: 6px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-wrap: wrap; margin-left: -4px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px;
+    color: var(--secondary-text-color); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .seg { position: static; width: 18px; height: 10px; border-radius: 3px; }
+  .bar { height: 22px; position: relative; border-radius: 6px; overflow: hidden;
+    background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent); }
+  .seg { position: absolute; top: 0; bottom: 0; }
+  .seg.sun { background: ${SUN}; }
+  .seg.unknown { background: repeating-linear-gradient(135deg,
+    color-mix(in srgb, var(--secondary-text-color) 30%, transparent) 0 4px, transparent 4px 7px); }
+  .now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--primary-text-color); }
+  .ticks { position: relative; height: 14px; font-size: 11px; color: var(--secondary-text-color); }
+  .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  ${NAV_STYLE}
   .title { font-size: 13px; font-weight: 600; }
   .note { padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--divider-color);
     font-size: 13px; color: var(--secondary-text-color); }
@@ -98,8 +127,83 @@ class SunExposureDetectorCard extends HTMLElement {
   }
 
   set hass(hass) {
+    const sensor = this._detector?.sensor;
+    const changed = this._hass && sensor && hass.states[sensor] !== this._hass.states[sensor];
     this._hass = hass;
     if (this._detector === undefined && !this._finding) this._find();
+    if (changed && this._isToday()) this._load();
+    this._render();
+  }
+
+  connectedCallback() {
+    this._tick = setInterval(() => {
+      this._seen = null;
+      this._render();
+      if (this._isToday() && Date.now() - (this._loaded ?? 0) >= REFRESH) this._load(true);
+    }, TICK);
+    this._listen();
+  }
+
+  disconnectedCallback() {
+    clearInterval(this._tick);
+    this._unlisten?.();
+    this._unlisten = null;
+  }
+
+  /** Follow the day its source cards pick. */
+  _listen() {
+    this._unlisten?.();
+    this._unlisten = null;
+    const key = this._detector?.entryId;
+    if (!key || !this.isConnected) return;
+    this._unlisten = onDayShown(key, () => {
+      this._seen = null;
+      this._render();
+      this._load(true);
+    });
+  }
+
+  /** The midnight of the day shown. */
+  _day() {
+    return shownDay(this._hass, this._detector?.entryId);
+  }
+
+  _isToday() {
+    return this._hass && this._day() === startOfDay(this._hass).getTime();
+  }
+
+  /** When the detector saw sunshine on the day shown, and when it was unknown. */
+  async _load(force = false) {
+    const hass = this._hass;
+    const d = this._detector;
+    if (!hass || !d) return;
+    const now = Date.now();
+    if (!force && now - (this._loaded ?? 0) < THROTTLE) return;
+    this._loaded = now;
+    const day = this._day();
+    const end = Math.min(nextDay(hass, day), now);
+    let history = null;
+    try {
+      const result = await hass.callWS({
+        type: "history/history_during_period",
+        start_time: new Date(day).toISOString(),
+        end_time: new Date(end).toISOString(),
+        entity_ids: [d.sensor],
+        minimal_response: true,
+        no_attributes: true,
+        significant_changes_only: false,
+      });
+      const list = result?.[d.sensor] ?? [];
+      history = list.length
+        ? { day, end, sun: onIntervals(list, end), unknown: unknownIntervals(list, end) }
+        : { day, end, empty: true };
+    } catch (err) {
+      console.error(`${CARD}: the history of ${d.sensor} failed`, err);
+    }
+    // A later click may have picked another day meanwhile
+    if (day !== this._day()) return;
+    this._history = history;
+    this._seen = null;
     this._render();
   }
 
@@ -122,7 +226,9 @@ class SunExposureDetectorCard extends HTMLElement {
     }
     this._finding = false;
     this._seen = null;
+    this._listen();
     this._render();
+    this._load(true);
   }
 
   /** The states this card shows: it renders again only when one changes. */
@@ -156,7 +262,14 @@ class SunExposureDetectorCard extends HTMLElement {
       this.shadowRoot.addEventListener("click", (ev) => this._click(ev));
     }
     const states = this._states();
-    const key = [this._hass.language, this._detector, this._windows, this._hass.user?.is_admin];
+    const key = [
+      this._hass.language,
+      this._detector,
+      this._windows,
+      this._hass.user?.is_admin,
+      this._history,
+      this._detector ? this._day() : null,
+    ];
     if (
       this._seen &&
       this._seen.key.every((k, i) => k === key[i]) &&
@@ -180,7 +293,7 @@ class SunExposureDetectorCard extends HTMLElement {
       ? `<button class="link" data-action="settings">${escape(t.detectorCard.settings)} ›</button>`
       : "";
     card.innerHTML = `<div class="body">
-      <div class="side">${this._head(t) + this._why(t) + this._figures(t)}</div>
+      <div class="side">${this._head(t) + this._why(t) + this._dayPart(t)}</div>
       <div class="side">${this._fallback(t) + this._windowsPart(t) + link}</div></div>`;
   }
 
@@ -235,26 +348,69 @@ class SunExposureDetectorCard extends HTMLElement {
     return `<p class="why">${escape(c.noneCanTell)}${why.length ? `: ${why.join(", ")}` : ""}.</p>`;
   }
 
-  /** Sunshine today, and how long the sun is above the horizon today. */
-  _figures(t) {
+  /**
+   * The day shown, ‹ Today ›: a lane from the hour before sunrise to the hour
+   * after sunset, lit while the detector saw sunshine; then how long that
+   * was, of how long the sun was above the horizon.
+   */
+  _dayPart(t) {
+    const hass = this._hass;
+    const c = t.detectorCard;
+    const day = this._day();
+    const today = startOfDay(hass).getTime();
+    const h = this._history?.day === day ? this._history : null;
+    const head = `<div class="row">${dayNav(hass, t, day)}<div class="legend">
+      <span><span class="seg sun"></span>${escape(c.sunshine)}</span>
+      <span><span class="seg unknown"></span>${escape(c.unknownLegend)}</span></div></div>`;
+    if (h?.empty) return `<div class="part">${head}<div class="note">${escape(c.noHistory)}</div></div>`;
+    const now = Date.now();
+    const [from, to] = daylight(hass, day);
+    const pct = (at) => ((Math.min(Math.max(at, from), to) - from) / (to - from)) * 100;
+    const segs = (list, kind) =>
+      (list ?? [])
+        .filter((p) => p.to > from && p.from < to)
+        .map((p) => `<div class="seg ${kind}" style="left: ${pct(p.from)}%; width: ${pct(p.to) - pct(p.from)}%"></div>`)
+        .join("");
+    const nowLine =
+      day === today && now > from && now < to ? `<div class="now" style="left: ${pct(now)}%"></div>` : "";
+    const step = (to - from) / 3600000 > 12 ? 3 : 2;
+    const ticks = [];
+    for (let at = from; at <= to; at += step * 3600000) {
+      const left = pct(at);
+      if (left > 3 && left < 97) {
+        ticks.push(`<span style="left: ${left}%">${escape(formatTime(hass, new Date(at)))}</span>`);
+      }
+    }
+    const lane = `<div class="bar" role="img" aria-label="${escape(c.sunshine)}">${
+      h ? segs(h.unknown, "unknown") + segs(h.sun, "sun") : ""
+    }${nowLine}</div><div class="ticks">${ticks.join("")}</div>`;
+    return `<div class="part">${head}${lane}${this._figures(t, day, h)}</div>`;
+  }
+
+  /** How long the detector saw sunshine on the day, and how long the sun was above the horizon. */
+  _figures(t, day, h) {
     const hass = this._hass;
     const d = this._detector;
     const c = t.detectorCard;
+    const language = hass.locale?.language || hass.language;
+    const hours = (ms) =>
+      `${(ms / 3600000).toLocaleString(language, { maximumFractionDigits: 1 })} h`;
     const figures = [];
+    // Today the detector's own sensor says; an earlier day, its history
     const today = d.today ? hass.states[d.today] : null;
-    if (usable(today)) {
+    if (day === startOfDay(hass).getTime() && usable(today)) {
       figures.push(`<button class="figure" data-action="more-info" data-entity="${escape(d.today)}">
-        <div class="label">${escape(c.sunshineToday)}</div>
+        <div class="label">${escape(c.sunshine)}</div>
         <div class="value">${escape(hass.formatEntityState(today))}</div></button>`);
+    } else if (h) {
+      const shone = h.sun.reduce((sum, p) => sum + (p.to - p.from), 0);
+      figures.push(`<div class="figure"><div class="label">${escape(c.sunshine)}</div>
+        <div class="value">${escape(hours(shone))}</div></div>`);
     }
-    const { rise, set } = sunTimes(hass, startOfDay(hass).getTime());
+    const { rise, set } = sunTimes(hass, day);
     if (rise && set && set > rise) {
-      const minutes = Math.round((set - rise) / 60000);
-      const hours = (minutes / 60).toLocaleString(hass.locale?.language || hass.language, {
-        maximumFractionDigits: 1,
-      });
       figures.push(`<div class="figure"><div class="label">${escape(c.daylight)}</div>
-        <div class="value">${escape(hours)} h</div></div>`);
+        <div class="value">${escape(hours(Math.round((set - rise) / 60000) * 60000))}</div></div>`);
     }
     return figures.length ? `<div class="figures">${figures.join("")}</div>` : "";
   }
@@ -297,7 +453,9 @@ class SunExposureDetectorCard extends HTMLElement {
   _click(ev) {
     const button = ev.target.closest?.("[data-action]");
     if (!button || !this._detector) return;
-    if (button.dataset.action === "more-info") {
+    if (button.dataset.action === "previous" || button.dataset.action === "next") {
+      stepDay(this._hass, this._detector.entryId, button.dataset.action);
+    } else if (button.dataset.action === "more-info") {
       fire(this, "hass-more-info", { entityId: button.dataset.entity });
     } else if (button.dataset.action === "settings") {
       navigate(settingsPath(this._detector.entryId));

@@ -7,9 +7,10 @@
  *   name: Roof                            # optional, else the device's name
  *
  * Shows its verdict, where it faces; its clear-sky index on a bar with its
- * thresholds; today's measurements against what it would measure under a
+ * thresholds; a day's measurements against what it would measure under a
  * clear sky, with the hours it can't tell greyed and the ones it saw
- * sunshine marked; what it measures now, its calibration, and a
+ * sunshine marked (today, or an earlier day picked with ‹ ›, in step with
+ * its detector's card and the cards of its other sources); what it measures now, its calibration, and a
  * Recalibrate button; and at the bottom the picture of its view, if it has
  * one (folded away on a phone, as on the window card). The thresholds and the facing are attributes
  * of its Sunshine binary sensor.
@@ -18,15 +19,21 @@
 const VERSION = new URL(import.meta.url).search;
 const {
   DOMAIN,
+  NAV_STYLE,
   compassIndex,
+  dayNav,
   daylight,
   dayOf,
   escape,
   findSource,
   fire,
   formatTime,
+  nextDay,
+  onDayShown,
   onIntervals,
+  shownDay,
   startOfDay,
+  stepDay,
   texts,
   timeZone,
 } = await import(`./sun-exposure-common.js${VERSION}`);
@@ -71,10 +78,13 @@ const STYLE = `
   .unfold .more { margin-left: auto; color: var(--secondary-text-color); }
   .note { margin: -8px 0 0; font-size: 12px; color: var(--secondary-text-color); }
   .part { display: flex; flex-direction: column; gap: 6px; }
-  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px;
     font-size: 13px; }
   .row .title { font-weight: 600; }
-  .row .aside { color: var(--secondary-text-color); font-size: 12px; }
+  .row .nav { margin: -6px -4px -6px 0; }
+  .empty { padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--divider-color);
+    font-size: 13px; color: var(--secondary-text-color); }
+  ${NAV_STYLE}
   .index { position: relative; height: 22px; border-radius: 6px; overflow: hidden; }
   .index .fill { position: absolute; top: 0; bottom: 0; left: 0;
     background: color-mix(in srgb, #d97706 55%, transparent); }
@@ -163,7 +173,7 @@ class SunExposureSourceCard extends HTMLElement {
     const changed = this._hass && sunshine && hass.states[sunshine] !== this._hass.states[sunshine];
     this._hass = hass;
     if (this._source === undefined && !this._finding) this._find();
-    if (changed) this._load();
+    if (changed && this._isToday()) this._load();
     this._render();
   }
 
@@ -179,8 +189,9 @@ class SunExposureSourceCard extends HTMLElement {
     this._tick = setInterval(() => {
       this._seen = null;
       this._render();
-      if (Date.now() - this._loaded >= REFRESH) this._load(true);
+      if (this._isToday() && Date.now() - this._loaded >= REFRESH) this._load(true);
     }, TICK);
+    this._listen();
     this._phone = window.matchMedia(PHONE);
     this._onPhone = () => {
       this._narrow = this._phone.matches;
@@ -193,6 +204,35 @@ class SunExposureSourceCard extends HTMLElement {
   disconnectedCallback() {
     clearInterval(this._tick);
     this._phone?.removeEventListener("change", this._onPhone);
+    this._unlisten?.();
+    this._unlisten = null;
+  }
+
+  /** The key of its detector: the cards of a detector show the same day. */
+  _key() {
+    return this._source?.detector?.entryId;
+  }
+
+  /** Follow the day its detector's cards pick. */
+  _listen() {
+    this._unlisten?.();
+    this._unlisten = null;
+    const key = this._key();
+    if (!key || !this.isConnected) return;
+    this._unlisten = onDayShown(key, () => {
+      this._seen = null;
+      this._render();
+      this._load(true);
+    });
+  }
+
+  /** The midnight of the day shown. */
+  _day() {
+    return shownDay(this._hass, this._key());
+  }
+
+  _isToday() {
+    return this._hass && this._day() === startOfDay(this._hass).getTime();
   }
 
   async _find() {
@@ -205,6 +245,7 @@ class SunExposureSourceCard extends HTMLElement {
     }
     this._finding = false;
     this._seen = null;
+    this._listen();
     this._render();
     this._load(true);
   }
@@ -219,7 +260,7 @@ class SunExposureSourceCard extends HTMLElement {
     };
   }
 
-  /** Today's measurements, clear-sky values and verdicts, from the history. */
+  /** The day's measurements, clear-sky values and verdicts, from the history. */
   async _load(force = false) {
     const hass = this._hass;
     const { sunshine, sensor, expected } = this._entities();
@@ -227,8 +268,9 @@ class SunExposureSourceCard extends HTMLElement {
     const now = Date.now();
     if (!force && now - this._loaded < THROTTLE) return;
     this._loaded = now;
-    const day = startOfDay(hass);
-    const period = { start_time: day.toISOString(), end_time: new Date(now).toISOString() };
+    const day = this._day();
+    const end = Math.min(nextDay(hass, day), now);
+    const period = { start_time: new Date(day).toISOString(), end_time: new Date(end).toISOString() };
     try {
       const [values, verdicts] = await Promise.all([
         hass.callWS({
@@ -262,16 +304,20 @@ class SunExposureSourceCard extends HTMLElement {
           limited = { at, limitation };
         }
       }
-      if (limited) cantTell.push({ from: limited.at, to: now });
+      if (limited) cantTell.push({ from: limited.at, to: end });
+      // A later click may have picked another day meanwhile
+      if (day !== this._day()) return;
       this._history = {
-        day: day.getTime(),
+        day,
+        end,
         measured: sensor ? series(values?.[sensor], unit(sensor)) : [],
         clearSky: expected ? series(values?.[expected], unit(expected)) : [],
-        sun: onIntervals(list, now),
+        sun: onIntervals(list, end),
         cantTell,
       };
     } catch (err) {
-      this._history = null;
+      if (day !== this._day()) return;
+      this._history = { day, end, measured: [], clearSky: [], sun: [], cantTell: [] };
     }
     this._seen = null;
     this._render();
@@ -308,7 +354,15 @@ class SunExposureSourceCard extends HTMLElement {
       });
     }
     const states = this._states();
-    const key = [this._hass.language, this._source, this._history, this._narrow, this._unfolded, this._dialog];
+    const key = [
+      this._hass.language,
+      this._source,
+      this._history,
+      this._narrow,
+      this._unfolded,
+      this._dialog,
+      this._source ? this._day() : null,
+    ];
     if (
       this._seen &&
       this._seen.key.every((k, i) => k === key[i]) &&
@@ -429,17 +483,25 @@ class SunExposureSourceCard extends HTMLElement {
   }
 
   /**
-   * Today from the hour before sunrise to the hour after sunset: what it
-   * measured, what it would under a clear sky, the hours it couldn't tell
-   * greyed, the ones it saw sunshine as a strip along the bottom, and now.
+   * The day shown, ‹ Today ›, from the hour before sunrise to the hour after
+   * sunset: what it measured, what it would under a clear sky, the hours it
+   * couldn't tell greyed, the ones it saw sunshine as a strip along the
+   * bottom, and now.
    */
   _chart(t) {
     const hass = this._hass;
-    const h = this._history;
-    const day = startOfDay(hass).getTime();
-    if (!h || h.day !== day || (!h.measured.length && !h.clearSky.length)) return "";
+    const day = this._day();
+    const h = this._history?.day === day ? this._history : null;
     const c = t.sourceCard;
-    const now = Date.now();
+    if (!this._entities().sunshine) return "";
+    const row = `<div class="row"><span class="title">${escape(c.chart)}</span>${dayNav(hass, t, day)}</div>`;
+    // Not loaded yet: keep the space, so the card doesn't jump
+    if (!h) return `<div class="part">${row}<div class="chart"></div></div>`;
+    if (!h.measured.length && !h.clearSky.length) {
+      return `<div class="part">${row}<div class="empty">${escape(t.detectorCard.noHistory)}</div></div>`;
+    }
+    const today = day === startOfDay(hass).getTime();
+    const now = today ? Date.now() : h.end;
     const [from, to] = daylight(hass, day);
     const W = 600;
     const H = 140;
@@ -483,7 +545,7 @@ class SunExposureSourceCard extends HTMLElement {
         stroke-dasharray="5 4" vector-effect="non-scaling-stroke"></path>
       <path d="${path(h.measured)}" fill="none" stroke="#d97706" stroke-width="2.5"
         vector-effect="non-scaling-stroke"></path>
-      ${now > from && now < to
+      ${today && now > from && now < to
         ? `<line x1="${x(now)}" y1="0" x2="${x(now)}" y2="${H}" stroke="var(--primary-text-color)"
             stroke-width="2" vector-effect="non-scaling-stroke"></line>`
         : ""}
@@ -513,9 +575,7 @@ class SunExposureSourceCard extends HTMLElement {
       `<span><i style="width: 14px; height: 10px; background: ${grey}; border: 1px solid var(--divider-color)"></i>${escape(c.cantTellLegend)}</span>`,
       `<span><i style="width: 14px; height: 5px; background: ${SUN}"></i>${escape(c.sawSun)}</span>`,
     ];
-    return `<div class="part">
-      <div class="row"><span class="title">${escape(c.chart)}</span>
-        <span class="aside">${escape(texts(hass).dayCard.today)}, ${escape(formatTime(hass, new Date(from)))}–${escape(formatTime(hass, new Date(to)))}</span></div>
+    return `<div class="part">${row}
       <div class="chart" role="img" aria-label="${escape(c.chart)}"><span class="max">${escape(top)}</span>${svg}</div>
       <div class="ticks">${ticks.join("")}</div>
       <div class="legend">${legend.join("")}</div></div>`;
@@ -610,6 +670,10 @@ class SunExposureSourceCard extends HTMLElement {
     const button = ev.target.closest?.("[data-action]");
     if (!button || !this._source) return;
     switch (button.dataset.action) {
+      case "previous":
+      case "next":
+        if (this._key()) stepDay(this._hass, this._key(), button.dataset.action);
+        break;
       case "more-info":
         fire(this, "hass-more-info", { entityId: button.dataset.entity });
         break;

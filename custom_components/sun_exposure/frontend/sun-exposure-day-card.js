@@ -22,6 +22,7 @@
 const VERSION = new URL(import.meta.url).search;
 const {
   cardWindows,
+  dayLabel,
   daylight,
   detectorSensors,
   escape,
@@ -33,7 +34,6 @@ const {
   previousDay,
   startOfDay,
   texts,
-  timeZone,
   windowsEditor,
 } = await import(`./sun-exposure-common.js${VERSION}`);
 
@@ -236,20 +236,6 @@ class SunExposureDayCard extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${this._body(t)}</ha-card>`;
   }
 
-  _dayLabel(t, day) {
-    const hass = this._hass;
-    const today = startOfDay(hass).getTime();
-    if (day === today) return t.dayCard.today;
-    if (day === previousDay(hass, today)) return t.dayCard.yesterday;
-    if (day === nextDay(hass, today)) return t.dayCard.tomorrow;
-    return new Intl.DateTimeFormat(hass.locale?.language || hass.language || "en", {
-      weekday: "short",
-      day: "numeric",
-      month: "numeric",
-      timeZone: timeZone(hass),
-    }).format(new Date(day + 12 * 3600000));
-  }
-
   _body(t) {
     const d = t.dayCard;
     const hass = this._hass;
@@ -258,7 +244,7 @@ class SunExposureDayCard extends HTMLElement {
     const head = `<div class="head">
       <button data-action="previous" aria-label="${escape(d.previous)}" title="${escape(d.previous)}">
         <ha-icon icon="mdi:chevron-left"></ha-icon></button>
-      <span class="day">${escape(this._dayLabel(t, day))}</span>
+      <span class="day">${escape(dayLabel(hass, t, day))}</span>
       <button data-action="next" aria-label="${escape(d.next)}" title="${escape(d.next)}"
         ${day > today ? "disabled" : ""}><ha-icon icon="mdi:chevron-right"></ha-icon></button>
       ${this._narrow ? "" : `<span class="order">${escape(d.order)}</span>`}</div>`;

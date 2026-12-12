@@ -90,7 +90,9 @@ export const TEXT = {
         `clouds below ${off} after ${offDelay} min)`,
       byFallback: (name) => `No source can tell; the fallback ${name} decides.`,
       noneCanTell: "No source can tell now",
-      sunshineToday: "Sunshine today",
+      sunshine: "Sunshine",
+      unknownLegend: "Unknown",
+      noHistory: "No history for this day.",
       daylight: "Sun above the horizon",
       fallback: "When no source can tell",
       noFallback: "No fallback sensors: the detector is unknown then.",
@@ -102,7 +104,7 @@ export const TEXT = {
       detector: "Sunshine detector",
       pickerName: "Sun Exposure detector",
       pickerDescription:
-        "A sunshine detector: its verdict and who decided, its sunshine today, " +
+        "A sunshine detector: its verdict and who decided, its sunshine by day, " +
         "its fallbacks and the windows that follow it.",
     },
     // The source card
@@ -148,7 +150,7 @@ export const TEXT = {
       pickerName: "Sun Exposure source",
       pickerDescription:
         "A PV string or light sensor of a sunshine detector: its verdict, the " +
-        "clear-sky index with its thresholds, today's measurements against a " +
+        "clear-sky index with its thresholds, a day's measurements against a " +
         "clear sky, its calibration and its view.",
     },
     // The window card
@@ -265,7 +267,9 @@ export const TEXT = {
         `Wolken unter ${off} nach ${offDelay} min)`,
       byFallback: (name) => `Keine Quelle kann es sagen; es entscheidet ${name}.`,
       noneCanTell: "Jetzt kann keine Quelle es sagen",
-      sunshineToday: "Sonnenschein heute",
+      sunshine: "Sonnenschein",
+      unknownLegend: "Unbekannt",
+      noHistory: "Für diesen Tag gibt es keinen Verlauf.",
       daylight: "Sonne über dem Horizont",
       fallback: "Wenn keine Quelle es sagen kann",
       noFallback: "Keine Ersatzsensoren: der Detektor ist dann unbekannt.",
@@ -278,7 +282,7 @@ export const TEXT = {
       pickerName: "Sun-Exposure-Detektor",
       pickerDescription:
         "Ein Sonnenschein-Detektor: was er sagt und wer entschied, sein " +
-        "Sonnenschein heute, seine Ersatzsensoren und die Fenster, die ihm folgen.",
+        "Sonnenschein Tag für Tag, seine Ersatzsensoren und die Fenster, die ihm folgen.",
     },
     // The source card
     sourceCard: {
@@ -323,7 +327,7 @@ export const TEXT = {
       pickerName: "Sun-Exposure-Quelle",
       pickerDescription:
         "Ein PV-String oder Lichtsensor eines Sonnenschein-Detektors: was er sagt, " +
-        "der Klarhimmel-Index mit den Schwellen, die Messung heute gegen klaren " +
+        "der Klarhimmel-Index mit den Schwellen, die Messung eines Tages gegen klaren " +
         "Himmel, die Kalibrierung und seine Sicht.",
     },
     // The window card
@@ -876,6 +880,93 @@ export function nextDay(hass, day) {
 /** Midnight of the day before midnight day. */
 export function previousDay(hass, day) {
   return startOfDay(hass, new Date(day - 12 * 3600000)).getTime();
+}
+
+/** A day as Today, Yesterday, Tomorrow or a short date ("Mon 8.12."). */
+export function dayLabel(hass, t, day) {
+  const today = startOfDay(hass).getTime();
+  if (day === today) return t.dayCard.today;
+  if (day === previousDay(hass, today)) return t.dayCard.yesterday;
+  if (day === nextDay(hass, today)) return t.dayCard.tomorrow;
+  return new Intl.DateTimeFormat(hass.locale?.language || hass.language || "en", {
+    weekday: "short",
+    day: "numeric",
+    month: "numeric",
+    timeZone: timeZone(hass),
+  }).format(new Date(day + 12 * 3600000));
+}
+
+/*
+ * The day the cards of a detector show (the detector card and its sources'
+ * cards), so they stay in step: midnight in ms, or none for today. Kept for
+ * the page's life; each card listens for DAY_EVENT.
+ */
+const DAY_EVENT = "sun-exposure-detector-day";
+const shownDays = new Map();
+
+/** The midnight of the day the cards of a detector show; today unless picked. */
+export function shownDay(hass, key) {
+  const today = startOfDay(hass).getTime();
+  const day = shownDays.get(key);
+  return day !== undefined && day < today ? day : today;
+}
+
+/** Show another day on the cards of a detector: after a click on dayNav's buttons. */
+export function stepDay(hass, key, action) {
+  const today = startOfDay(hass).getTime();
+  const day = shownDay(hass, key);
+  const next = action === "previous" ? previousDay(hass, day) : nextDay(hass, day);
+  if (next >= today) shownDays.delete(key);
+  else shownDays.set(key, next);
+  window.dispatchEvent(new CustomEvent(DAY_EVENT, { detail: { key } }));
+}
+
+/** Call handler when the cards of a detector are to show another day; returns the unsubscribe. */
+export function onDayShown(key, handler) {
+  const listener = (ev) => {
+    if (ev.detail?.key === key) handler();
+  };
+  window.addEventListener(DAY_EVENT, listener);
+  return () => window.removeEventListener(DAY_EVENT, listener);
+}
+
+/** ‹ Today ›: no day after today, these cards show what was measured. */
+export function dayNav(hass, t, day) {
+  const d = t.dayCard;
+  const today = startOfDay(hass).getTime();
+  return `<span class="nav">
+    <button data-action="previous" aria-label="${escape(d.previous)}" title="${escape(d.previous)}">
+      <ha-icon icon="mdi:chevron-left"></ha-icon></button>
+    <span class="day">${escape(dayLabel(hass, t, day))}</span>
+    <button data-action="next" aria-label="${escape(d.next)}" title="${escape(d.next)}"
+      ${day >= today ? "disabled" : ""}><ha-icon icon="mdi:chevron-right"></ha-icon></button></span>`;
+}
+
+/** The style of dayNav. */
+export const NAV_STYLE = `
+  .nav { display: inline-flex; align-items: center; gap: 2px; }
+  .nav button { display: flex; align-items: center; justify-content: center; min-width: 28px;
+    height: 28px; padding: 0 4px; border: none; border-radius: 8px; background: none;
+    color: var(--primary-text-color); font: inherit; cursor: pointer; }
+  .nav button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }
+  .nav button:disabled { opacity: 0.3; cursor: default; }
+  .nav ha-icon { --mdc-icon-size: 20px; }
+  .nav .day { font-size: 13px; font-weight: 600; padding: 0 2px; min-width: 4.5em; text-align: center; }
+`;
+
+/** The times a history list (compressed states) was unknown or unavailable, as [{from, to}]. */
+export function unknownIntervals(list, until) {
+  const out = [];
+  const entries = (list ?? [])
+    .map((e) => ({ state: e.s, at: (e.lu ?? e.lc ?? 0) * 1000 }))
+    .sort((a, b) => a.at - b.at);
+  entries.forEach((e, i) => {
+    if (e.state !== "unknown" && e.state !== "unavailable") return;
+    const end = i + 1 < entries.length ? entries[i + 1].at : until;
+    if (end > e.at) out.push({ from: e.at, to: end });
+  });
+  return out;
 }
 
 /** One of the eight compass directions, as an index 0 (north) to 7. */

@@ -464,18 +464,23 @@ The page of a [sunshine detector](sunshine-detector.md#sunshine-detector):
 - **The detector:** whether it sees sunshine, and who decided: the source,
   with its clear-sky index and its thresholds ("clear-sky index 82 %
   (sunshine from 65 % after 3 min, clouds below 50 % after 5 min)"), or the
-  fallback sensor; why no source can tell, if none can. How long the sun has
-  shone today, of how long it was above the horizon. The fallback sensors, in
-  their order, and the windows that follow the detector, lit while the sun
-  shines in. For administrators, **Sources and settings** opens the detector
+  fallback sensor; why no source can tell, if none can. A day, from the hour
+  before sunrise to the hour after sunset: when the detector saw sunshine,
+  hatched where it was unknown, and how long the sun shone, of how long it
+  was above the horizon. **‹ ›** go back to earlier days, as far as the
+  history goes; there is no tomorrow, these are measurements. The fallback
+  sensors, in their order, and the windows that follow the detector, lit
+  while the sun shines in. For administrators, **Sources and settings** opens the detector
   on the integration page (its sources, *Add PV string*, *Add light sensor*).
 - **Each source:** its own verdict, what it is and where it faces ("PV · SE
   151° · 35°"), and why it can't tell, if it can't. Its clear-sky index on a
-  bar, with the off and on thresholds. Today's measurements against what it
-  would measure under a clear sky, from the hour before sunrise to the hour
-  after sunset: grey where it couldn't tell, a strip along the bottom where it
-  saw sunshine. What it measures now, its calibration (the value in use,
-  *your own* if you overrode it), when it calibrated, and **Recalibrate**.
+  bar, with the off and on thresholds. The day's measurements against what
+  it would measure under a clear sky, from the hour before sunrise to the
+  hour after sunset: grey where it couldn't tell, a strip along the bottom
+  where it saw sunshine. It shows the day the detector card shows, and its
+  own **‹ ›** move the detector card and the other sources along with it.
+  What it measures now, its calibration (the value in use, *your own* if you
+  overrode it), when it calibrated, and **Recalibrate**.
   At the bottom, the picture of its view, if it has one, with today's sun
   path (tap to enlarge; on a phone it folds away as on the window card).
 
