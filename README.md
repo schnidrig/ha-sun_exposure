@@ -162,7 +162,7 @@ all windows, and a page per sunshine detector, grouped by floor or room. No YAML
 nothing else to install. Its cards also work on your own dashboards.
 [More about the dashboard](docs/using-it.md#overview-dashboard).
 
-![The Today page of the dashboard in the evening. At the top: the sun below the horizon, sunrise tomorrow at 08:06, the sunshine detector unknown, the sun shining in 0 of 15 windows. Below on the left, the house from above with north up, today's sun path low in the south, and a dot for each window in the direction it faces. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, amber where the sun shone in today and pale where clouds kept it out. Then the window cards of the ground floor, Kitchen, Lounge Side and Study, each with its view, when the clear-sky sun comes next and a bar of today.](docs/dashboard-today.png)
+![The Today page of the dashboard at noon. At the top: the sun 19° high in the south, sunrise at 08:06 and sunset at 16:36, the sunshine detector sunny, the sun shining in 5 of 13 windows. Below on the left, the house from above with north up, turned to its walls, today's sun path low in the south with the sun on it, and a dot for each window in the direction it faces, filled where the sun shines in. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, amber where the sun shone in this morning and hatched where the clear-sky sun is still ahead this afternoon. Then the window cards of the ground floor, Kitchen, Lounge Side and Study, each with its view, when the clear-sky sun comes next or until when it stays, and a bar of today.](docs/dashboard-today.png)
 
 ## Documentation
 

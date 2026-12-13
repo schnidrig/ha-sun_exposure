@@ -444,7 +444,7 @@ once (your browser remembers the choice). Each has the window's name, where
 it faces, whether the sun shines in, and until when the clear-sky sun shines
 in or when it comes next. Tap a picture to see it large.
 
-![The Views page: View and Wide view at the top, View chosen. Under the heading Ground Floor, tiles three to a row: Kitchen facing NE 61°, Lounge Side and Study facing SE 151°, Guest Room and Living Room facing S, Dining Room facing SW. Each has its name, the facing, a No sun chip, the flat view out of the window with today's sun path, and when the clear-sky sun comes next tomorrow.](dashboard-views.png)
+![The Views page: View and Wide view at the top, View chosen. Under the heading Ground Floor, tiles three to a row: Kitchen facing NE 61°, Lounge Side and Study facing SE 151°, then Dining Room, Lounge Door and Lounge Front facing SW 241°; under 1st Floor, Bathroom, Bedroom 1 and Bedroom 2. Each has its name, the facing, a chip that says Sun in or No sun, the flat view out of the window with today's sun path and the sun on it, and when the clear-sky sun comes next or until when it stays.](dashboard-views.png)
 
 On your own dashboards (**Add card → Sun Exposure views**):
 
@@ -483,6 +483,8 @@ The page of a [sunshine detector](sunshine-detector.md#sunshine-detector):
   overrode it), when it calibrated, and **Recalibrate**.
   At the bottom, the picture of its view, if it has one, with today's sun
   path (tap to enlarge; on a phone it folds away as on the window card).
+
+![The page of the sunshine detector at noon. The detector card: Sunshine is sunny, decided by PV String 1 with its clear-sky index and thresholds; Today, with a lane that is hatched early in the morning and amber from just before ten until now; 2 h 30 min of sunshine of 8.5 h with the sun above the horizon. On the right, no fallback sensors, no window following it, and the link to its sources and settings. Below, the card of the source Balcony Light, a light sensor facing W 270°: it can't tell now because the sun is not on it; its clear-sky index on a bar with the off and on thresholds; today's measurements against a clear sky, greyed while it can't tell; what it measures now, its lux factor, when it calibrated, Recalibrate, and the top of its view.](dashboard-detector.png)
 
 Both work on your own dashboards too (**Add card → Sun Exposure detector**
 or **source**):
