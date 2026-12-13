@@ -593,11 +593,14 @@ export function detectors(entities, hass) {
     source.title = source.title || hass.devices?.[entity.device_id]?.name || source.name;
   }
   const byOwnName = (a, b) => a.name.localeCompare(b.name);
+  // PV strings first: they can tell for most of the day; then light sensors
+  const pv = (source) => (source.entities.expected_power ? 0 : 1);
+  const bySource = (a, b) => pv(a) - pv(b) || byOwnName(a, b);
   return [...found.values()]
     .filter((detector) => detector.sensor)
     .map((detector) => ({
       ...detector,
-      sources: [...detector.sources.values()].sort(byOwnName),
+      sources: [...detector.sources.values()].sort(bySource),
     }))
     .sort(byOwnName);
 }

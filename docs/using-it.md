@@ -472,7 +472,8 @@ The page of a [sunshine detector](sunshine-detector.md#sunshine-detector):
   sensors, in their order, and the windows that follow the detector, lit
   while the sun shines in. For administrators, **Sources and settings** opens the detector
   on the integration page (its sources, *Add PV string*, *Add light sensor*).
-- **Each source:** its own verdict, what it is and where it faces ("PV · SE
+- **Each source**, PV strings first (they can tell for most of the day),
+  then light sensors: its own verdict, what it is and where it faces ("PV · SE
   151° · 35°"), and why it can't tell, if it can't. Its clear-sky index on a
   bar, with the off and on thresholds. The day's measurements against what
   it would measure under a clear sky, from the hour before sunrise to the
