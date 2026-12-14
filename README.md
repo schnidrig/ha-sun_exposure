@@ -42,14 +42,15 @@ further in, or off the desk.
 ![Side view with a desk 0.75 m high in front of the window, the sun 35° high. Depth 1 m is measured on the desk top. The blind comes down to 39 % of the glass; the ray through its bottom edge reaches the desk top 1 m from the glass. Without the blind the sun would reach 1.2 m across the desk.](docs/open-limit-desk.svg)
 
 You say how far the sun may reach into the room, and the **clear-sky open
-limit** says how far the blind may stay open right now: here 39 % of the
-glass, so the sun reaches 1 m onto the desk and no further. When the balcony
-or the roof already keeps the sun out far enough, as with a high sun, the open
-limit is 100 %: the blind can stay all the way up, even while the sun shines
-in. With slatted blinds, the **profile angle** tells how far to tilt the slats
-to keep the sun out and let the daylight in. It's all geometry: the window,
-what's in front of it and where the sun is, so the integration can help you
-shade just enough, all year round. More in
+limit** says how far the blind may stay open right now, if the sky is clear:
+here 39 % of the glass, so the sun reaches 1 m onto the desk and no further.
+When the balcony or the roof already keeps the sun out far enough, as with a
+high sun, the open limit is 100 %: the blind can stay all the way up, even
+while the sun shines in. With slatted blinds, the **profile angle**, how high
+the sun appears seen from the side of the window, tells how far to tilt the
+slats to keep the sun out and let the daylight in. It's all geometry: the
+window, what's in front of it and where the sun is, so the integration can help
+you shade just enough, all year round. More in
 [Clear-sky open limit](docs/shading.md#clear-sky-open-limit-how-far-the-sun-reaches-in).
 
 ## Is the sun actually shining?
