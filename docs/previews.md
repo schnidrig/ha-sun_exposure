@@ -72,3 +72,43 @@ If `recorder:` is already in your configuration, add `exclude:` to it rather
 than adding a second `recorder:`. Restart Home Assistant afterwards. Excluded
 entities also disappear from the history and logbook; the images themselves
 keep working.
+
+## When it doesn't match
+
+Put the preview next to the real view, ideally at a moment when the sun
+starts or stops shining in. Then:
+
+- **All windows are off by the same amount of time.** Check Home Assistant's
+  home location and time zone (**Settings > System > General**): the sun's
+  position is computed from them. If only the times on the dashboard are an
+  hour off, check which time zone your user profile shows times in.
+- **One window is off all day, to the same side.** Its directions are off:
+  usually magnetic north instead of true north, or a phone compass disturbed
+  by the steel and electronics around a window. Measure the `orientation`
+  again a few steps away from the window, or use
+  [relative azimuths](describing-a-window.md#relative-azimuths) and measure
+  only the `orientation`.
+- **One edge is off.** The sun goes behind the balcony, the roof or the
+  neighbour's house earlier or later than the preview shows. Note the sun's
+  azimuth and elevation at that moment (from `sun.sun`, **Developer tools >
+  States**) and use it as a point on that edge: the sun itself has
+  [measured it](measuring.md#let-the-sun-measure-it). The preview's sun moves
+  every 10 minutes, so take the reading from `sun.sun`, not from the picture.
+- **The sensor turns on while there's no sun on the glass.** Look at which
+  corner: if the sun reaches any part of the glass, that's on purpose
+  ([take the worst case](measuring.md#take-the-worst-case)). If no part of
+  the glass gets sun, an edge is too low or too narrow.
+- **It's on, but it's cloudy.** *Clear-sky sun* doesn't know about clouds;
+  *Sunshine* does, once the window has a
+  [sunshine sensor](sunshine-detector.md#combining-with-real-sunshine).
+- **It's right in summer and wrong in winter, or the other way round.** Trees
+  that lose their leaves let the winter sun through; describe them as you
+  want the blinds to act. Or an inclined edge has only one point: add a
+  second one, measured in the other season.
+- **The open limit is wrong.** Check the window's
+  [heights](describing-a-window.md#heights-optional) (measured at the glass,
+  without the frame), the `distance` of the edge above it, and the window's
+  [Depth and Measuring height](shading.md#depth-and-measuring-height).
+
+After changing a window, the preview shows the new description at once:
+compare again.

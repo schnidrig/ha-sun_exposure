@@ -154,7 +154,7 @@ Requires Home Assistant 2026.10 or later.
    - enter the result under the window's **Configure**.
 4. Compare each window's
    [preview image](docs/previews.md) with
-   the real view.
+   the real view ([when it doesn't match](docs/previews.md#when-it-doesnt-match)).
 5. Add a [sunshine detector](docs/sunshine-detector.md) (**Add integration >
    Sun Exposure > Sunshine detector**) with your PV strings or an outdoor
    light sensor, and choose it as each window's *Sunshine sensor* under
@@ -206,7 +206,8 @@ Requires Home Assistant 2026.10 or later.
   [the profile angle for slatted blinds](docs/shading.md#profile-angle-for-slatted-blinds),
   [an example automation](docs/shading.md#example-a-blind-that-follows-the-sun)
 - **[Preview images](docs/previews.md)**: the view out of the window, flat and
-  wide, and keeping them out of the recorder
+  wide, keeping them out of the recorder,
+  [when it doesn't match](docs/previews.md#when-it-doesnt-match)
 - **[Overview dashboard](docs/dashboard.md)**:
   [status, house and day](docs/dashboard.md#the-status-house-and-day-cards),
   [the window card](docs/dashboard.md#the-window-card),
