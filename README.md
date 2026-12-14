@@ -48,13 +48,25 @@ what's in front of it and where the sun is, so the integration can help you
 shade just enough, all year round. More in
 [Clear-sky open limit](docs/shading.md#clear-sky-open-limit-how-far-the-sun-reaches-in).
 
+## Is the sun actually shining?
+
+Whether the sun can reach a window is geometry. Whether it's shining or hiding
+behind clouds is the same for the whole house, so a single sensor on the roof
+answers it for every window: a brightness sensor, or a weather integration.
+
+If you have a PV system or light sensors, you already have that sensor: the built-in
+[sunshine detector](docs/sunshine-detector.md) turns PV strings and light
+sensors into one. Tested against the sunshine measured by MeteoSwiss over two
+and a half years, it recognised 98% of the sunny periods, and took 6% of the
+cloudy ones for sunshine.
+
 ## What you get
 
 For each window (or plant), one device with:
 
 - **Clear-sky sun** binary sensor: on while the sun would shine in under a clear sky.
 - **Sunshine** binary sensor: on while the sun actually does shine in
-  ([see below](#is-the-sun-actually-shining)).
+  ([see above](#is-the-sun-actually-shining)).
 - **A calendar** of the clear-sky periods, so automations can act *before* the sun
   arrives.
 - **Sensors** for when the sun comes next, until when it stays, and how many
@@ -67,20 +79,15 @@ For each window (or plant), one device with:
 - **Two preview images** of the view out of the window, like the ones above,
   to check the description against reality.
 
-Plus an [overview dashboard](#overview-dashboard) of all windows. Details in
-[Window entities](docs/entities.md).
+Details in [Window entities](docs/entities.md).
 
-## Is the sun actually shining?
+## Overview dashboard
 
-Whether the sun can reach a window is geometry. Whether it's shining or hiding
-behind clouds is the same for the whole house, so a single sensor on the roof
-answers it for every window: a brightness sensor, or a weather integration.
+What the sun does at each window today, the views of
+all windows, and a page per sunshine detector. Its cards also work on your own dashboards.
+[More about the dashboard](docs/dashboard.md).
 
-If you have a PV system, you already have that sensor: the built-in
-[sunshine detector](docs/sunshine-detector.md) turns PV strings and light
-sensors into one. Tested against the sunshine measured by MeteoSwiss over two
-and a half years, it recognised 98% of the sunny periods, and took 6% of the
-cloudy ones for sunshine.
+![The Today page of the dashboard at noon. At the top: the sun 19° high in the south, sunrise at 08:06 and sunset at 16:36, the sunshine detector sunny, the sun shining in 5 of 13 windows. Below on the left, the house from above with north up, turned to its walls, today's sun path low in the south with the sun on it, and a dot for each window in the direction it faces, filled where the sun shines in. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, amber where the sun shone in this morning and hatched where the clear-sky sun is still ahead this afternoon. Then the window cards of the ground floor, Kitchen, Lounge Side and Study, each with its view, when the clear-sky sun comes next or until when it stays, and a bar of today.](docs/dashboard-today.png)
 
 ## One job, done well
 
@@ -103,13 +110,14 @@ automation model the sun is right in one season and wrong in the next.
 Use Sun Exposure if you want really great window sensors. Then automate your blinds
 with whatever you like best, from a plain automation to a blueprint or
 Node-RED, with input you can rely on.
+If you like, [shade_control](https://github.com/schnidrig/ha-shade_control)
+is a shade controller in development that takes full advantage of Sun
+Exposure's features.
 
-The base code of the integration has proven to be working well at an installation for
+The base code of this integration has proven to be working well at an installation for
 more then ten years already.
 
-To go with it, [shade_control](https://github.com/schnidrig/ha-shade_control)
-is a shade controller in development that takes full advantage of Sun
-Exposure's features. 
+
 
 ## Installation
 
@@ -154,16 +162,6 @@ Requires Home Assistant 2026.10 or later.
    automations close the blinds only when the sun is really there. One
    detector serves every window
    ([more](#is-the-sun-actually-shining)).
-
-## Overview dashboard
-
-Go to **Settings → Dashboards → Add dashboard** and pick **Sun Exposure** under
-*Community dashboards*: what the sun does at each window today, the views of
-all windows, and a page per sunshine detector, grouped by floor or room. No YAML,
-nothing else to install. Its cards also work on your own dashboards.
-[More about the dashboard](docs/dashboard.md).
-
-![The Today page of the dashboard at noon. At the top: the sun 19° high in the south, sunrise at 08:06 and sunset at 16:36, the sunshine detector sunny, the sun shining in 5 of 13 windows. Below on the left, the house from above with north up, turned to its walls, today's sun path low in the south with the sun on it, and a dot for each window in the direction it faces, filled where the sun shines in. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, amber where the sun shone in this morning and hatched where the clear-sky sun is still ahead this afternoon. Then the window cards of the ground floor, Kitchen, Lounge Side and Study, each with its view, when the clear-sky sun comes next or until when it stays, and a bar of today.](docs/dashboard-today.png)
 
 ## Documentation
 
