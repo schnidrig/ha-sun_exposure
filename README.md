@@ -6,6 +6,10 @@ neighbour's roof, the forest on the horizon), and `sun_exposure` computes, to
 the second, when the sun gets in: now, later today, and on any day of the year.
 It works for a [plant in the garden](docs/describing-a-window.md#plants-and-gardens) too.
 
+You don't have to describe it all at once: start with just the direction each
+window faces, a minute per window, and make it exact later, by measuring or
+from your house plans ([Getting started](#getting-started)).
+
 ![Illustration of the view out of the example window on 21 December at 11:00: a snowy winter scene between two plastered walls. A concrete balcony hangs over the left part, the wooden overhang of the own roof slopes down across the top right. A neighbour's house stands on the right, its right end closer than its left, and a forest lies far away along the horizon. The low sun shines in a clear sky below the balcony.](docs/real-view.svg)
 
 *An example: the view out of a window on 21 December at 11:00, with a balcony
@@ -95,29 +99,26 @@ Sun Exposure does one thing: it tells you when the sun shines in at each of
 your windows, how far the blind may stay open, and how far to tilt the slats.
 It doesn't move your blinds.
 
-Many shading integrations try to manage everything from sun detection, to 
-presense detection, to managing the calendar, to automation, to watering the
-flowers. Tons of features, and still rarely meeting the needs of a particular
-house and the people in it. Sun Exposure is one module of many in your shading 
-solution. 
+Many shading integrations try to do everything: sun detection, presence
+detection, calendars, automation, watering the flowers. Tons of features, and
+still they rarely meet the needs of a particular house and the people in it.
+Sun Exposure is one module of your shading solution.
 
 Sun Exposure's sensors know the real obstacles in front of every
 window, so they're right on every day of the year: in December, when the low
 sun comes in under the balcony, as much as in August, when it only gets
-through a gap for an hour and a half. A simple rule on the sun's angles, as many
-automation model the sun is right in one season and wrong in the next.
+through a gap for an hour and a half. A simple rule on the sun's angles, as
+many automations use, is right in one season and wrong in the next.
 
-Use Sun Exposure if you want really great window sensors. Then automate your blinds
-with whatever you like best, from a plain automation to a blueprint or
-Node-RED, with input you can rely on.
-If you like, [shade_control](https://github.com/schnidrig/ha-shade_control)
+Use Sun Exposure if you want really great window sensors. Then automate your
+blinds with whatever you like best, from a plain automation to a blueprint or
+Node-RED, with input you can rely on. If you like,
+[shade_control](https://github.com/schnidrig/ha-shade_control)
 is a shade controller in development that takes full advantage of Sun
 Exposure's features.
 
-The base code of this integration has proven to be working well at an installation for
-more then ten years already.
-
-
+The code at its core has been working well in one house for more than ten
+years.
 
 ## Installation
 

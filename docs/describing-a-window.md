@@ -9,14 +9,6 @@ What the description means, with pictures, is in [How it works](how-it-works.md)
 how to get its numbers in [Measuring your window](measuring.md). This page is
 about entering it.
 
-**Contents**
-
-- [In the UI](#in-the-ui)
-- [The format of a window](#the-format-of-a-window)
-  - [Relative azimuths](#relative-azimuths)
-- [Heights (optional)](#heights-optional)
-- [Plants and gardens](#plants-and-gardens)
-
 ## In the UI
 
 Go to **Settings > Devices & Services > Add integration > Sun Exposure**,

@@ -1,5 +1,8 @@
 # How it works
 
+If you let an AI assistant describe your windows from your house plans
+([Windows with Claude Code](windows-with-claude-code.md)), you don't need to read and understand all the details on this page. A basic understanding of azimuth and elevation will do.
+
 The integration computes the sun's position (azimuth and elevation) for your home
 location, the same values Home Assistant's `sun.sun` shows, and checks it against
 a description of what the window can see: in which directions it looks out, and

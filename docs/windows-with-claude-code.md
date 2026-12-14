@@ -47,9 +47,8 @@ from my house plans and swisstopo map data.
 
 How to do it:
 
-1. Clone the repository into ./ha-sun_exposure. Read the sections "The format
-   of a window", "Measuring your window" and "Generate it from your plans and map data" in
-   its docs/describing-a-window.md, and
+1. Clone the repository into ./ha-sun_exposure. Read the section "The format
+   of a window" in its docs/describing-a-window.md, all of docs/measuring.md, and
    tools/house_example.yaml, which explains the house file for
    tools/window_from_map.py.
 2. Read all the plans. Collect, with the plan each number comes from: the outer wall
@@ -105,9 +104,9 @@ from my house plans with its script tools/window_from_map.py. I live in <country
 
 How to do it:
 
-1. Clone the repository into ./ha-sun_exposure. Read the sections "The format
-   of a window", "Measuring your window" and "Generate it from your plans and map
-   data" in its docs/describing-a-window.md, and tools/house_example.yaml, which explains the house file, including
+1. Clone the repository into ./ha-sun_exposure. Read the section "The format
+   of a window" in its docs/describing-a-window.md, all of docs/measuring.md, and
+   tools/house_example.yaml, which explains the house file, including
    the options for outside Switzerland (data:, far_horizon:, horizon:).
 2. Find out whether my country or region publishes an open lidar surface model (DSM,
    with buildings and trees) and terrain model (DTM) covering my house, at 1 m or
