@@ -6,7 +6,7 @@ and let's talk about it. Once the design is settled, the implementation is
 the easy part. Pull requests for small bug fixes are welcome.
 
 ```bash
-uv venv && uv pip install -r requirements_dev.txt   # done by link-integration.sh
+uv venv && uv pip install -r requirements_dev.txt
 .venv/bin/pytest
 .venv/bin/ruff check .
 ```
