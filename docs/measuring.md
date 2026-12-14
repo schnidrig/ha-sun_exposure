@@ -49,6 +49,80 @@ where the sun first reaches any part of the window, and the one where it leaves
 the last part. Measuring at the window, sight from the corner that sees the most
 sky past each edge.
 
+## Example: measuring the Living Room
+
+The Living Room from [How it works](how-it-works.md), measured at the window
+with a phone. You need a compass app that shows true north, and an app that
+shows the azimuth and elevation of what the camera points at (a theodolite
+or sky-view app); some apps do both. Allow half an hour.
+
+**1. The direction the window faces.** Lay the phone flat on the sill, its
+top edge pointing straight out, square to the glass. If the reading jumps,
+radiators or steel in the frame disturb the compass: measure again on a table
+a few steps back, the phone pointing the same way. The compass shows 180°:
+that's the `orientation`.
+
+**2. Sweep from left to right.** Point the camera at each place where the view
+changes, and note its azimuth. Sight past each side wall from the opposite
+side of the glass, where you see the furthest past it:
+
+- 120°: the left wall; the view starts here.
+- 190°: the balcony above ends.
+- 205°: the neighbour's house begins.
+- 240°: the right wall; the view ends here.
+
+That's four entries, so three openings.
+
+**3. The edges, in each opening.** What blocks the sun from above, sight from
+the bottom of the glass; what blocks it from below, from the top (the
+[worst case](#take-the-worst-case)). Note azimuth and elevation:
+
+| Edge | What it is | Points |
+|---|---|---|
+| Forest | far away, along the whole bottom | elevation 3° (no azimuth) |
+| Balcony | horizontal, parallel to the wall | one point straight out: 180°, 50° |
+| Own roof | inclined, falls to the right | two points far apart: 190°, 62° and 235°, 40° |
+| Neighbour's roof | inclined, rises to the right | two points: 205°, 12° and 235°, 20° |
+
+Not sure whether an edge is horizontal? Measure two points far apart: two
+points describe any straight edge, horizontal or inclined (see the
+[view out of the window](how-it-works.md#3-the-view-out-of-the-window-edges-as-lines)).
+
+**4. Write the openings.** One entry per azimuth from step 2, with what's
+below the sun as `above` and what's above it as `below`:
+
+```yaml
+- azimuth: 120              # left wall
+  above: [{ elevation: 3 }]                     # forest
+  below: [{ azimuth: 180, elevation: 50 }]      # balcony
+- azimuth: 190              # the balcony ends
+  above: [{ elevation: 3 }]                     # forest
+  below:                                        # own roof
+    - { azimuth: 190, elevation: 62 }
+    - { azimuth: 235, elevation: 40 }
+- azimuth: 205              # the neighbour's house begins
+  above:                                        # neighbour's roof
+    - { azimuth: 205, elevation: 12 }
+    - { azimuth: 235, elevation: 20 }
+  below:                                        # own roof, still
+    - { azimuth: 190, elevation: 62 }
+    - { azimuth: 235, elevation: 40 }
+- azimuth: 240              # right wall: the view ends
+```
+
+The own roof covers two openings, so it's in both. Its points don't have to
+lie inside the opening: they only define the line.
+
+**5. Enter it.** Under **Settings > Devices & Services > Sun Exposure**,
+**Configure** on the window: 180 as the orientation, the YAML above as the
+openings. For the [open limit](shading.md), also measure the glass and the
+sill with a tape, and how far the balcony sticks out, and add them as its
+[heights](describing-a-window.md#heights-optional).
+
+**6. Check it.** Compare the [preview](previews.md) with the real view, and
+if something is off, go through
+[When it doesn't match](previews.md#when-it-doesnt-match).
+
 ## Generate it from your plans and map data
 
 Your own house comes from your

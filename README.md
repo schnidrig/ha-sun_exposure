@@ -148,7 +148,8 @@ Requires Home Assistant 2026.10 or later.
      in each of them;
    - [measure it](docs/measuring.md), in one
      of three ways:
-     - with a phone app at the window,
+     - with a phone app at the window
+       ([an example](docs/measuring.md#example-measuring-the-living-room)),
      - from the sun's position over the year, or
      - from your house plans and open map data, which
        [Claude Code can do for you](docs/windows-with-claude-code.md)
@@ -189,6 +190,7 @@ Requires Home Assistant 2026.10 or later.
   [at the window](docs/measuring.md#measure-at-the-window),
   [by the sun](docs/measuring.md#let-the-sun-measure-it),
   [the worst case](docs/measuring.md#take-the-worst-case),
+  [an example](docs/measuring.md#example-measuring-the-living-room),
   [from plans and map data](docs/measuring.md#generate-it-from-your-plans-and-map-data)
 - **[Windows with Claude Code](docs/windows-with-claude-code.md)**: window
   definitions from your house plans, with an AI assistant,
