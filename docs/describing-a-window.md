@@ -1,5 +1,26 @@
 # Describing a window
 
+If you let an AI assistant describe your windows from your house plans
+([Windows with Claude Code](windows-with-claude-code.md)), you don't need to read and understand all the details on this page: you check the preview images it gives you
+against the real view and, if you feel the need, you may
+[measure](#measuring-your-window) a few obstacles yourself.
+
+**Contents**
+
+- [How it works](#how-it-works)
+  - [Azimuth and elevation](#azimuth-and-elevation)
+  - [1. Openings: where the view changes](#1-openings-where-the-view-changes)
+  - [2. In each opening: `above` and `below`](#2-in-each-opening-above-and-below)
+  - [3. The view out of the window: edges as lines](#3-the-view-out-of-the-window-edges-as-lines)
+  - [4. The result over the year: the sky chart](#4-the-result-over-the-year-the-sky-chart)
+- [Configuration](#configuration)
+  - [In the UI](#in-the-ui)
+  - [The format of a window](#the-format-of-a-window)
+    - [Relative azimuths](#relative-azimuths)
+  - [Heights (optional)](#heights-optional)
+  - [Measuring your window](#measuring-your-window)
+  - [Plants and gardens](#plants-and-gardens)
+
 ## How it works
 
 The integration computes the sun's position (azimuth and elevation) for your home
@@ -280,6 +301,8 @@ openings:
   ...
 ```
 
+![Side view of the Living Room window: the room on the left, the wall with the glass, the balcony slab sticking out on the right above the window. sill_height 0.9 m runs from the floor to the bottom of the glass, glass_height 1.4 m from the bottom of the glass to its top. distance 1.4 m runs horizontally from the glass to the outer edge of the balcony. A dashed line from the bottom of the glass to that edge rises at 50°: the edge's elevation, measured from the bottom of the glass.](heights.svg)
+
 Measure the heights at the glass, without the frame.
 
 How far the sun may reach into the room isn't part of the window: it's a
@@ -306,7 +329,7 @@ sun shines in, and 100 % otherwise.
 ### Measuring your window
 
 You need the azimuth of every opening boundary, and one or two points on the edge
-of every obstacle. There are two ways to get them.
+of every obstacle. There are three ways to get them.
 
 **Measure at the window.** With a compass and an inclinometer (a phone app can do
 both, a theodolite app or a clinometer is more precise), stand at the window's
@@ -350,6 +373,11 @@ sky past each edge.
 
 **Generate it from your plans and map data.** Your own house comes from your
 plans: the wall sizes, balconies and windows, written into a small house file.
+A script turns it into all your windows at once. Writing the house file is the
+tedious part: an AI assistant can do it for you, and run the script too.
+[Windows with Claude Code](windows-with-claude-code.md) has instructions to
+paste into Claude Code, in and outside Switzerland. To do it yourself, read on.
+
 What blocks the sun from below depends on where you live:
 
 - **In Switzerland**, open data of swisstopo describes every house and tree (a
@@ -379,10 +407,6 @@ plans, and the distance of each edge from above that the own building makes
 (balconies, the roof's edge). Add `room_floor` for windows upstairs. The windows take the worst case over the whole glass. As with any
 measurement, compare their previews with the real view: trees grow, and the
 lidar doesn't know what's under a roof.
-
-**Let an AI assistant do it from your plans.** Writing the house file from the
-plans is the tedious part. [docs/windows-with-claude-code.md](windows-with-claude-code.md)
-has instructions to paste into Claude Code, in and outside Switzerland.
 
 ### Plants and gardens
 

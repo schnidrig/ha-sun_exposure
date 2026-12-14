@@ -8,7 +8,8 @@ real-view.svg illustrates what you'd see out of that window, in the preview's
 projection. profile-angle.svg is a 3D sketch of the profile angle.
 open-limit*.svg show the clear-sky open limit of that window
 with heights, computed with open_limit(): partly closed, 100 % under the
-balcony, and measured on a desk. slats.svg shows slatted blinds tilted
+balcony, and measured on a desk. heights.svg shows the heights of a window
+(glass, sill, an edge's distance). slats.svg shows slatted blinds tilted
 just enough for the profile angle. math.svg, azimuth-elevation.svg and
 great-circle.svg are fixed 3D constructions. Run from the repo root after
 changing the example or the geometry:
@@ -2013,6 +2014,148 @@ def open_limit_figure(
     return svg(width, height, title, style, parts)
 
 
+def heights_figure() -> str:
+    """Side view of the heights in a window's description: glass_height,
+    sill_height and an edge's distance, for the example window's balcony."""
+    glass, sill = OPEN_LIMIT_HEIGHTS["glass_height"], OPEN_LIMIT_HEIGHTS["sill_height"]
+    angle = 50.0  # the balcony edge's elevation (tests/const.py)
+    edge = sill + BALCONY_DISTANCE * math.tan(math.radians(angle))  # floor up
+    top = 2.8  # the ceiling
+    width, height = 680, 410
+    gx, floor, scale = 330.0, 395.0, 100.0
+
+    def at(d: float, h: float) -> tuple[float, float]:
+        """d metres from the glass (positive: into the room), h above the floor."""
+        return gx - d * scale, floor - h * scale
+
+    def x(d: float) -> float:
+        return at(d, 0)[0]
+
+    def y(h: float) -> float:
+        return at(0, h)[1]
+
+    style = """
+.room{fill:#eff2f5}.wall{fill:#818b98}.ground{stroke:#818b98;stroke-width:2}
+.glass{stroke:#0969da;stroke-width:4}.glasst{fill:#0969da}
+.slab{fill:#8c6a4f}.obstt{fill:#7a5a40}
+.ray{stroke:#7a5a40;stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+.ext{stroke:#59636e;stroke-width:1;stroke-dasharray:2 3}
+.dim{stroke:#1f2328;stroke-width:1.2;fill:none}
+.dimt{fill:#1f2328;font-weight:600}
+@media (prefers-color-scheme: dark){
+  .room{fill:#151b23}.wall{fill:#656c76}.ground{stroke:#656c76}
+  .glass{stroke:#4493f8}.glasst{fill:#4493f8}
+  .slab{fill:#c69c72}.obstt{fill:#d8b48e}
+  .ray{stroke:#d8b48e}.ext{stroke:#9198a1}
+  .dim{stroke:#e6edf3}.dimt{fill:#e6edf3}
+}
+"""
+
+    def vdim(px: float, h1: float, h2: float) -> str:
+        """A vertical dimension line at px from h1 to h2 metres."""
+        return (
+            f'<path class="dim" d="M{px:.1f} {y(h1):.1f} V{y(h2):.1f}'
+            f' M{px - 4:.1f} {y(h1):.1f} h8 M{px - 4:.1f} {y(h2):.1f} h8"/>'
+        )
+
+    def ext(a: tuple[float, float], b: tuple[float, float]) -> str:
+        return (
+            f'<line class="ext" x1="{a[0]:.1f}" y1="{a[1]:.1f}"'
+            f' x2="{b[0]:.1f}" y2="{b[1]:.1f}"/>'
+        )
+
+    corner = at(-BALCONY_DISTANCE, edge)  # the balcony's outer lower edge
+    bottom = at(0, sill)  # the bottom of the glass
+    dx = x(0.45)  # the chained dimension, inside the room
+    dy = y(edge) - 36  # the distance, above the balcony
+    r = 56  # the elevation's arc
+    rad = math.radians(angle)
+    parts = [
+        f'<rect class="room" x="0" y="{y(top):.1f}" width="{gx - 6:.1f}"'
+        f' height="{floor - y(top):.1f}"/>',
+        f'<rect class="wall" x="{gx - 6:.1f}" y="{y(top):.1f}" width="12"'
+        f' height="{y(sill + glass) - y(top):.1f}"/>',
+        f'<rect class="wall" x="{gx - 6:.1f}" y="{y(sill):.1f}" width="12"'
+        f' height="{floor - y(sill):.1f}"/>',
+        f'<rect class="slab" x="{gx + 6:.1f}" y="{y(edge) - 12:.1f}"'
+        f' width="{corner[0] - gx - 6:.1f}" height="12"/>',
+        f'<line class="ground" x1="0" y1="{floor}" x2="{width}" y2="{floor}"/>',
+        f'<line class="glass" x1="{gx}" y1="{y(sill):.1f}" x2="{gx}"'
+        f' y2="{y(sill + glass):.1f}"/>',
+        # sill_height and glass_height, chained, inside the room
+        ext(at(0, sill), (dx - 8, y(sill))),
+        ext(at(0, sill + glass), (dx - 8, y(sill + glass))),
+        vdim(dx, 0, sill),
+        vdim(dx, sill, sill + glass),
+        text(dx - 12, y(sill / 2) + 4, "sill_height", "dimt", text_anchor="end"),
+        text(
+            dx - 12,
+            y(sill / 2) + 20,
+            f"{sill:g} m, floor to glass",
+            "muted",
+            text_anchor="end",
+            font_size="12",
+        ),
+        text(
+            dx - 12,
+            y(sill + glass / 2) + 4,
+            "glass_height",
+            "dimt",
+            text_anchor="end",
+        ),
+        text(
+            dx - 12,
+            y(sill + glass / 2) + 20,
+            f"{glass:g} m, bottom to top",
+            "muted",
+            text_anchor="end",
+            font_size="12",
+        ),
+        # distance: horizontally from the glass to the edge
+        ext((gx, y(sill + glass)), (gx, dy - 8)),
+        ext(corner, (corner[0], dy - 8)),
+        f'<path class="dim" d="M{gx} {dy:.1f} H{corner[0]:.1f}'
+        f' M{gx} {dy - 4:.1f} v8 M{corner[0]:.1f} {dy - 4:.1f} v8"/>',
+        text(
+            (gx + corner[0]) / 2,
+            dy - 10,
+            f"distance {BALCONY_DISTANCE:g} m",
+            "dimt",
+            text_anchor="middle",
+        ),
+        # the edge's elevation, seen from the bottom of the glass
+        f'<line class="ray" x1="{bottom[0]:.1f}" y1="{bottom[1]:.1f}"'
+        f' x2="{corner[0]:.1f}" y2="{corner[1]:.1f}"/>',
+        ext(bottom, (bottom[0] + r + 14, bottom[1])),
+        f'<path class="dim" d="M{bottom[0] + r:.1f} {bottom[1]:.1f}'
+        f" A{r} {r} 0 0 0 {bottom[0] + r * math.cos(rad):.1f}"
+        f' {bottom[1] - r * math.sin(rad):.1f}"/>',
+        text(bottom[0] + r + 8, bottom[1] - 30, f"elevation {angle:g}°", "dimt"),
+        text(
+            bottom[0] + r + 8,
+            bottom[1] - 14,
+            "from the bottom of the glass",
+            "muted",
+            font_size="12",
+        ),
+        # labels
+        text(16, 26, "The heights of a window", font_weight="600", font_size="15"),
+        text(
+            16,
+            46,
+            "side view; measured at the glass, without the frame",
+            "muted",
+        ),
+        text(corner[0] + 10, y(edge) - 2, "balcony", "obstt", font_weight="600"),
+        text(gx + 12, y(sill + glass) - 6, "glass", "glasst", font_weight="600"),
+        text(16, y(top) + 20, "room", "muted"),
+        text(width - 16, floor - 10, "outside", "muted", text_anchor="end"),
+    ]
+    return svg(
+        width, height, "The heights of a window: glass, sill and distance", style, parts
+    )
+
+
 SLAT_RATIO = 0.85  # slat spacing / slat width, typical for external blinds
 
 
@@ -2191,6 +2334,7 @@ def main() -> None:
                 35, 1.0, 0.75, title="Depth measured on a desk: Measuring height 0.75 m"
             ),
         ),
+        ("heights.svg", heights_figure()),
         ("slats.svg", slats_figure()),
         ("math.svg", math_figure()),
         ("azimuth-elevation.svg", azimuth_elevation_figure()),

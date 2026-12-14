@@ -85,7 +85,8 @@ cloudy ones for sunshine.
 ## One job, done well
 
 Sun Exposure does one thing: it tells you when the sun shines in at each of
-your windows. It doesn't move your blinds.
+your windows, how far the blind may stay open, and how far to tilt the slats.
+It doesn't move your blinds.
 
 Many shading integrations try to manage everything from sun detection, to 
 presense detection, to managing the calendar, to automation, to watering the
@@ -108,10 +109,7 @@ more then ten years already.
 
 To go with it, [shade_control](https://github.com/schnidrig/ha-shade_control)
 is a shade controller in development that takes full advantage of Sun
-Exposure's features. When you add a blind, it finds the window's sensors for
-you. A passing cloud doesn't open the blind; the sun leaving the window does,
-at once. Venetian slats tilt just enough to block the sun, and a blind comes
-down only as far as it must to keep the sun out.
+Exposure's features. 
 
 ## Installation
 
@@ -142,7 +140,7 @@ Requires Home Assistant 2026.10 or later.
      - with a phone app at the window,
      - from the sun's position over the year, or
      - from your house plans and open map data, which
-       [Claude Code can do for you](docs/windows-with-claude-code.md);
+       [Claude Code can do for you](docs/windows-with-claude-code.md)
    - enter the result under the window's **Configure**.
 4. Compare each window's
    [preview image](docs/using-it.md#preview-the-view-out-of-the-window) with
@@ -175,8 +173,17 @@ nothing else to install. Its cards also work on your own dashboards.
 | [Using it](docs/using-it.md) | All entities, the calendar, preview images, the dashboard, combining with real sunshine |
 | [Sunshine detector](docs/sunshine-detector.md) | Sunshine from PV strings and light sensors, calibration, thresholds, test results |
 | [Windows with Claude Code](docs/windows-with-claude-code.md) | Window definitions from your house plans, with an AI assistant |
-| [The math](docs/math.md) | Profile angle, inclined edges, great circles |
+| [The math](docs/math.md) | Profile angle, inclined edges, great circles: how it works inside, not needed to use it |
 | [Development](docs/development.md) | Tests, figures, the map script |
+
+## Future plans
+
+- **Awnings.** A blind is described by the window behind it; an awning shades
+  from outside, further out, so it needs a description of its own: where it's
+  mounted, how wide it is, how far it extends and at what pitch. With it, Sun
+  Exposure can tell how far to extend the awning to keep the sun off the
+  window, or off a spot on the terrace, just as the open limit does for a
+  blind.
 
 ## License
 

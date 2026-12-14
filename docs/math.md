@@ -1,5 +1,8 @@
 # The math
 
+This page is for those who want to know how it all works inside. You don't
+need any of it to use the integration.
+
 For each opening, the sensor computes the elevation of the `above` and `below`
 limits at the sun's current azimuth, and turns on if the sun is between them.
 Below, **α** is the azimuth measured from straight out of the window

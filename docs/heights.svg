@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 410" width="680" height="410" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+<title>The heights of a window: glass, sill and distance</title>
+<style>
+.bg{fill:#ffffff}.fg{fill:#1f2328}.muted{fill:#59636e}
+.sect{stroke:#59636e;stroke-width:1.5;stroke-dasharray:6 4}
+.badge{fill:#8c6a4f}.badget{fill:#ffffff;font-weight:700;font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+@media (prefers-color-scheme: dark){
+  .bg{fill:#0d1117}.fg{fill:#e6edf3}.muted{fill:#9198a1}
+  .sect{stroke:#9198a1}
+  .badge{fill:#c69c72}.badget{fill:#0d1117}
+}
+
+.room{fill:#eff2f5}.wall{fill:#818b98}.ground{stroke:#818b98;stroke-width:2}
+.glass{stroke:#0969da;stroke-width:4}.glasst{fill:#0969da}
+.slab{fill:#8c6a4f}.obstt{fill:#7a5a40}
+.ray{stroke:#7a5a40;stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+.ext{stroke:#59636e;stroke-width:1;stroke-dasharray:2 3}
+.dim{stroke:#1f2328;stroke-width:1.2;fill:none}
+.dimt{fill:#1f2328;font-weight:600}
+@media (prefers-color-scheme: dark){
+  .room{fill:#151b23}.wall{fill:#656c76}.ground{stroke:#656c76}
+  .glass{stroke:#4493f8}.glasst{fill:#4493f8}
+  .slab{fill:#c69c72}.obstt{fill:#d8b48e}
+  .ray{stroke:#d8b48e}.ext{stroke:#9198a1}
+  .dim{stroke:#e6edf3}.dimt{fill:#e6edf3}
+}
+</style>
+<rect class="bg" width="680" height="410"/>
+<rect class="room" x="0" y="115.0" width="324.0" height="280.0"/>
+<rect class="wall" x="324.0" y="115.0" width="12" height="50.0"/>
+<rect class="wall" x="324.0" y="305.0" width="12" height="90.0"/>
+<rect class="slab" x="336.0" y="126.2" width="134.0" height="12"/>
+<line class="ground" x1="0" y1="395.0" x2="680" y2="395.0"/>
+<line class="glass" x1="330.0" y1="305.0" x2="330.0" y2="165.0"/>
+<line class="ext" x1="330.0" y1="305.0" x2="277.0" y2="305.0"/>
+<line class="ext" x1="330.0" y1="165.0" x2="277.0" y2="165.0"/>
+<path class="dim" d="M285.0 395.0 V305.0 M281.0 395.0 h8 M281.0 305.0 h8"/>
+<path class="dim" d="M285.0 305.0 V165.0 M281.0 305.0 h8 M281.0 165.0 h8"/>
+<text class="dimt" x="273.0" y="354.0" text-anchor="end">sill_height</text>
+<text class="muted" x="273.0" y="370.0" text-anchor="end" font-size="12">0.9 m, floor to glass</text>
+<text class="dimt" x="273.0" y="239.0" text-anchor="end">glass_height</text>
+<text class="muted" x="273.0" y="255.0" text-anchor="end" font-size="12">1.4 m, bottom to top</text>
+<line class="ext" x1="330.0" y1="165.0" x2="330.0" y2="94.2"/>
+<line class="ext" x1="470.0" y1="138.2" x2="470.0" y2="94.2"/>
+<path class="dim" d="M330.0 102.2 H470.0 M330.0 98.2 v8 M470.0 98.2 v8"/>
+<text class="dimt" x="400.0" y="92.2" text-anchor="middle">distance 1.4 m</text>
+<line class="ray" x1="330.0" y1="305.0" x2="470.0" y2="138.2"/>
+<line class="ext" x1="330.0" y1="305.0" x2="400.0" y2="305.0"/>
+<path class="dim" d="M386.0 305.0 A56 56 0 0 0 366.0 262.1"/>
+<text class="dimt" x="394.0" y="275.0">elevation 50°</text>
+<text class="muted" x="394.0" y="291.0" font-size="12">from the bottom of the glass</text>
+<text class="fg" x="16.0" y="26.0" font-weight="600" font-size="15">The heights of a window</text>
+<text class="muted" x="16.0" y="46.0">side view; measured at the glass, without the frame</text>
+<text class="obstt" x="480.0" y="136.2" font-weight="600">balcony</text>
+<text class="glasst" x="342.0" y="159.0" font-weight="600">glass</text>
+<text class="muted" x="16.0" y="135.0">room</text>
+<text class="muted" x="664.0" y="385.0" text-anchor="end">outside</text>
+</svg>
