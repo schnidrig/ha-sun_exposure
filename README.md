@@ -56,7 +56,8 @@ shade just enough, all year round. More in
 
 Whether the sun can reach a window is geometry. Whether it's shining or hiding
 behind clouds is the same for the whole house, so a single sensor on the roof
-answers it for every window: a brightness sensor, or a weather integration.
+answers it for every window: a brightness sensor, or a
+[weather integration](docs/sunshine-detector.md#no-pv-no-light-sensor-from-the-weather).
 
 If you have a PV system or light sensors, you already have that sensor: the built-in
 [sunshine detector](docs/sunshine-detector.md) turns PV strings and light
@@ -215,6 +216,7 @@ Requires Home Assistant 2026.10 or later.
 
 - **[Sunshine detector](docs/sunshine-detector.md)**:
   [combining with real sunshine](docs/sunshine-detector.md#combining-with-real-sunshine),
+  [from the weather](docs/sunshine-detector.md#no-pv-no-light-sensor-from-the-weather),
   [the detector and its sources](docs/sunshine-detector.md#the-detector),
   [its dashboard page](docs/sunshine-detector.md#the-detector-and-source-cards)
 - **[How the detector decides](docs/how-the-detector-decides.md)**:

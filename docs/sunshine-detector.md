@@ -40,6 +40,44 @@ Without a sunshine sensor they assume a clear sky. Their attribute
 `sunshine` names the sensor they follow (none without one). The clear-sky
 entities stay pure geometry.
 
+### No PV, no light sensor: from the weather
+
+A weather integration knows the cloud cover in your area. Turn it into a
+binary sensor with a template, and choose that as the windows' *Sunshine
+sensor*. In `configuration.yaml`, for the met.no integration that comes with
+Home Assistant (`weather.home`):
+
+```yaml
+template:
+  - binary_sensor:
+      - name: Sunshine from the weather
+        unique_id: sunshine_from_the_weather
+        # on below 40 % cloud cover, off again above 60 %
+        state: >
+          {% set clouds = state_attr('weather.home', 'cloud_coverage') | float(100) %}
+          {{ clouds < 40 or (clouds < 60 and this.state == 'on') }}
+        availability: >
+          {{ is_number(state_attr('weather.home', 'cloud_coverage')) }}
+```
+
+Or without YAML: **Settings > Devices & Services > Helpers > Create helper >
+Template > Binary sensor**, with the two lines under `state:` as its state
+template.
+
+The two thresholds keep it from switching back and forth when the cloud cover
+hovers around one value. If your weather entity has no `cloud_coverage`
+attribute (look under **Developer tools > States**), use its condition
+instead: `{{ is_state('weather.home', 'sunny') }}`. Some integrations also
+have a sensor for the minutes of sunshine, which is better still.
+
+It's a value for your area, not your roof, and many weather integrations
+update it only every half hour or so: it won't see a single cloud pass by.
+Good enough for the blinds on most days; a
+[sunshine detector](#the-detector) with PV or a light sensor is quicker and
+more exact. If you have one, the weather sensor can still serve as its
+[fallback](how-the-detector-decides.md#how-the-sources-are-combined), for the
+hours in which no source can tell.
+
 ## The detector
 
 A sunshine detector tells whether the sun is actually shining on the house,
