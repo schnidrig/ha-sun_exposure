@@ -163,6 +163,9 @@ Requires Home Assistant 2026.10 or later.
    automations close the blinds only when the sun is really there. One
    detector serves every window
    ([more](#is-the-sun-actually-shining)).
+6. Let your blinds follow: set each window's *Depth*, how far the sun may
+   reach into the room, and start from the
+   [example automation](docs/shading.md#example-a-blind-that-follows-the-sun).
 
 ## Documentation
 
@@ -199,7 +202,8 @@ Requires Home Assistant 2026.10 or later.
 - **[Shade just enough](docs/shading.md)**:
   [the clear-sky open limit](docs/shading.md#clear-sky-open-limit-how-far-the-sun-reaches-in),
   [depth and measuring height](docs/shading.md#depth-and-measuring-height),
-  [the profile angle for slatted blinds](docs/shading.md#profile-angle-for-slatted-blinds)
+  [the profile angle for slatted blinds](docs/shading.md#profile-angle-for-slatted-blinds),
+  [an example automation](docs/shading.md#example-a-blind-that-follows-the-sun)
 - **[Preview images](docs/previews.md)**: the view out of the window, flat and
   wide, and keeping them out of the recorder
 - **[Overview dashboard](docs/dashboard.md)**:

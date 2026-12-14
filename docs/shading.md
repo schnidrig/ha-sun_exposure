@@ -108,3 +108,86 @@ as a template, for slats spaced at 0.85 of their width:
 
 Like the open limit, the profile angle doesn't know about clouds: combine
 it with *Sunshine*. The window's heights and its Depth don't change it.
+
+## Example: a blind that follows the sun
+
+Sun Exposure doesn't move your blinds, but a plain automation can. This one
+brings the Living Room blind down to the open limit while the sun shines in,
+and opens it again when the sun leaves or goes behind a cloud:
+
+```yaml
+automation:
+  - alias: Living room blind follows the sun
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id:
+          - binary_sensor.living_room_sunshine
+          - sensor.living_room_clear_sky_open_limit
+    conditions:
+      # unknown: the sunshine sensor can't tell, so leave the blind as it is
+      - condition: state
+        entity_id: binary_sensor.living_room_sunshine
+        state: ["on", "off"]
+    actions:
+      - variables:
+          target: >
+            {% if is_state('binary_sensor.living_room_sunshine', 'on') %}
+              {{ states('sensor.living_room_clear_sky_open_limit') | int(100) }}
+            {% else %}
+              100
+            {% endif %}
+          current: "{{ state_attr('cover.living_room', 'current_position') | int(100) }}"
+      # move only for 10 % or more, or all the way up or down
+      - if: "{{ target != current and (target in [0, 100] or (target - current) | abs >= 10) }}"
+        then:
+          - action: cover.set_cover_position
+            target:
+              entity_id: cover.living_room
+            data:
+              position: "{{ target }}"
+```
+
+- **Set the Depth first.** With the default of 0, the sun may not reach into
+  the room at all, so the blind comes all the way down whenever the sun
+  shines in. Give the window its [heights](describing-a-window.md#heights-optional)
+  too: without them the open limit is 0 % whenever the sun shines in.
+- **Without a sunshine sensor** *Sunshine* assumes a clear sky, so the blind
+  also comes down on cloudy days. It works from the start, and gets better
+  once you add a [sunshine detector](sunshine-detector.md).
+- **The 10 % step** keeps the blind from moving every few minutes as the sun
+  goes round. The open limit changes by 1 % at a time; the blind follows in
+  steps of 10 %.
+- **Position and glass.** Home Assistant's cover position is 0 closed and 100
+  open; the automation takes it as the share of the glass that's uncovered.
+  For most blinds that's close enough. If yours stops a little higher or
+  lower than it should, set the Depth a little smaller or larger.
+
+**With slatted blinds**, tilt the slats as well, while the blind is down. Add
+`sensor.living_room_profile_angle` to the triggers, and this at the end of the
+actions:
+
+```yaml
+      - if: "{{ target < 100 }}"
+        then:
+          - action: cover.set_cover_tilt_position
+            target:
+              entity_id: cover.living_room
+            data:
+              # the tilt from the profile angle (see above), for slats spaced
+              # at 0.85 of their width; 0 % closed, 100 % flat
+              tilt_position: >
+                {% set e = states('sensor.living_room_profile_angle') | float(0) %}
+                {% set tilt = [0, asin(0.85 * cos(e * pi / 180)) * 180 / pi - e] | max %}
+                {{ (100 - tilt / 90 * 100) | round(0) | int }}
+```
+
+How a tilt in degrees maps to the tilt position depends on the blind. The
+template assumes 100 % is flat and 0 % is closed, evenly in between: tilt the
+slats to 50 % and check that they stand at about 45°. If yours don't, change
+the last line.
+
+This is a starting point: it doesn't know who's at home, what the weather
+will do or that you want the view in the evening. Add conditions for that, or
+use a blind controller such as
+[shade_control](https://github.com/schnidrig/ha-shade_control).
