@@ -53,7 +53,7 @@ shade just enough, all year round. More in
 For each window (or plant), one device with:
 
 - **Clear-sky sun** binary sensor: on while the sun would shine in under a clear sky.
-- **Sunshine** binary sensor: on while the sun actually does shin in 
+- **Sunshine** binary sensor: on while the sun actually does shine in
   ([see below](#is-the-sun-actually-shining)).
 - **A calendar** of the clear-sky periods, so automations can act *before* the sun
   arrives.
@@ -61,6 +61,9 @@ For each window (or plant), one device with:
   hours it shines in today and tomorrow.
 - **Clear-sky open limit**: how far a blind may stay open so that the sun
   reaches no further into the room than you allow.
+- **Profile angle**: the sun's elevation seen from the side of the window, to
+  tilt slatted blinds just enough
+  ([more](docs/using-it.md#profile-angle-for-slatted-blinds)).
 - **Two preview images** of the view out of the window, like the ones above,
   to check the description against reality.
 
