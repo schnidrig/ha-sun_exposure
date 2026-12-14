@@ -10,7 +10,7 @@ are cropped to what they can show, whatever lies outside is cut off:
 - WindowView: what you see looking out, as on a photo taken straight out of
   the window. A direction at azimuth a (relative to straight out) and
   elevation e appears at x = tan(a), y = tan(e) / cos(a), the tangent of its
-  profile angle, so straight edges stay straight (see docs/describing-a-window.md,
+  profile angle, so straight edges stay straight (see docs/how-it-works.md,
   "The view out of the window"). That reaches infinity at 90° from straight out, so
   it's cropped at MAX_VIEW to either side.
 - FisheyeView: the same view as a wide-angle photo (stereographic

@@ -38,7 +38,7 @@ bottom and from the top of the glass).
 
 A window isn't a point: each one is computed for a grid of points across its
 glass, and is on while the sun reaches any part of it ("take the worst case" in
-docs/describing-a-window.md).
+docs/measuring.md).
 
 The limits are then fitted with the shapes the integration knows (horizons,
 horizontal and inclined edges), one opening per piece, within `tolerance`

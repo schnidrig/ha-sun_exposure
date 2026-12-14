@@ -3,7 +3,7 @@
 Pure computation, with no Home Assistant dependencies, so it can be tested on
 its own; docs/make_figures.py also uses it to draw the figures in the docs.
 
-Vocabulary (docs/describing-a-window.md explains it with pictures):
+Vocabulary (docs/how-it-works.md explains it with pictures):
 
 - azimuth: compass direction, in degrees clockwise from north
   (0 north, 90 east, 180 south, 270 west)

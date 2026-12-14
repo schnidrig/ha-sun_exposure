@@ -87,7 +87,7 @@ When it's done, paste each `<window>.yaml` into *Add window → Enter as YAML*. 
 you already have, open its options: paste the file from `openings:` on into the openings field,
 and enter `glass_height` and `sill_height` in the collapsed heights section, because they come
 before `openings:` in the file. How far the sun may reach into each room isn't in the files: set
-it on each window's device ([Depth and Measuring height](using-it.md#depth-and-measuring-height)).
+it on each window's device ([Depth and Measuring height](shading.md#depth-and-measuring-height)).
 Then go through the "Worth checking" list, and compare a few previews with what you actually see
 from the window.
 
@@ -151,7 +151,7 @@ which room. Don't change the integration's code or the script.
 Without lidar data, the definitions are only as good as the measurements of the surroundings. The
 part from the plans (your own roof, overhangs and balconies) is usually the more precise one. You
 can correct the rest later from the sun's readings, as described in "Let the sun measure it" in
-[Describing a window](describing-a-window.md#measuring-your-window).
+[Describing a window](measuring.md).
 
 ## Checking the result
 

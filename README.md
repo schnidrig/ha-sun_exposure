@@ -46,7 +46,7 @@ in. With slatted blinds, the **profile angle** tells how far to tilt the slats
 to keep the sun out and let the daylight in. It's all geometry: the window,
 what's in front of it and where the sun is, so the integration can help you
 shade just enough, all year round. More in
-[Clear-sky open limit](docs/using-it.md#clear-sky-open-limit-how-far-the-sun-reaches-in).
+[Clear-sky open limit](docs/shading.md#clear-sky-open-limit-how-far-the-sun-reaches-in).
 
 ## What you get
 
@@ -63,12 +63,12 @@ For each window (or plant), one device with:
   reaches no further into the room than you allow.
 - **Profile angle**: the sun's elevation seen from the side of the window, to
   tilt slatted blinds just enough
-  ([more](docs/using-it.md#profile-angle-for-slatted-blinds)).
+  ([more](docs/shading.md#profile-angle-for-slatted-blinds)).
 - **Two preview images** of the view out of the window, like the ones above,
   to check the description against reality.
 
 Plus an [overview dashboard](#overview-dashboard) of all windows. Details in
-[Using it](docs/using-it.md).
+[Window entities](docs/entities.md).
 
 ## Is the sun actually shining?
 
@@ -132,10 +132,10 @@ Requires Home Assistant 2026.10 or later.
    sees everything except 10° at each edge, so its sensors already say when
    the sun is in front of it.
 3. Improve the windows when you like:
-   - read [how a window is described](docs/describing-a-window.md): the
+   - read [how a window is described](docs/how-it-works.md): the
      directions it looks out in, and what blocks the sun from below and above
      in each of them;
-   - [measure it](docs/describing-a-window.md#measuring-your-window), in one
+   - [measure it](docs/measuring.md), in one
      of three ways:
      - with a phone app at the window,
      - from the sun's position over the year, or
@@ -143,7 +143,7 @@ Requires Home Assistant 2026.10 or later.
        [Claude Code can do for you](docs/windows-with-claude-code.md)
    - enter the result under the window's **Configure**.
 4. Compare each window's
-   [preview image](docs/using-it.md#preview-the-view-out-of-the-window) with
+   [preview image](docs/previews.md) with
    the real view.
 5. Add a [sunshine detector](docs/sunshine-detector.md) (**Add integration >
    Sun Exposure > Sunshine detector**) with your PV strings or an outdoor
@@ -161,20 +161,71 @@ Go to **Settings → Dashboards → Add dashboard** and pick **Sun Exposure** un
 *Community dashboards*: what the sun does at each window today, the views of
 all windows, and a page per sunshine detector, grouped by floor or room. No YAML,
 nothing else to install. Its cards also work on your own dashboards.
-[More about the dashboard](docs/using-it.md#overview-dashboard).
+[More about the dashboard](docs/dashboard.md).
 
 ![The Today page of the dashboard at noon. At the top: the sun 19° high in the south, sunrise at 08:06 and sunset at 16:36, the sunshine detector sunny, the sun shining in 5 of 13 windows. Below on the left, the house from above with north up, turned to its walls, today's sun path low in the south with the sun on it, and a dot for each window in the direction it faces, filled where the sun shines in. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, amber where the sun shone in this morning and hatched where the clear-sky sun is still ahead this afternoon. Then the window cards of the ground floor, Kitchen, Lounge Side and Study, each with its view, when the clear-sky sun comes next or until when it stays, and a bar of today.](docs/dashboard-today.png)
 
 ## Documentation
 
-| Page | What's in it |
-|---|---|
-| [Describing a window](docs/describing-a-window.md) | How it works, the format of a window, measuring, map data, plants |
-| [Using it](docs/using-it.md) | All entities, the calendar, preview images, the dashboard, combining with real sunshine |
-| [Sunshine detector](docs/sunshine-detector.md) | Sunshine from PV strings and light sensors, calibration, thresholds, test results |
-| [Windows with Claude Code](docs/windows-with-claude-code.md) | Window definitions from your house plans, with an AI assistant |
-| [The math](docs/math.md) | Profile angle, inclined edges, great circles: how it works inside, not needed to use it |
-| [Development](docs/development.md) | Tests, figures, the map script |
+### Describing your windows
+
+- **[How it works](docs/how-it-works.md)**:
+  [azimuth and elevation](docs/how-it-works.md#azimuth-and-elevation),
+  [openings](docs/how-it-works.md#1-openings-where-the-view-changes),
+  [`above` and `below`](docs/how-it-works.md#2-in-each-opening-above-and-below),
+  [edges as lines](docs/how-it-works.md#3-the-view-out-of-the-window-edges-as-lines),
+  [the sky chart](docs/how-it-works.md#4-the-result-over-the-year-the-sky-chart)
+- **[Describing a window](docs/describing-a-window.md)**:
+  [in the UI](docs/describing-a-window.md#in-the-ui),
+  [the format](docs/describing-a-window.md#the-format-of-a-window),
+  [relative azimuths](docs/describing-a-window.md#relative-azimuths),
+  [heights](docs/describing-a-window.md#heights-optional),
+  [plants and gardens](docs/describing-a-window.md#plants-and-gardens)
+- **[Measuring your window](docs/measuring.md)**:
+  [at the window](docs/measuring.md#measure-at-the-window),
+  [by the sun](docs/measuring.md#let-the-sun-measure-it),
+  [the worst case](docs/measuring.md#take-the-worst-case),
+  [from plans and map data](docs/measuring.md#generate-it-from-your-plans-and-map-data)
+- **[Windows with Claude Code](docs/windows-with-claude-code.md)**: window
+  definitions from your house plans, with an AI assistant,
+  [in Switzerland](docs/windows-with-claude-code.md#in-switzerland) and
+  [elsewhere](docs/windows-with-claude-code.md#outside-switzerland)
+
+### Using it
+
+- **[Window entities](docs/entities.md)**: what you get,
+  [clear-sky sun or sunshine](docs/entities.md#clear-sky-sun-or-sunshine),
+  [when, until when, how long](docs/entities.md#clear-sky-sensors-when-until-when-and-how-long),
+  [the calendar](docs/entities.md#calendar-when-the-sun-will-come)
+- **[Shade just enough](docs/shading.md)**:
+  [the clear-sky open limit](docs/shading.md#clear-sky-open-limit-how-far-the-sun-reaches-in),
+  [depth and measuring height](docs/shading.md#depth-and-measuring-height),
+  [the profile angle for slatted blinds](docs/shading.md#profile-angle-for-slatted-blinds)
+- **[Preview images](docs/previews.md)**: the view out of the window, flat and
+  wide, and keeping them out of the recorder
+- **[Overview dashboard](docs/dashboard.md)**:
+  [status, house and day](docs/dashboard.md#the-status-house-and-day-cards),
+  [the window card](docs/dashboard.md#the-window-card),
+  [the views card](docs/dashboard.md#the-views-card)
+
+### Real sunshine
+
+- **[Sunshine detector](docs/sunshine-detector.md)**:
+  [combining with real sunshine](docs/sunshine-detector.md#combining-with-real-sunshine),
+  [the detector and its sources](docs/sunshine-detector.md#the-detector),
+  [its dashboard page](docs/sunshine-detector.md#the-detector-and-source-cards)
+- **[How the detector decides](docs/how-the-detector-decides.md)**:
+  [combining the sources](docs/how-the-detector-decides.md#how-the-sources-are-combined),
+  [when a source can tell](docs/how-the-detector-decides.md#when-a-source-can-tell),
+  [calibration](docs/how-the-detector-decides.md#calibration),
+  [thresholds](docs/how-the-detector-decides.md#thresholds),
+  [test results](docs/how-the-detector-decides.md#how-well-it-works)
+
+### Background
+
+- **[The math](docs/math.md)**: profile angle, inclined edges, great circles:
+  how it works inside, not needed to use it
+- **[Development](docs/development.md)**: tests, figures, the map script
 
 ## Future plans
 

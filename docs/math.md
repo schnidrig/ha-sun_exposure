@@ -70,7 +70,7 @@ distance $p$. The edge slopes at angle $\gamma$ within that plane.
    is converted back to an elevation to compare with the sun.
 
 A horizontal line is the special case $\gamma = 0$. The plane at distance
-$p = 1$ is the [view out of the window](describing-a-window.md#3-the-view-out-of-the-window-edges-as-lines):
+$p = 1$ is the [view out of the window](how-it-works.md#3-the-view-out-of-the-window-edges-as-lines):
 there, $x = \tan\alpha$ and $y = \tan\varepsilon'$, so step 3 is a straight line
 with slope $-\tan\gamma$. An edge that isn't parallel to the wall also appears as a
 straight line there, so two points still describe it exactly, but $\gamma$ is then

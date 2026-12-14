@@ -41,7 +41,8 @@ hours.
 The default thresholds were validated for PV against the sunshine duration
 measured by MeteoSwiss, minute by minute over two and a half years of two
 strings of a real array: about 98% of steadily sunny periods are recognised,
-and 6% of steadily cloudy ones taken for sunshine (see docs/sunshine-detector.md).
+and 6% of steadily cloudy ones taken for sunshine (see
+docs/how-the-detector-decides.md).
 """
 
 from __future__ import annotations

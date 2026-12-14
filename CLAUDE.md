@@ -5,9 +5,15 @@ The docs are the spec. Where docs and code disagree, ask which one is meant.
 | Docs | Code |
 |---|---|
 | `README.md`: pitch, what you get, install, getting started | everything; keep it short |
-| `docs/describing-a-window.md`: the window model, the format, measuring, plants | `exposure.py`, `schema.py`, `config_flow.py`, `tools/window_from_map.py` |
-| `docs/using-it.md`: entities, calendar, previews, dashboard, real sunshine | `binary_sensor.py`, `sensor.py`, `calendar.py`, `image.py`, `preview.py`, `frontend/sun-exposure-strategy.js` |
-| `docs/sunshine-detector.md`: sources, calibration, thresholds, test results | `sunshine.py`, `detection.py`, `button.py` |
+| `docs/how-it-works.md`: the window model (azimuth, elevation, openings, edges, sky chart) | `exposure.py`, `preview.py` |
+| `docs/describing-a-window.md`: in the UI, the format, heights, plants | `schema.py`, `config_flow.py` |
+| `docs/measuring.md`: at the window, by the sun, worst case, plans and map data | `tools/window_from_map.py` |
+| `docs/entities.md`: the window's entities, clear-sky sensors, calendar | `binary_sensor.py`, `sensor.py`, `calendar.py` |
+| `docs/shading.md`: open limit, depth and measuring height, profile angle | `exposure.py`, `sensor.py`, `number.py` |
+| `docs/previews.md`: the preview images | `image.py`, `preview.py` |
+| `docs/dashboard.md`: the overview dashboard and its cards | `frontend/` |
+| `docs/sunshine-detector.md`: the window's sunshine sensor, setting up a detector, its sources, its cards | `sunshine.py`, `config_flow.py`, `frontend/sun-exposure-detector-card.js`, `frontend/sun-exposure-source-card.js` |
+| `docs/how-the-detector-decides.md`: combining, limitations, calibration, thresholds, test results | `sunshine.py`, `detection.py`, `button.py` |
 | `docs/math.md`: profile angle, inclined lines, great circles | `exposure.py` |
 | `docs/development.md` | tests, `docs/make_figures.py` |
 
@@ -16,6 +22,8 @@ The docs are the spec. Where docs and code disagree, ask which one is meant.
 - A user-visible change updates the docs, `translations/en.json` and, if it
   touches the dashboard, the strategy JS, in the same commit.
 - The dashboard links to `README.md#overview-dashboard`: keep that heading.
+- The README's Documentation section is the table of contents of `docs/`:
+  a page or chapter added, moved or renamed updates it.
 - The forms link to the format with `{format_url}` (`FORMAT_URL` in
   `const.py`): keep the anchor `#the-format-of-a-window` in
   `docs/describing-a-window.md`. Menus can't take placeholders (see
@@ -29,10 +37,10 @@ The docs are the spec. Where docs and code disagree, ask which one is meant.
 Don't drop these when rewriting the docs: they come from measurements and
 experience, not from the code.
 
-- The detector's test results in `docs/sunshine-detector.md`: the 14 kWp
+- The detector's test results in `docs/how-the-detector-decides.md`: the 14 kWp
   array, MeteoSwiss 7 km away, April 2024 to November 2026, the 98 % / 6 %
   results, the summer and winter split, the shaded string, the on-delay table.
-- "Take the worst case" when measuring, the clear-sky index ranges, the
+- "Take the worst case" when measuring (`docs/measuring.md`), the clear-sky index ranges, the
   30,000 lx rule of thumb, bright thin cloud as the main cause of false alarms.
 
 ## Naming and style

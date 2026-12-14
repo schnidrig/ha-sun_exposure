@@ -1,0 +1,144 @@
+# Overview dashboard
+
+To see all windows at once, go to **Settings → Dashboards → Add dashboard**,
+and pick **Sun Exposure** under *Community dashboards*. You don't need to write
+YAML or install anything else. The dashboard has two pages for the windows,
+and one per [sunshine detector](sunshine-detector.md#sunshine-detector):
+
+- **Today** (the first page): at the top [the sun now, the house from above
+  and the day at each window](#the-status-house-and-day-cards), then a
+  [window card](#the-window-card) per window.
+- **Views:** [the view out of every window](#the-views-card), flat or wide.
+- **One page per sunshine detector**, named after it: a
+  [detector card, and a card per source](sunshine-detector.md#the-detector-and-source-cards).
+
+The labels are in English or German, by your language in Home Assistant.
+
+The pages group the windows by where they are. Give each window's device an
+area (its room), and the areas a floor, under **Settings → Areas, labels &
+zones**. A floor doesn't have to be a storey: a *Garden* floor works too.
+
+- **By floor**, if any window's area has a floor: one group per floor, lowest
+  first.
+- **By area**, if the areas have no floors: one group per area.
+- Not grouped, if no window has an area.
+
+Windows without an area or floor come last, under *Other*.
+
+Within each group, the windows follow the sun round the house, by their
+`orientation`: north, east, south, then west (in the southern hemisphere
+south, east, north, then west). Windows facing the same way are sorted by
+name. After changing a window's orientation, reload the dashboard.
+
+Tap a picture or a value to open its details. The dashboard is generated from
+your windows: when you add, rename or delete one, change its area or floor,
+or enable or disable its entities, it follows. Entities that you disable or
+hide are left out.
+
+If *Sun Exposure* isn't offered, check that you've added at least one window,
+then reload the page in your browser (in the app, restart it).
+
+To change how many pictures fit side by side, or how the windows are
+grouped, edit the dashboard's YAML (the raw configuration editor):
+
+```yaml
+strategy:
+  type: custom:sun-exposure
+  columns: 4         # default 3
+  group_by: area     # floor, area or none; by default as described above
+  order: name        # sun (the default) or name; by name, each room's
+                     # windows are together within a floor
+```
+
+## The status, house and day cards
+
+The top of the *Today* page:
+
+- **Status:** where the sun is now (how high, in which direction), today's
+  sunrise and sunset (after sunset, tomorrow's sunrise), what each
+  [sunshine detector](sunshine-detector.md#sunshine-detector) says, and in how
+  many windows the sun shines now.
+- **Around the house:** the house seen from above, north up. The circle is
+  the horizon; today's sun path (closer to the middle the higher the sun,
+  solid where the sun has been, dashed ahead) and the sun now. Each window is a dot in the direction
+  it faces: amber while the sun shines in, dashed while the clear sky would
+  bring sun but clouds don't, grey otherwise. Windows that face the same way
+  line up. The house is a square, turned so that its walls face the way the
+  windows do. Tap a dot to jump to that window's card.
+- **The day at each window:** a lane per window, in the order the sun goes
+  round, from the hour before sunrise to the hour after sunset. A lane per
+  detector first. Amber where the sun shone in, pale where clouds kept it
+  out, hatched where the clear-sky sun is still ahead, and a line for now.
+  ‹ and › go back to earlier days (as far as Home Assistant keeps the
+  history) and forward to tomorrow. Tap a name for its details.
+
+Sunrise, sunset and the sun's path are computed for the location set in
+Home Assistant. All three cards work on your own dashboards too (**Add card →
+Sun Exposure status**, **house** or **day**). By default they show all
+windows; to show some, list them (any entity of each window):
+
+```yaml
+type: custom:sun-exposure-day-card   # or sun-exposure-house-card, sun-exposure-status-card
+windows:
+  - binary_sensor.living_room_sunshine
+  - binary_sensor.kitchen_sunshine
+```
+
+If the windows don't show which way the house's walls face (say, all on one
+wall), give the house card the direction of one wall in degrees:
+`rotation: 61`.
+
+## The window card
+
+One window in one card, on the *Today* page:
+
+- **The name**, the way the window faces (*SE 135°*) and whether the sun
+  shines in now: *Sun in*; *Clouds* while the clear sky would bring sun but
+  your [sunshine sensor](sunshine-detector.md#combining-with-real-sunshine) says it doesn't; *No sun*.
+- **The view out of the window**, the [preview image](previews.md).
+  Tap it to see it large, and to switch between the view and the wide view.
+  On a phone (a screen narrower than 600 pixels) it folds away: tap *View
+  out of the window* to show it.
+- **Until when** the clear-sky sun shines in, or when it comes next (today or
+  tomorrow).
+- **A bar of today**, from sunrise to sunset: where the sun shone in (from the
+  history of *Sunshine*), where clouds kept it out, the clear-sky sun still
+  ahead (hatched), and a line for now.
+- **Sunshine today** of the *Clear-sky sun today* possible, and the
+  [open limit](shading.md#clear-sky-open-limit-how-far-the-sun-reaches-in), with a small
+  drawing of the window and how far a blind must come down.
+
+The times come from *Clear-sky sun*, so the *Clear-sky sun next* and *until*
+sensors needn't be enabled. Tap the name or a figure for its details.
+
+You can put the card on your own dashboards too: **Add card → Sun Exposure
+window**, and pick any entity of the window. In YAML:
+
+```yaml
+type: custom:sun-exposure-window-card
+window: binary_sensor.living_room_sunshine   # any entity of the window
+name: Living room    # optional: instead of the window's name
+picture: wide        # optional: view (the default), wide or none
+```
+
+## The views card
+
+The *Views* page: the [preview image](previews.md) of
+every window and plant, larger than on the window cards, grouped like the
+*Today* page. **View** and **Wide view** at the top switch all of them at
+once (your browser remembers the choice). Each has the window's name, where
+it faces, whether the sun shines in, and until when the clear-sky sun shines
+in or when it comes next. Tap a picture to see it large.
+
+![The Views page: View and Wide view at the top, View chosen. Under the heading Ground Floor, tiles three to a row: Kitchen facing NE 61°, Lounge Side and Study facing SE 151°, then Dining Room, Lounge Door and Lounge Front facing SW 241°; under 1st Floor, Bathroom, Bedroom 1 and Bedroom 2. Each has its name, the facing, a chip that says Sun in or No sun, the flat view out of the window with today's sun path and the sun on it, and when the clear-sky sun comes next or until when it stays.](dashboard-views.png)
+
+On your own dashboards (**Add card → Sun Exposure views**):
+
+```yaml
+type: custom:sun-exposure-views-card
+windows:                      # optional: by default all windows
+  - binary_sensor.living_room_sunshine
+picture: wide                 # optional: view (the default) or wide
+group_by: none                # optional: floor, area or none
+order: name                   # optional: sun (the default) or name
+```

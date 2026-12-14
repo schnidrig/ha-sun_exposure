@@ -1,0 +1,89 @@
+# Measuring your window
+
+You need the azimuth of every opening boundary, and one or two points on the edge
+of every obstacle. There are three ways to get them.
+
+## Measure at the window
+
+With a compass and an inclinometer (a phone app can do
+both, a theodolite app or a clinometer is more precise), stand at the window's
+point and sight along each edge:
+
+- the azimuth of each opening boundary: the wall, where the balcony ends, where
+  the neighbour's house starts
+- for each edge, the azimuth and elevation of one point on it, or of two points
+  if it's inclined
+
+If it's easier to measure from the window than with a compass, measure the angle
+from straight out and write it as a
+[`relative_azimuth`](describing-a-window.md#relative-azimuths): then only the `orientation` needs the
+compass.
+
+Use true north, not magnetic north: correct the compass reading by the magnetic
+declination for your location, or use a phone app that does it for you. For the
+gable edge of your own roof, the roof pitch gives you the `angle` directly.
+
+## Let the sun measure it
+
+Over the year, note the sun's position whenever it
+starts or stops shining in. Each reading is a point on the edge that blocked it:
+read `azimuth` and `elevation` from the attributes of `sun.sun` (Developer tools >
+States). Home Assistant doesn't keep a history of these attributes, so note them
+at the moment. To look them up afterwards instead, enable the Sun integration's
+*Solar azimuth* and *Solar elevation* sensors (Settings > Devices & services > Sun;
+they're disabled by default): their values are recorded and appear in the history.
+The sensor itself doesn't need them. Readings in different seasons give you
+different points on the same edge, which is what an inclined line needs.
+This needs no equipment and measures exactly what the sensor needs, but it takes
+a year to cover every edge.
+
+You can combine both: measure at the window to start, and correct points from the
+sun's readings later.
+
+## Take the worst case
+
+A real window isn't a point: the first rays of the sun
+come in at a different corner of the window than the one where the last rays
+leave. Experience shows it's best to always take the worst case: the position
+where the sun first reaches any part of the window, and the one where it leaves
+the last part. Measuring at the window, sight from the corner that sees the most
+sky past each edge.
+
+## Generate it from your plans and map data
+
+Your own house comes from your
+plans: the wall sizes, balconies and windows, written into a small house file.
+A script turns it into all your windows at once. Writing the house file is the
+tedious part: an AI assistant can do it for you, and run the script too.
+[Windows with Claude Code](windows-with-claude-code.md) has instructions to
+paste into Claude Code, in and outside Switzerland. To do it yourself, read on.
+
+What blocks the sun from below depends on where you live:
+
+- **In Switzerland**, open data of swisstopo describes every house and tree (a
+  lidar surface model) and the terrain. The script downloads it, and the roof's
+  direction, pitch and height can come from the lidar too.
+- **Elsewhere, with open lidar data** (many countries and regions publish a
+  surface and terrain model), download the tiles around your house and name the
+  files in the house file. The hills further away come from the
+  [PVGIS](https://re.jrc.ec.europa.eu/pvg_tools/en/) terrain horizon.
+- **Without lidar data**, the script uses the PVGIS horizon for the hills; add
+  what's closer (neighbours, trees) as measured horizon points, for the whole
+  house or for one window.
+
+The script in `tools/` turns the house file into one window definition per
+window, ready for *Enter as YAML*, with both preview images. Where the sun never
+gets (such as due north), the obstacles are fitted less closely: they don't change
+when the window is sunlit, only how the previews look.
+
+```bash
+uv run tools/window_from_map.py tools/house_example.yaml --out my-windows
+```
+
+[`tools/house_example.yaml`](../tools/house_example.yaml) explains the
+format. For windows in a wall the script also writes the
+[heights](describing-a-window.md#heights-optional): the glass and sill height from the
+plans, and the distance of each edge from above that the own building makes
+(balconies, the roof's edge). Add `room_floor` for windows upstairs. The windows take the worst case over the whole glass. As with any
+measurement, compare their previews with the real view: trees grow, and the
+lidar doesn't know what's under a roof.
