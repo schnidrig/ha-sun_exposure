@@ -149,15 +149,12 @@ which room. Don't change the integration's code or the script.
 
 Without lidar data, the definitions are only as good as the measurements of the surroundings. The
 part from the plans (your own roof, overhangs and balconies) is usually the more precise one. You
-can correct the rest later from the sun's readings, as described in "Let the sun measure it" in
-[Describing a window](measuring.md).
+can correct the rest later from the sun's readings, as described in
+[Let the sun measure it](measuring.md#let-the-sun-measure-it).
 
 ## Checking the result
 
-Whichever way you made them, treat the definitions like any measurement:
-
-- Compare the previews with the real view on a sunny day: is the sun where the preview puts it?
-- In the first weeks, check when the window sensor turns on and off against what you see.
-  `sun.sun`'s azimuth and elevation at the moment the sun really comes in or goes are points on
-  the edge; correct the window with them.
-- Trees grow and get cut, and the map data has a date. Rerun or correct after big changes.
+Treat the definitions like any measurement: compare the previews with the real view, and in the
+first weeks, when the sensors turn on and off against what you see
+([When it doesn't match](previews.md#when-it-doesnt-match)). Trees grow and get cut, and the map
+data has a date: rerun or correct after big changes.

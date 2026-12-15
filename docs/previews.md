@@ -45,9 +45,9 @@ below green; there's no telling a roof from a balcony in the configuration.
 The pictures follow the browser's light or dark mode.
 
 The sun moves in the pictures every 10 minutes, and each update is a new state
-of the image (its update time) in the recorder. To keep that out of your
-history, exclude them in the [recorder](https://www.home-assistant.io/integrations/recorder/)
-configuration in `configuration.yaml`, or disable the ones you don't use:
+in the recorder. To keep that out of your history, exclude them from the
+[recorder](https://www.home-assistant.io/integrations/recorder/), or disable
+the ones you don't use:
 
 ```yaml
 recorder:
@@ -55,23 +55,6 @@ recorder:
     entity_globs:
       - image.*_view        # also matches *_wide_view
 ```
-
-The pattern matches every image entity whose ID ends in `_view`, including
-other integrations' images named that way. To exclude only some windows, list
-them instead:
-
-```yaml
-recorder:
-  exclude:
-    entities:
-      - image.living_room_view
-      - image.living_room_wide_view
-```
-
-If `recorder:` is already in your configuration, add `exclude:` to it rather
-than adding a second `recorder:`. Restart Home Assistant afterwards. Excluded
-entities also disappear from the history and logbook; the images themselves
-keep working.
 
 ## When it doesn't match
 

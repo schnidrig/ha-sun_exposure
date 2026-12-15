@@ -23,6 +23,10 @@ Use true north, not magnetic north: correct the compass reading by the magnetic
 declination for your location, or use a phone app that does it for you. For the
 gable edge of your own roof, the roof pitch gives you the `angle` directly.
 
+The website [Shadowmap](https://shadowmap.org/) can help with the azimuths as
+well: it shows your house and the buildings around it on a map, with the
+sun's direction, and a map knows nothing of magnetic north.
+
 ## Let the sun measure it
 
 Over the year, note the sun's position whenever it
@@ -55,6 +59,8 @@ The Living Room from [How it works](how-it-works.md), measured at the window
 with a phone. You need a compass app that shows true north, and an app that
 shows the azimuth and elevation of what the camera points at (a theodolite
 or sky-view app); some apps do both. Allow half an hour.
+
+![The view out of the Living Room window, between the plastered walls left and right, with the readings of this example drawn on it. Dashed vertical lines, labelled below the picture, mark where the view changes: 120° at the left wall, 190° where the balcony ends, 205° where the neighbour's house begins, and 240° at the right wall. Orange dots mark the measured points with azimuth and elevation: the forest at 3°, the balcony edge at 180° · 50°, the own roof's edge at 190° · 62° and 235° · 40°, and the neighbour's roof at 235° · 20°. A phone held up in front of the view has its crosshair on the left end of the neighbour's roof and shows 205° · 12°.](measuring.svg)
 
 **1. The direction the window faces.** Lay the phone flat on the sill, its
 top edge pointing straight out, square to the glass. If the reading jumps,

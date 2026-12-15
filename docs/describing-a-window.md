@@ -22,30 +22,17 @@ improve later under **Configure**.
 
 *Enter as YAML* takes the whole window at once, in the [format below](#the-format-of-a-window),
 for example copied from an existing configuration. *Step by step* walks through
-the view from left to right, as described in
-[How it works](how-it-works.md):
-
-1. the name, the `orientation`, and the azimuth where the view starts;
-2. for each opening, what blocks the sun from below and from above, and the
-   points of each obstacle (only the fields its shape needs);
-3. after each opening, either the azimuth where the next one starts, or the
-   azimuth where the view ends. Enter compass directions, going on clockwise: one
-   smaller than the previous goes on past north (20° after 330°), and is stored
-   as 380°.
-
-*Step by step* takes compass directions only. For
-[relative azimuths](#relative-azimuths), use *Enter as YAML* or edit the openings
-under **Configure**.
+the view from left to right, opening by opening, as described in
+[How it works](how-it-works.md). It takes compass directions only, going on
+clockwise: one smaller than the previous goes on past north (20° after 330° is
+stored as 380°). For [relative azimuths](#relative-azimuths), use *Enter as
+YAML* or edit the openings under **Configure**.
 
 Along the way you can add an optional description of the window and a note on
 each opening and point, e.g. where or when you measured it; all of them can have
 several lines.
 
-Each window becomes its own entry with a sensor, and a [calendar](entities.md#calendar-when-the-sun-will-come) 
-(disabled by default), [clear-sky sensors](entities.md#clear-sky-sensors-when-until-when-and-how-long) 
-(only *Clear-sky sun today* enabled by default), a [clear-sky open limit](shading.md#clear-sky-open-limit-how-far-the-sun-reaches-in)
-two [preview images](previews.md), and two
-settings, [Depth and Measuring height](shading.md#depth-and-measuring-height).
+Each window becomes its own entry, with these [entities](entities.md).
 
 To change a window later, open **Settings > Devices & services > Sun Exposure**
 and click **Configure** on the window's entry.

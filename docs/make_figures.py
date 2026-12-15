@@ -5,7 +5,9 @@ tests/const.py with the integration's own geometry, so they always show what
 the sensor really does. preview.svg is the integration's own preview image
 (image.<name>_view) of that window, preview-summer.svg the same in August.
 real-view.svg illustrates what you'd see out of that window, in the preview's
-projection. profile-angle.svg is a 3D sketch of the profile angle.
+projection. measuring.svg is the same view with the readings of the
+measuring example in measuring.md. profile-angle.svg is a 3D sketch of the
+profile angle.
 open-limit*.svg show the clear-sky open limit of that window
 with heights, computed with open_limit(): partly closed, 100 % under the
 balcony, and measured on a desk. heights.svg shows the heights of a window
@@ -315,10 +317,39 @@ REAL_STYLE = """
 .bar{stroke:#f4efe6;stroke-width:1.2}
 .reveal{stroke:#8f877b;stroke-width:3}.outline{fill:none;stroke:#818b98}
 """
+MEASURE_STYLE = """
+.mline{stroke:#ffffff;stroke-width:1.5;stroke-dasharray:6 5;stroke-opacity:.85}
+.mdot{fill:#e8590c;stroke:#ffffff;stroke-width:2}
+.mtext{fill:#ffffff;font-weight:600;font-size:13px;paint-order:stroke;
+  stroke:#1f2328;stroke-width:3px;stroke-linejoin:round}
+.phone{fill:none;stroke:#1f2328;stroke-width:9}
+.screen{fill:none;stroke:#ffffff;stroke-width:1.5}
+.cross{stroke:#e8590c;stroke-width:2}
+.readout{fill:#1f2328;fill-opacity:.8}
+.readt{fill:#ffffff;font-weight:600;font-size:13px}
+"""
+
+# The readings in measuring.md's example: where the view changes, and the
+# points on each edge, as (azimuth, elevation); None: a horizon
+MEASURED_POINTS = [
+    (150, 3, "forest 3°"),
+    (180, 50, "180° · 50°"),
+    (190, 62, "190° · 62°"),
+    (235, 40, "235° · 40°"),
+    (205, 12, "205° · 12°"),
+    (235, 20, "235° · 20°"),
+]
+PHONE_AT = (205, 12)  # the point the phone sights
 
 
-def real_view(exposure: SunExposure, day: datetime, hour: int) -> str:
+def real_view(
+    exposure: SunExposure, day: datetime, hour: int, measured: bool = False
+) -> str:
     """The view out of the example window at a full hour of a day.
+
+    With `measured`, the readings of measuring.md's example are drawn on it:
+    the azimuths where the view changes, the points on each edge, and a phone
+    sighting one of them.
 
     Every outline is a limit or an opening boundary in WindowView's projection,
     so each obstacle covers exactly the sky it blocks for the sensor; what's
@@ -327,7 +358,7 @@ def real_view(exposure: SunExposure, day: datetime, hour: int) -> str:
     """
     bounds = [opening.start for opening in exposure.openings]
     lim = limits(exposure)
-    width, height = 760, 530
+    width, height = 760, 556 if measured else 530
     x0, x1, top, base = 20, 740, 66, 426  # base: y of the horizon
     bottom = 514
     view = WindowView(
@@ -526,26 +557,98 @@ def real_view(exposure: SunExposure, day: datetime, hour: int) -> str:
             )
         parts.append(line((inner, top), (inner, bottom), "reveal"))
 
+    if measured:
+        parts += measured_marks(view, bounds, bottom)
     parts += [
         "</g>",
         f'<rect class="outline" x="{x0}" y="{top}" width="{x1 - x0}" '
         f'height="{bottom - top}"/>',
-        text(16, 24, "The real view", "fg", font_weight="600", font_size="15"),
+    ]
+    if measured:
+        parts += [
+            text(
+                view.x(az),
+                bottom + 20,
+                f"{az:g}°",
+                "fg",
+                text_anchor="middle",
+                font_weight="600",
+            )
+            for az in bounds
+        ]
+        parts += [
+            text(
+                16,
+                24,
+                "Measuring the example window",
+                "fg",
+                font_weight="600",
+                font_size="15",
+            ),
+            text(
+                16,
+                44,
+                "the azimuths where the view changes (below), and points on the"
+                " edges as azimuth · elevation",
+                "muted",
+            ),
+        ]
+        title = "Measuring the example window: azimuths and points on the edges"
+    else:
+        parts += [
+            text(16, 24, "The real view", "fg", font_weight="600", font_size="15"),
+            text(
+                16,
+                44,
+                f"out of the example window on {day:%-d %B} at {hour:02d}:00, "
+                f"with the sun at azimuth {sun_az:.0f}°, elevation {sun_el:.0f}°",
+                "muted",
+            ),
+        ]
+        title = "The view out of the example window on a December morning"
+    style = REAL_STYLE + (MEASURE_STYLE if measured else "")
+    return svg(width, height, title, style, parts)
+
+
+def measured_marks(view: WindowView, bounds: list[float], bottom: float) -> list[str]:
+    """measuring.md's readings on the real view, and the phone taking one."""
+    parts = []
+    for az in bounds:
+        x = view.x(az)
+        parts.append(
+            f'<line class="mline" x1="{x:.1f}" y1="{view.top}" x2="{x:.1f}"'
+            f' y2="{bottom}"/>'
+        )
+    # the phone, upright, its camera's crosshair on one point
+    px, py = view.x(PHONE_AT[0]), view.y(*PHONE_AT)
+    w, h = 118, 210
+    parts += [
+        f'<rect class="phone" x="{px - w / 2:.1f}" y="{py - h * 0.42:.1f}"'
+        f' width="{w}" height="{h}" rx="18"/>',
+        f'<line class="cross" x1="{px - 22:.1f}" y1="{py:.1f}" x2="{px + 22:.1f}"'
+        f' y2="{py:.1f}"/>',
+        f'<line class="cross" x1="{px:.1f}" y1="{py - 22:.1f}" x2="{px:.1f}"'
+        f' y2="{py + 22:.1f}"/>',
+        f'<circle class="screen" cx="{px:.1f}" cy="{py:.1f}" r="12"/>',
+        f'<rect class="readout" x="{px - w / 2 + 10:.1f}" y="{py + h * 0.58 - 44:.1f}"'
+        f' width="{w - 20}" height="32" rx="6"/>',
         text(
-            16,
-            44,
-            f"out of the example window on {day:%-d %B} at {hour:02d}:00, "
-            f"with the sun at azimuth {sun_az:.0f}°, elevation {sun_el:.0f}°",
-            "muted",
+            px,
+            py + h * 0.58 - 23,
+            f"{PHONE_AT[0]}° · {PHONE_AT[1]}°",
+            "readt",
+            text_anchor="middle",
         ),
     ]
-    return svg(
-        width,
-        height,
-        "The view out of the example window on a December morning",
-        REAL_STYLE,
-        parts,
-    )
+    for az, el, label in MEASURED_POINTS:
+        if (az, el) == PHONE_AT:
+            continue
+        x, y = view.x(az), view.y(az, el)
+        parts += [
+            f'<circle class="mdot" cx="{x:.1f}" cy="{y:.1f}" r="5"/>',
+            text(x + 9, y - 8, label, "mtext"),
+        ]
+    return parts
 
 
 # --------------------------------------------------------------------------
@@ -2318,6 +2421,10 @@ def main() -> None:
         ("window-view.svg", window_view(exposure)),
         ("sky-chart.svg", sky_chart(exposure)),
         ("real-view.svg", real_view(exposure, datetime(2026, 12, 21, tzinfo=UTC), 11)),
+        (
+            "measuring.svg",
+            real_view(exposure, datetime(2026, 12, 21, tzinfo=UTC), 11, measured=True),
+        ),
         (
             "open-limit.svg",
             open_limit_figure(35, 2.0, title="The blind comes down to the open limit"),

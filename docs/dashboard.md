@@ -30,8 +30,7 @@ Within each group, the windows follow the sun round the house, by their
 south, east, north, then west). Windows facing the same way are sorted by
 name. After changing a window's orientation, reload the dashboard.
 
-Tap a picture or a value to open its details. The dashboard is generated from
-your windows: when you add, rename or delete one, change its area or floor,
+The dashboard is generated from your windows: when you add, rename or delete one, change its area or floor,
 or enable or disable its entities, it follows. Entities that you disable or
 hide are left out.
 
@@ -71,6 +70,8 @@ The top of the *Today* page:
   out, hatched where the clear-sky sun is still ahead, and a line for now.
   ‹ and › go back to earlier days (as far as Home Assistant keeps the
   history) and forward to tomorrow. Tap a name for its details.
+
+![The Today page of the dashboard at noon. At the top: the sun 19° high in the south, sunrise at 08:06 and sunset at 16:36, the sunshine detector sunny, the sun shining in 5 of 13 windows. Below on the left, the house from above with north up, turned to its walls, today's sun path low in the south with the sun on it, and a dot for each window in the direction it faces, filled where the sun shines in. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, amber where the sun shone in this morning and hatched where the clear-sky sun is still ahead this afternoon. Then the window cards of the ground floor, Kitchen, Lounge Side and Study, each with its view, when the clear-sky sun comes next or until when it stays, and a bar of today.](dashboard-today.png)
 
 Sunrise, sunset and the sun's path are computed for the location set in
 Home Assistant. All three cards work on your own dashboards too (**Add card →

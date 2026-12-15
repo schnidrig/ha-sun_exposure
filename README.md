@@ -12,25 +12,20 @@ from your house plans ([Getting started](#getting-started)).
 
 ![Illustration of the view out of the example window on 21 December at 11:00: a snowy winter scene between two plastered walls. A concrete balcony hangs over the left part, the wooden overhang of the own roof slopes down across the top right. A neighbour's house stands on the right, its right end closer than its left, and a forest lies far away along the horizon. The low sun shines in a clear sky below the balcony.](docs/real-view.svg)
 
-*An example: the view out of a window on 21 December at 11:00, with a balcony
-above, the own roof, a neighbour's house, a distant forest and a wall at each
-side. The next picture shows how the integration sees it.*
+*The view out of an example window on 21 December at 11:00. The next picture
+shows how the integration sees it.*
 
 ![Preview image of the example window "Living Room" at 11:00 on 21 December: the flat view out of the window with the balcony and the own roof in grey at the top, the forest and the neighbour's house in green at the bottom, and walls at both sides. Today's sun path crosses from left to right low over the forest, with a dot and the time at each full hour from 08:00 to 16:00. It's thick from about 08:10 to 14:08, while the sun shines in under the balcony, and dashed before, and after it goes behind the neighbour's roof. A big dot marks the sun now, at azimuth 166° and elevation 18°. Behind it, thin lines show the sun's path in each month of the year, labelled at their right end, from December low over the forest up to May and July above the balcony; the open sky between the December and the June path, where the sun passes at some time of year, is pale yellow instead of blue.](docs/preview.svg)
 
-*The preview image of a window in Home Assistant on 21 December: the obstacles
-as seen through the glass, today's sun path with the full hours, thick while the
-sun shines in, and the sun right now. The low winter sun comes in under the
-balcony from 08:10 until it goes behind the neighbour's roof at 14:08. The thin
-lines are the sun's path in the other months, and the pale yellow sky the part
-it passes through in a year.*
+*The window's preview image in Home Assistant: today's sun path is thick while
+the sun shines in, from 08:10 under the balcony until it goes behind the
+neighbour's roof at 14:08. The thin lines are the sun's path in other months.*
 
 ![Preview image of the same window at 13:00 on 15 August. The sun path now runs high, above the balcony, from 09:00 on the left to 15:00 on the right. It's dashed nearly all day, and thick only from about 12:30 to 13:50, where it passes through the gap between the end of the balcony and the own roof. A big dot marks the sun now in that gap, at azimuth 204° and elevation 55°. The thin lines of the sun's path in each month are the same as in December.](docs/preview-summer.svg)
 
-*The same window on 15 August. The high summer sun passes over the balcony and
-gets in only through the gap between the balcony and the roof, for about an
-hour and a half around noon. Different time of year, different sunny hours:
-the integration knows them for every day.*
+*The same window on 15 August: the high sun gets in only through the gap
+between the balcony and the roof, for an hour and a half around noon. The
+integration knows the sunny hours for every day of the year.*
 
 ## Shade just enough
 
@@ -46,12 +41,17 @@ limit** says how far the blind may stay open right now, if the sky is clear:
 here 39 % of the glass, so the sun reaches 1 m onto the desk and no further.
 When the balcony or the roof already keeps the sun out far enough, as with a
 high sun, the open limit is 100 %: the blind can stay all the way up, even
-while the sun shines in. With slatted blinds, the **profile angle**, how high
-the sun appears seen from the side of the window, tells how far to tilt the
-slats to keep the sun out and let the daylight in. It's all geometry: the
-window, what's in front of it and where the sun is, so the integration can help
-you shade just enough, all year round. More in
-[Clear-sky open limit](docs/shading.md#clear-sky-open-limit-how-far-the-sun-reaches-in).
+while the sun shines in.
+
+With slatted blinds, the **profile angle**, how high the sun appears seen from
+the side of the window, tells how far to tilt the slats to keep the sun out
+and let the daylight in:
+
+![Two side views of a slatted blind, sun rays coming in from the upper right. Left: the sun at a profile angle of 30°, the slats tilted 17°. Right: the sun at 20°, the slats tilted 33°. In both, every ray ends on the top of a slat; a dashed ray passes the outer edge of one slat and just meets the inner edge of the slat below. The gaps between the slats stay open for daylight and the view.](docs/slats.svg)
+
+It's all geometry: the window, what's in front of it and where the sun is, so
+the integration can help you shade just enough, all year round. More in
+[Shade just enough](docs/shading.md).
 
 ## Is the sun actually shining?
 
@@ -106,18 +106,17 @@ detection, calendars, automation, watering the flowers. Tons of features, and
 still they rarely meet the needs of a particular house and the people in it.
 Sun Exposure is one module of your shading solution.
 
-Sun Exposure's sensors know the real obstacles in front of every
-window, so they're right on every day of the year: in December, when the low
-sun comes in under the balcony, as much as in August, when it only gets
-through a gap for an hour and a half. A simple rule on the sun's angles, as
-many automations use, is right in one season and wrong in the next.
+Sun Exposure's sensors know the real obstacles in front of every window, so
+they're right all year. A simple rule on the sun's angles, as many automations
+use, is right in one season and wrong in the next.
 
 Use Sun Exposure if you want really great window sensors. Then automate your
 blinds with whatever you like best, from a plain automation to a blueprint or
-Node-RED, with input you can rely on. If you like,
-[shade_control](https://github.com/schnidrig/ha-shade_control)
-is a shade controller in development that takes full advantage of Sun
-Exposure's features.
+Node-RED, with input you can rely on. If you already have a shading
+automation or blueprint, you may be able to keep it, and just give it Sun
+Exposure's sensors in place of its own sun rules.
+[shade_control](https://github.com/schnidrig/ha-shade_control) is a shade
+controller that takes full advantage of Sun Exposure's features.
 
 The code at its core has been working well in one house for more than ten
 years.
@@ -160,12 +159,8 @@ Requires Home Assistant 2026.10 or later.
 5. Add a [sunshine detector](docs/sunshine-detector.md) (**Add integration >
    Sun Exposure > Sunshine detector**) with your PV strings or an outdoor
    light sensor, and choose it as each window's *Sunshine sensor* under
-   **Configure**. The geometry only knows when the sun *could* shine in; the
-   detector knows whether it actually does, or hides behind clouds. With it,
-   the windows' *Sunshine* entities stop assuming a clear sky, so your
-   automations close the blinds only when the sun is really there. One
-   detector serves every window
-   ([more](#is-the-sun-actually-shining)).
+   **Configure**: then *Sunshine* follows the real sky instead of assuming a
+   clear one ([more](#is-the-sun-actually-shining)).
 6. Let your blinds follow: set each window's *Depth*, how far the sun may
    reach into the room, and start from the
    [example automation](docs/shading.md#example-a-blind-that-follows-the-sun).

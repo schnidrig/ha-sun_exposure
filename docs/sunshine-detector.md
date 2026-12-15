@@ -5,19 +5,12 @@ today* say whether it actually does, and for how long.
 
 ## Combining with real sunshine
 
-**One sensor on the roof instead of one at every window.** Whether the sun can
-reach a window is geometry, and that's what this integration computes. Whether
-it's actually shining, or hiding behind clouds, is the same for the whole house.
-Combine the window sensors with a single brightness or sunshine sensor in a spot
-without obstacles, for example on the roof, and you get the same answer as a
-physical sensor at every corner of every window in the house: as precise as your
-window measurements, with no hardware at the windows, and with a forecast of
-when the sun will come that no physical sensor can give. No sensor on the roof? A
-good weather integration (sunshine, cloud cover) works too: a little less precise,
-because it describes your area rather than your roof, but still very good. And
-if you have a PV system, it already is a sensor on the roof: the integration's
-[sunshine detector](#the-detector) turns its strings, and any light
-sensors, into one.
+**One sensor on the roof instead of one at every window.** Whether the sun is
+shining or hiding behind clouds is the same for the whole house, so one sensor
+in a spot without obstacles answers it for every window. A PV system already
+is one: the [sunshine detector](#the-detector) turns its strings, and any light
+sensors, into a sunshine sensor. Without either, use the
+[weather](#no-pv-no-light-sensor-from-the-weather).
 
 **With a sunshine sensor in the window's options.** Choose any binary sensor
 that is on while the sun shines, such as a
