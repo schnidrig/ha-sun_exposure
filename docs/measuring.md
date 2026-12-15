@@ -56,9 +56,13 @@ sky past each edge.
 ## Example: measuring the Living Room
 
 The Living Room from [How it works](how-it-works.md), measured at the window
-with a phone. You need a compass app that shows true north, and an app that
-shows the azimuth and elevation of what the camera points at (a theodolite
-or sky-view app); some apps do both. Allow half an hour.
+with a phone. You need an app that shows the azimuth and elevation of what the
+camera points at. On Android, the free
+[AngleCam Lite](https://play.google.com/store/apps/details?id=com.derekr.AngleCam)
+does it, and writes both angles into the photo (it calls the elevation *pitch*),
+so you can note them down later. Check whether your app shows true or magnetic
+north, and correct the azimuths if it's magnetic
+([Measure at the window](#measure-at-the-window)). Allow half an hour.
 
 ![The view out of the Living Room window, between the plastered walls left and right, with the readings of this example drawn on it. Dashed vertical lines, labelled below the picture, mark where the view changes: 120° at the left wall, 190° where the balcony ends, 205° where the neighbour's house begins, and 240° at the right wall. Orange dots mark the measured points with azimuth and elevation: the forest at 3°, the balcony edge at 180° · 50°, the own roof's edge at 190° · 62° and 235° · 40°, and the neighbour's roof at 235° · 20°. A phone held up in front of the view has its crosshair on the left end of the neighbour's roof and shows 205° · 12°.](measuring.svg)
 
