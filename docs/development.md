@@ -29,10 +29,10 @@ The geometry lives in `custom_components/sun_exposure/exposure.py`, the preview
 pictures in `preview.py`; neither has Home Assistant dependencies.
 
 `docs/real-view.svg`, `docs/window-view.svg`, `docs/sky-chart.svg`,
-`docs/preview.svg` and `docs/preview-summer.svg` are generated from the example window in
+`docs/preview.svg`, `docs/preview-summer.svg` and `docs/quick-start.svg` are generated from the example window in
 `tests/const.py` using that geometry (the real view is an illustration in the
 projection of the preview's `WindowView`, the window view is `WindowView` with
-labels added, the two previews the preview image itself); `docs/math.svg`,
+labels added, the previews the preview image itself, `quick-start.svg` with the quick start's crude openings, facing east); `docs/math.svg`,
 `docs/azimuth-elevation.svg` and `docs/great-circle.svg` are fixed constructions.
 `docs/open-limit.svg`, `docs/open-limit-balcony.svg`, `docs/open-limit-desk.svg`,
 `docs/slats.svg` and `docs/profile-angle.svg` use the same geometry on their own

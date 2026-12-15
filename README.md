@@ -93,7 +93,7 @@ What the sun does at each window today, the views of
 all windows, and a page per sunshine detector. Its cards also work on your own dashboards.
 [More about the dashboard](docs/dashboard.md).
 
-![The Today page of the dashboard at noon. At the top: the sun 19° high in the south, sunrise at 08:06 and sunset at 16:36, the sunshine detector sunny, the sun shining in 5 of 13 windows. Below on the left, the house from above with north up, turned to its walls, today's sun path low in the south with the sun on it, and a dot for each window in the direction it faces, filled where the sun shines in. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, amber where the sun shone in this morning and hatched where the clear-sky sun is still ahead this afternoon. Then the window cards of the ground floor, Kitchen, Lounge Side and Study, each with its view, when the clear-sky sun comes next or until when it stays, and a bar of today.](docs/dashboard-today.png)
+![The Today page of the dashboard in the morning. At the top: the sun 14° high in the south-east, sunrise at 08:08 and sunset at 16:37, the sunshine detector sunny, the sun shining in 6 of 9 windows. Below on the left, the house from above with north up, turned to its walls, today's sun path low in the south with the sun on it, and a dot for each window in the direction it faces, filled where the sun shines in. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, pale where clouds kept the sun out early on, amber where it shone in since, and hatched where the clear-sky sun is still ahead. Then the window cards of the ground floor, Kitchen, Office, Living Room, Terrace Door and Dining Room, each with its view, until when the clear-sky sun stays or when it comes next, a bar of today, the sunshine today and how far the blind may stay open.](docs/dashboard-today.png)
 
 ## One job, done well
 
@@ -182,6 +182,7 @@ Requires Home Assistant 2026.10 or later.
   [heights](docs/describing-a-window.md#heights-optional),
   [plants and gardens](docs/describing-a-window.md#plants-and-gardens)
 - **[Measuring your window](docs/measuring.md)**:
+  [only where the sun passes](docs/measuring.md#only-where-the-sun-passes),
   [at the window](docs/measuring.md#measure-at-the-window),
   [by the sun](docs/measuring.md#let-the-sun-measure-it),
   [the worst case](docs/measuring.md#take-the-worst-case),

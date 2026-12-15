@@ -72,7 +72,7 @@ The top of the *Today* page:
   ‹ and › go back to earlier days (as far as Home Assistant keeps the
   history) and forward to tomorrow. Tap a name for its details.
 
-![The Today page of the dashboard at noon. At the top: the sun 19° high in the south, sunrise at 08:06 and sunset at 16:36, the sunshine detector sunny, the sun shining in 5 of 13 windows. Below on the left, the house from above with north up, turned to its walls, today's sun path low in the south with the sun on it, and a dot for each window in the direction it faces, filled where the sun shines in. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, amber where the sun shone in this morning and hatched where the clear-sky sun is still ahead this afternoon. Then the window cards of the ground floor, Kitchen, Lounge Side and Study, each with its view, when the clear-sky sun comes next or until when it stays, and a bar of today.](dashboard-today.png)
+![The Today page of the dashboard in the morning. At the top: the sun 14° high in the south-east, sunrise at 08:08 and sunset at 16:37, the sunshine detector sunny, the sun shining in 6 of 9 windows. Below on the left, the house from above with north up, turned to its walls, today's sun path low in the south with the sun on it, and a dot for each window in the direction it faces, filled where the sun shines in. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, pale where clouds kept the sun out early on, amber where it shone in since, and hatched where the clear-sky sun is still ahead. Then the window cards of the ground floor, Kitchen, Office, Living Room, Terrace Door and Dining Room, each with its view, until when the clear-sky sun stays or when it comes next, a bar of today, the sunshine today and how far the blind may stay open.](dashboard-today.png)
 
 Sunrise, sunset and the sun's path are computed for the location set in
 Home Assistant. All three cards work on your own dashboards too (**Add card →
@@ -94,7 +94,7 @@ wall), give the house card the direction of one wall in degrees:
 
 One window in one card, on the *Today* page:
 
-- **The name**, the way the window faces (*SE 135°*) and whether the sun
+- **The name**, the way the window faces (*S 200°*) and whether the sun
   shines in now: *Sun in*; *Clouds* while the clear sky would bring sun but
   your [sunshine sensor](sunshine-detector.md#combining-with-real-sunshine) says it doesn't; *No sun*.
 - **The view out of the window**, the [preview image](previews.md).
@@ -132,7 +132,7 @@ once (your browser remembers the choice). Each has the window's name, where
 it faces, whether the sun shines in, and until when the clear-sky sun shines
 in or when it comes next. Tap a picture to see it large.
 
-![The Views page: View and Wide view at the top, View chosen. Under the heading Ground Floor, tiles three to a row: Kitchen facing NE 61°, Lounge Side and Study facing SE 151°, then Dining Room, Lounge Door and Lounge Front facing SW 241°; under 1st Floor, Bathroom, Bedroom 1 and Bedroom 2. Each has its name, the facing, a chip that says Sun in or No sun, the flat view out of the window with today's sun path and the sun on it, and when the clear-sky sun comes next or until when it stays.](dashboard-views.png)
+![The Views page: View and Wide view at the top, View chosen. Under the heading Ground floor, tiles two to a row: Kitchen and Office facing E 110°, Living Room and Terrace Door facing S 200°, and Dining Room facing W 290°. Each has its name, the facing, a chip that says Sun in or No sun, the flat view out of the window with today's sun path and the sun on it, and until when the clear-sky sun stays or when it comes next.](dashboard-views.png)
 
 On your own dashboards (**Add card → Sun Exposure views**):
 

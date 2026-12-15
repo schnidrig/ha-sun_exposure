@@ -17,6 +17,11 @@ month (January and November, February and October, and so on, share a path),
 labelled at one end, and the open sky between the lowest and the highest of
 them is pale yellow: where the sun passes at some time of year.
 
+This is one on the [overview dashboard](dashboard.md#the-window-card), enlarged
+with a tap:
+
+![The enlarged view of the Living Room window, which faces S 200°, with the chip Sun in, the buttons View and Wide view at the top, View chosen, and a button to close it. The flat view out of the window has three openings, the balcony above in grey from 60° up and the hills and a neighbour below in green. Today's sun path runs low across the view with the hours on it, and the sun at 10:25; thin lines show the sun's path in the other months. Below: Clear-sky sun until 16:10.](dashboard-single-view.png)
+
 The two images:
 
 - `image.<name>_view`: the flat view, as in the picture at the top of the README, where straight

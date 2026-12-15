@@ -3,7 +3,8 @@
 window-view.svg and sky-chart.svg are computed from the example window in
 tests/const.py with the integration's own geometry, so they always show what
 the sensor really does. preview.svg is the integration's own preview image
-(image.<name>_view) of that window, preview-summer.svg the same in August.
+(image.<name>_view) of that window, preview-summer.svg the same in August,
+and quick-start.svg that of the crude window the quick start makes.
 real-view.svg illustrates what you'd see out of that window, in the preview's
 projection. measuring.svg is the same view with the readings of the
 measuring example in measuring.md. profile-angle.svg is a 3D sketch of the
@@ -34,6 +35,9 @@ sys.path.insert(0, str(ROOT))
 import astral  # noqa: E402
 import astral.sun  # noqa: E402
 
+from custom_components.sun_exposure.config_flow import (  # noqa: E402
+    QUICK_START_OPENINGS,
+)
 from custom_components.sun_exposure.exposure import (  # noqa: E402
     Limit,
     SunExposure,
@@ -1814,8 +1818,10 @@ def year_paths(year: int) -> list[tuple[str, list[tuple[float, float]]]]:
     ]
 
 
-def preview_figure(exposure: SunExposure, day: datetime, hour: int) -> str:
-    """image.living_room_view at a full hour of a day, at 47° N.
+def preview_figure(
+    exposure: SunExposure, day: datetime, hour: int, name: str = "Living Room"
+) -> str:
+    """image.<name>_view at a full hour of a day, at 47° N.
 
     The time is local solar time (longitude 0, UTC), so 12:00 is noon.
     """
@@ -1833,7 +1839,7 @@ def preview_figure(exposure: SunExposure, day: datetime, hour: int) -> str:
     )
     return render(
         exposure,
-        "Living Room",
+        name,
         path=path,
         hours=hours,
         sun=sun,
@@ -2456,6 +2462,16 @@ def main() -> None:
         (
             "preview-summer.svg",
             preview_figure(exposure, datetime(2026, 8, 15, tzinfo=UTC), 13),
+        ),
+        (
+            "quick-start.svg",
+            # facing east, where the sun never gets to half of the view
+            preview_figure(
+                SunExposure({"orientation": 90, "openings": QUICK_START_OPENINGS}),
+                datetime(2026, 9, 21, tzinfo=UTC),
+                9,
+                "Kitchen",
+            ),
         ),
     ):
         (docs / name).write_text(content)

@@ -1,7 +1,30 @@
 # Measuring your window
 
 You need the azimuth of every opening boundary, and one or two points on the edge
-of every obstacle. There are three ways to get them.
+of every obstacle, but only [where the sun passes](#only-where-the-sun-passes).
+There are three ways to get them: [at the window](#measure-at-the-window),
+[from the sun](#let-the-sun-measure-it) or
+[from plans and map data](#generate-it-from-your-plans-and-map-data).
+
+## Only where the sun passes
+
+Before you measure, add the window with
+[*Quick start*](describing-a-window.md#in-the-ui): its name and the direction it
+faces are enough. Its [preview image](previews.md) then shows where the sun can
+be in front of this window, here for a kitchen that faces east:
+
+![The preview image of a Kitchen window right after the quick start, facing 90°, on 21 September at 09:00. There is one opening and no obstacles, except a green strip along the bottom up to an elevation of 10°. Thin lines show the sun's path in each month, all rising from the bottom of the picture to the right: the June path furthest left, the December path furthest right. The open sky between them is pale yellow, and today's path runs through its middle. The whole left half of the view, left of the June path, and a wedge at the lower right, below the December path, are blue: the sun is never there.](quick-start.svg)
+
+The thin lines are the sun's paths over the year, month by month. It never
+leaves the band between the paths of June and December, pale yellow where the
+view is open. The green strip along the bottom is only the quick start's
+placeholder, everything below 10°: the paths go on behind it.
+
+Only the edges that cut into this band matter: they decide when the sun shines in.
+Measure those with care, and at points inside the band or close to it. The rest
+of the view, blue in the picture, can be rough or left out. This kitchen could
+have a tall house on the left, at azimuth 30°: the sun never gets there, so
+the house makes no difference to the sensors, only to how the picture looks.
 
 ## Measure at the window
 
