@@ -16,6 +16,8 @@ strings, light sensors), linked to the detector's device.
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 
 from .const import DOMAIN
@@ -30,14 +32,23 @@ def window_device(name: str) -> DeviceInfo:
     )
 
 
+def sunshine_device_args(entry_id: str, name: str) -> dict[str, Any]:
+    """The device of a sunshine detector as device registry arguments.
+
+    A plain dict, since unpacking a DeviceInfo is deprecated (it became a
+    dataclass in Home Assistant 2026.12).
+    """
+    return {
+        "identifiers": {(DOMAIN, f"sunshine_{entry_id}")},
+        "name": name,
+        "entry_type": DeviceEntryType.SERVICE,
+        "model": "Sunshine detector",
+    }
+
+
 def sunshine_device(entry_id: str, name: str) -> DeviceInfo:
-    """The device of a sunshine detector."""
-    return DeviceInfo(
-        identifiers={(DOMAIN, f"sunshine_{entry_id}")},
-        name=name,
-        entry_type=DeviceEntryType.SERVICE,
-        model="Sunshine detector",
-    )
+    """The device of a sunshine detector, for its entities."""
+    return DeviceInfo(**sunshine_device_args(entry_id, name))
 
 
 def source_device(

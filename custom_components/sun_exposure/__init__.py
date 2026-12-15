@@ -33,7 +33,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import CONF_OPENINGS, DOMAIN
 from .coordinator import SunExposureForecast
 from .dashboard import async_register_strategy
-from .entity import sunshine_device
+from .entity import sunshine_device_args
 from .exposure import SunExposure
 from .number import room_settings
 from .schema import is_sunshine
@@ -77,7 +77,7 @@ async def async_setup_entry(
             dr.async_get(hass)
             .async_get_or_create(
                 config_entry_id=entry.entry_id,
-                **sunshine_device(entry.entry_id, monitor.name),
+                **sunshine_device_args(entry.entry_id, monitor.name),
             )
             .id
         )
