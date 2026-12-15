@@ -82,7 +82,10 @@ windows:
   # rectangles of modules (as a roof window: along, height of the centre of the
   # glass, width, length down the slope). `sunlit: all`: on only while the sun
   # reaches every module (a partly shaded string can't tell sunshine from
-  # clouds); `setback: -0.15`: the glass is 0.15 m above the roof. Use the output
+  # clouds). That's the safe choice; often a string gives most of its power
+  # earlier, once enough modules are fully lit. If its power on a clear morning
+  # shows that, give their number instead, e.g. `sunlit: 10`, and in every part
+  # `modules: [5, 2]`: how many it has across and down the slope. `setback: -0.15`: the glass is 0.15 m above the roof. Use the output
   # from `orientation:` on as the source's view.
   - name: PV
     roof: 110

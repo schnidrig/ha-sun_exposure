@@ -177,6 +177,67 @@ def test_pv_string_parts_and_all_lit() -> None:
     assert low_all[i] == pytest.approx(410.0 - 400.0 - min(zs))
 
 
+def _pv(sunlit, **first) -> dict:
+    """Two rows of four modules, and two more below them."""
+    return {
+        "name": "PV",
+        "roof": 90,
+        "setback": -0.15,
+        "sunlit": sunlit,
+        "parts": [
+            {"height": 5.0, "width": 6.8, "length": 2.2, "modules": [4, 2], **first},
+            {"height": 4.0, "width": 3.4, "length": 1.1, "modules": [2, 1]},
+        ],
+    }
+
+
+def test_pv_string_modules_lit() -> None:
+    """Lit while enough modules are fully lit, whatever their area's share."""
+    b = _house()
+    b.pitch, b.ridge = 35.0, 6.0
+    flat = wfm.Grid(np.zeros((40, 40)), -10.0, 10.0)
+
+    def far_of(level, azimuths):  # the further down, the higher the horizon
+        return np.full(len(azimuths), 410.0 - level)
+
+    def low(sunlit):
+        win = wfm.place_window(b, _pv(sunlit))
+        lower, upper = wfm.limits(win, b, flat, far_of, 5)
+        i = int(np.flatnonzero(win.azimuths == 90.0)[0])
+        assert upper[i] == 90.0
+        return lower[i]
+
+    slope = np.sin(np.radians(35.0))
+    # the lower edge of each row decides: the top one, the second, the third
+    assert low(1) == low(4) == pytest.approx(10.0 - 5.0)
+    assert low(5) == low(8) == pytest.approx(10.0 - 5.0 + 1.1 * slope)
+    assert low(9) == low(10) == pytest.approx(10.0 - 4.0 + 0.55 * slope)
+    win = wfm.place_window(b, _pv(5))
+    assert len(set(win.modules)) == 10 and len(win.modules) == len(win.points)
+    assert wfm.reach_text(win) == "all of at least 5 of the 10 modules"
+
+
+def test_modules_limit_from_both_sides() -> None:
+    """Each module needs all of its points; then the best ones are counted."""
+    lowers = [[1.0], [4.0], [2.0], [3.0], [9.0], [0.0]]
+    uppers = [[50.0], [40.0], [60.0], [70.0], [30.0], [80.0]]
+    modules = [0, 0, 1, 1, 2, 2]
+    for needed, expected in ((1, (3.0, 60.0)), (2, (4.0, 40.0)), (3, (9.0, 30.0))):
+        low, high = wfm.modules_limit(lowers, uppers, modules, needed)
+        assert (low[0], high[0]) == expected
+
+
+@pytest.mark.parametrize("sunlit", [0, 11, 0.67, True, "most"])
+def test_pv_string_bad_sunlit(sunlit) -> None:
+    """Only any, all, or a number of modules it has."""
+    b = _house()
+    b.pitch, b.ridge = 35.0, 6.0
+    with pytest.raises(SystemExit, match="sunlit"):
+        wfm.place_window(b, _pv(sunlit))
+    with pytest.raises(SystemExit, match="modules"):
+        wfm.place_window(b, _pv(5, modules=None))
+
+
 def test_measured_horizon() -> None:
     """Straight between the measured points; nothing outside them."""
     points = [{"azimuth": 120, "elevation": 20}, {"azimuth": 100, "elevation": 10}]

@@ -972,10 +972,43 @@ class Window:
     note: str = ""
     plane: float | None = None  # a roof window: its pitch (sun must be above it)
     all_lit: bool = False  # on only while the sun reaches every point (PV)
+    needed: int | None = None  # on while this many modules are fully lit (PV)
+    modules: list[int] = field(default_factory=list)  # with it: each point's module
     outside: bool = False  # a point outside the walls (a sensor): they block it
     floating: Any = None  # azimuths where a volume floats between the limits
     horizon: list[dict] = field(default_factory=list)  # measured from the window
     glass: tuple[float, float] | None = None  # a wall window: bottom, top of glass
+
+
+def split_modules(name: str, parts: list[dict], pitch: float) -> list[dict]:
+    """Each PV module of the parts as a part of its own.
+
+    A part's `modules` says how many it has across and down the slope.
+    """
+    result = []
+    for part in parts:
+        try:
+            across, down = (int(n) for n in part["modules"])
+        except (KeyError, TypeError, ValueError):
+            across = down = 0
+        if across < 1 or down < 1:
+            raise SystemExit(
+                f"{name}: a number for sunlit needs modules: [across, down]"
+                " in every part"
+            )
+        width, length = float(part["width"]) / across, float(part["length"]) / down
+        result += [
+            {
+                "along": float(part.get("along", 0.0)) + (i - (across - 1) / 2) * width,
+                "height": float(part["height"])
+                - (j - (down - 1) / 2) * length * math.sin(math.radians(pitch)),
+                "width": width,
+                "length": length,
+            }
+            for j in range(down)
+            for i in range(across)
+        ]
+    return result
 
 
 def place_window(b: Building, spec: dict) -> Window:
@@ -991,9 +1024,22 @@ def place_window(b: Building, spec: dict) -> Window:
         sign = 1 if side == "+v" else -1
         slope = math.tan(math.radians(b.pitch))
         c, s = math.cos(math.radians(b.pitch)), math.sin(math.radians(b.pitch))
-        points = []
+        sunlit = spec.get("sunlit", "any")
         # several rectangles (e.g. the panels of a PV string), or one
-        for part in spec.get("parts", [spec]):
+        parts = spec.get("parts", [spec])
+        needed = None
+        if sunlit not in ("any", "all"):
+            if type(sunlit) is not int or sunlit < 1:
+                raise SystemExit(f"{name}: sunlit: any, all or a number of modules?")
+            needed = sunlit
+            parts = split_modules(name, parts, b.pitch)
+            if needed > len(parts):
+                raise SystemExit(f"{name}: sunlit: {needed} of {len(parts)} modules?")
+        # a module counts only when lit up to its edges
+        inset = 0.1 if needed is None else 0.0
+        points = []
+        modules = []
+        for index, part in enumerate(parts):
             height = float(part["height"])  # centre of the glass
             v = sign * (b.ridge - setback - height) / slope
             u = (b.walls[0] + b.walls[1]) / 2 + (1 if side == "-v" else -1) * float(
@@ -1003,20 +1049,18 @@ def place_window(b: Building, spec: dict) -> Window:
             points += [
                 (u + a, v + sign * k * c, height - k * s)
                 for a in np.linspace(
-                    -width / 2 + 0.1,
-                    width / 2 - 0.1,
+                    -width / 2 + inset,
+                    width / 2 - inset,
                     max(3, math.ceil(width / 0.7) + 1),
                 )
                 for k in np.linspace(
-                    -length / 2 + 0.1,
-                    length / 2 - 0.1,
+                    -length / 2 + inset,
+                    length / 2 - inset,
                     max(3, math.ceil(length / 0.7) + 1),
                 )
             ]
+            modules += [index] * (len(points) - len(modules))
         az = np.arange(0.0, 360.0 + STEP / 2, STEP)  # all round, 0 to 360
-        sunlit = spec.get("sunlit", "any")
-        if sunlit not in ("any", "all"):
-            raise SystemExit(f"{name}: sunlit: any or all?")
         return Window(
             name,
             facing,
@@ -1025,6 +1069,8 @@ def place_window(b: Building, spec: dict) -> Window:
             spec.get("note", ""),
             b.pitch,
             sunlit == "all",
+            needed,
+            modules,
             horizon=spec.get("horizon", []),
         )
 
@@ -1064,6 +1110,20 @@ def place_window(b: Building, spec: dict) -> Window:
     )
 
 
+def modules_limit(lowers, uppers, modules, needed: int):
+    """Per azimuth, the limits between which at least `needed` modules are
+    fully lit, from the limits of each point and the module it's on.
+
+    (Lower and upper are counted separately: exact unless some modules are
+    shaded from below and others from above at the same azimuth.)
+    """
+    lowers, uppers, modules = np.array(lowers), np.array(uppers), np.array(modules)
+    each = range(modules.max() + 1)
+    low = np.sort([lowers[modules == m].max(axis=0) for m in each], axis=0)
+    high = np.sort([uppers[modules == m].min(axis=0) for m in each], axis=0)
+    return low[needed - 1], high[-needed]
+
+
 def limits(
     win: Window,
     b: Building,
@@ -1074,7 +1134,7 @@ def limits(
     sun: tuple[np.ndarray, np.ndarray] | None = None,
 ):
     """Lower and upper limit of the sun, per azimuth, for any part of the glass
-    (or, with all_lit, for all of it).
+    (or, with all_lit, for all of it; with needed, for that many modules).
 
     Without a surface (no lidar) or far_of (no terrain), those parts block
     nothing. Measured horizons (the house file's, and the window's own) are
@@ -1082,8 +1142,11 @@ def limits(
     """
     combine = (np.maximum, np.minimum) if win.all_lit else (np.minimum, np.maximum)
     # where a volume floats between the limits, seen from every point (from
-    # any, if all of it must be lit): then leaving it out may matter
-    win.floating = np.full(len(win.azimuths), not win.all_lit)
+    # any, if all of it or whole modules must be lit): then leaving it out
+    # may matter
+    whole = win.all_lit or win.needed is not None
+    win.floating = np.full(len(win.azimuths), not whole)
+    lowers, uppers = [], []
     lower = np.full(len(win.azimuths), -np.inf if win.all_lit else np.inf)
     upper = np.full(len(win.azimuths), np.inf if win.all_lit else -np.inf)
     plane = None
@@ -1113,11 +1176,15 @@ def limits(
         else:
             solid = b.solid(pu, pv, z, win.azimuths)
             below, above, floating = merge_solid(below, above, solid, sun)
-            win.floating = (np.logical_or if win.all_lit else np.logical_and)(
+            win.floating = (np.logical_or if whole else np.logical_and)(
                 win.floating, floating
             )
         lower = combine[0](lower, below)
         upper = combine[1](upper, above)
+        lowers.append(below)
+        uppers.append(above)
+    if win.needed is not None:
+        lower, upper = modules_limit(lowers, uppers, win.modules, win.needed)
     for points in (horizon, win.horizon):
         if points:
             lower = np.maximum(lower, measured(points, win.azimuths))
@@ -1512,6 +1579,8 @@ def render(window_config, out: Path, slug: str, lat, lon, day: date, tz: ZoneInf
 def reach_text(win: Window) -> str:
     if win.outside:
         return "the sensor"
+    if win.needed is not None:
+        return f"all of at least {win.needed} of the {max(win.modules) + 1} modules"
     return f"{'all' if win.all_lit else 'any part'} of the glass"
 
 
