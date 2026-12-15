@@ -102,7 +102,7 @@ Roofs, your own or the neighbours', are rarely horizontal from where you stand,
 so they're usually inclined lines.
 
 `angle` is the slope of the line in this view, in degrees. Positive means it falls
-towards larger azimuths (to the right, for a window facing south), negative means
+towards larger azimuths (to the right, as you look out), negative means
 it rises. Here the own roof is `{ azimuth: 190, elevation: 62, angle: 19.6 }` and
 the neighbour's roof `{ azimuth: 205, elevation: 12, angle: -22.6 }`, the same
 lines as their two points.

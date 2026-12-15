@@ -1,6 +1,6 @@
 # Overview dashboard
 
-To see all windows at once, go to **Settings → Dashboards → Add dashboard**,
+To see all windows at once, go to **Settings > Dashboards > Add dashboard**,
 and pick **Sun Exposure** under *Community dashboards*. You don't need to write
 YAML or install anything else. The dashboard has two pages for the windows,
 and one per [sunshine detector](sunshine-detector.md#sunshine-detector):
@@ -15,7 +15,7 @@ and one per [sunshine detector](sunshine-detector.md#sunshine-detector):
 The labels are in English or German, by your language in Home Assistant.
 
 The pages group the windows by where they are. Give each window's device an
-area (its room), and the areas a floor, under **Settings → Areas, labels &
+area (its room), and the areas a floor, under **Settings > Areas, labels &
 zones**. A floor doesn't have to be a storey: a *Garden* floor works too.
 
 - **By floor**, if any window's area has a floor: one group per floor, lowest
@@ -75,7 +75,7 @@ The top of the *Today* page:
 ![The Today page of the dashboard in the morning. At the top: the sun 14° high in the south-east, sunrise at 08:08 and sunset at 16:37, the sunshine detector sunny, the sun shining in 6 of 9 windows. Below on the left, the house from above with north up, turned to its walls, today's sun path low in the south with the sun on it, and a dot for each window in the direction it faces, filled where the sun shines in. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, pale where clouds kept the sun out early on, amber where it shone in since, and hatched where the clear-sky sun is still ahead. Then the window cards of the ground floor, Kitchen, Office, Living Room, Terrace Door and Dining Room, each with its view, until when the clear-sky sun stays or when it comes next, a bar of today, the sunshine today and how far the blind may stay open.](dashboard-today.png)
 
 Sunrise, sunset and the sun's path are computed for the location set in
-Home Assistant. All three cards work on your own dashboards too (**Add card →
+Home Assistant. All three cards work on your own dashboards too (**Add card >
 Sun Exposure status**, **house** or **day**). By default they show all
 windows; to show some, list them (any entity of each window):
 
@@ -113,7 +113,7 @@ One window in one card, on the *Today* page:
 The times come from *Clear-sky sun*, so the *Clear-sky sun next* and *until*
 sensors needn't be enabled. Tap the name or a figure for its details.
 
-You can put the card on your own dashboards too: **Add card → Sun Exposure
+You can put the card on your own dashboards too: **Add card > Sun Exposure
 window**, and pick any entity of the window. In YAML:
 
 ```yaml
@@ -134,7 +134,7 @@ in or when it comes next. Tap a picture to see it large.
 
 ![The Views page: View and Wide view at the top, View chosen. Under the heading Ground floor, tiles two to a row: Kitchen and Office facing E 110°, Living Room and Terrace Door facing S 200°, and Dining Room facing W 290°. Each has its name, the facing, a chip that says Sun in or No sun, the flat view out of the window with today's sun path and the sun on it, and until when the clear-sky sun stays or when it comes next.](dashboard-views.png)
 
-On your own dashboards (**Add card → Sun Exposure views**):
+On your own dashboards (**Add card > Sun Exposure views**):
 
 ```yaml
 type: custom:sun-exposure-views-card

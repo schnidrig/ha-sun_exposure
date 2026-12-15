@@ -61,7 +61,9 @@ by day, when the sun has moved a degree or more.) No history of them is kept, so
 note them at the moment. To look them up afterwards instead, enable the Sun integration's
 *Solar azimuth* and *Solar elevation* sensors (Settings > Devices & services > Sun;
 they're disabled by default): their values are recorded and appear in the history.
-The sensor itself doesn't need them. Readings in different seasons give you
+They're up to 4 minutes old by day too, so take the values just before and just
+after the moment and estimate in between. Sun Exposure itself doesn't need
+them. Readings in different seasons give you
 different points on the same edge, which is what an inclined line needs.
 This needs no equipment and measures exactly what the sensor needs, but it takes
 a year to cover every edge.
@@ -108,9 +110,9 @@ side of the glass, where you see the furthest past it:
 
 That's four entries, so three openings.
 
-**3. The edges, in each opening.** What blocks the sun from above, sight from
-the bottom of the glass; what blocks it from below, from the top (the
-[worst case](#take-the-worst-case)). Note azimuth and elevation:
+**3. The edges, in each opening.** Sight what blocks the sun from above from the bottom of the glass, and what
+blocks it from below from the top of the glass: that's where each lets the sun in
+longest (the [worst case](#take-the-worst-case)). Note azimuth and elevation:
 
 | Edge | What it is | Points |
 |---|---|---|
@@ -148,7 +150,7 @@ below the sun as `above` and what's above it as `below`:
 The own roof covers two openings, so it's in both. Its points don't have to
 lie inside the opening: they only define the line.
 
-**5. Enter it.** Under **Settings > Devices & Services > Sun Exposure**,
+**5. Enter it.** Under **Settings > Devices & services > Sun Exposure**,
 **Configure** on the window: 180 as the orientation, the YAML above as the
 openings. For the [open limit](shading.md), also measure the glass and the
 sill with a tape, and how far the balcony sticks out, and add them as its
@@ -185,7 +187,13 @@ window, ready for *Enter as YAML*, with both preview images. Where the sun never
 gets (such as due north), the obstacles are fitted less closely: they don't change
 when the window is sunlit, only how the previews look.
 
+The script isn't part of the installed integration. Download the
+[repository](https://github.com/schnidrig/ha-sun_exposure) to your computer,
+install [uv](https://docs.astral.sh/uv/), and run it in the repository's folder:
+
 ```bash
+git clone https://github.com/schnidrig/ha-sun_exposure.git
+cd ha-sun_exposure
 uv run tools/window_from_map.py tools/house_example.yaml --out my-windows
 ```
 

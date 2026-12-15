@@ -89,8 +89,9 @@ Details in [Window entities](docs/entities.md).
 
 ## Overview dashboard
 
-What the sun does at each window today, the views of
-all windows, and a page per sunshine detector. Its cards also work on your own dashboards.
+A ready-made dashboard shows what the sun does at each window today, the views
+out of all windows, and a page per sunshine detector. Its cards also work on
+your own dashboards.
 [More about the dashboard](docs/dashboard.md).
 
 ![The Today page of the dashboard in the morning. At the top: the sun 14° high in the south-east, sunrise at 08:08 and sunset at 16:37, the sunshine detector sunny, the sun shining in 6 of 9 windows. Below on the left, the house from above with north up, turned to its walls, today's sun path low in the south with the sun on it, and a dot for each window in the direction it faces, filled where the sun shines in. On the right, the day at each window: a lane for the detector, then one per window in the order the sun goes round, pale where clouds kept the sun out early on, amber where it shone in since, and hatched where the clear-sky sun is still ahead. Then the window cards of the ground floor, Kitchen, Office, Living Room, Terrace Door and Dining Room, each with its view, until when the clear-sky sun stays or when it comes next, a bar of today, the sunshine today and how far the blind may stay open.](docs/dashboard-today.png)
@@ -123,10 +124,12 @@ years.
 
 ## Installation
 
-**With HACS:** open HACS, search for *Sun Exposure*, download it, and restart
-Home Assistant. Or open it directly:
+**From the Marketplace:** go to **Settings > Marketplace**, search for *Sun
+Exposure*, install it, and restart Home Assistant. In Home Assistant 2026.10,
+which has no Marketplace yet, do the same in
+[HACS](https://www.hacs.xyz/). This button opens it in either:
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=schnidrig&repository=ha-sun_exposure&category=integration)
+[![Open Sun Exposure in the Marketplace or HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=schnidrig&repository=ha-sun_exposure&category=integration)
 
 **Manually:** copy `custom_components/sun_exposure` into the `custom_components`
 folder of your Home Assistant configuration, and restart.
@@ -136,7 +139,7 @@ Requires Home Assistant 2026.10 or later.
 ## Getting started
 
 1. [Install](#installation) the integration and restart Home Assistant.
-2. Add each window under **Settings > Devices & Services > Add integration >
+2. Add each window under **Settings > Devices & services > Add integration >
    Sun Exposure > [Quick start](docs/describing-a-window.md#in-the-ui)**:
    just its name and the direction it faces. That gives a crude window that
    sees everything except 10° at each edge, so its sensors already say when

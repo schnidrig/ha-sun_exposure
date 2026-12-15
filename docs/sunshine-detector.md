@@ -53,7 +53,7 @@ template:
           {{ is_number(state_attr('weather.home', 'cloud_coverage')) }}
 ```
 
-Or without YAML: **Settings > Devices & Services > Helpers > Create helper >
+Or without YAML: **Settings > Devices & services > Helpers > Create helper >
 Template > Binary sensor**, with the two lines under `state:` as its state
 template.
 
@@ -82,14 +82,14 @@ sunshine, 10 to 30% under clouds, where only diffuse light reaches it.
 
 ### Adding one
 
-Under **Settings > Devices & Services > Add integration > Sun Exposure >
+Under **Settings > Devices & services > Add integration > Sun Exposure >
 Sunshine detector**, give it a name and, optionally,
 [fallback sensors](how-the-detector-decides.md#how-the-sources-are-combined),
 then its first source: a PV string or a light sensor.
 
 ### The detector's settings
 
-Open **Settings > Devices & Services > Sun Exposure** and click **Configure** on the detector's entry. A menu offers:
+Open **Settings > Devices & services > Sun Exposure** and click **Configure** on the detector's entry. A menu offers:
 
 - **Detector settings**: the fallback sensors;
 - **Add a PV string**, **Add a light sensor**: as many as you like;
@@ -200,7 +200,7 @@ The detector's page on the [overview dashboard](dashboard.md):
 
 ![The page of the sunshine detector late in the afternoon. The detector card: Sunshine is unknown, because the sun is too low for both sources, PV String 1 and West Light; Today, with a lane that is hatched early in the morning and again since about three o'clock, and amber in between with a short gap; 5 h 30 min of sunshine of 8.5 h with the sun above the horizon. On the right, no fallback sensors, the nine windows that follow it, and the link to its sources and settings. Below, the card of the source PV String 1, facing SE 151° with a tilt of 35°: it can't tell now because the sun is too low; its clear-sky index of 46 % on a bar with the off and on thresholds; today's measurements against a clear sky, greyed while it can't tell; what it measures now, its performance ratio, when it calibrated, Recalibrate, and its view with today's sun path.](dashboard-detector.png)
 
-Both work on your own dashboards too (**Add card → Sun Exposure detector**
+Both work on your own dashboards too (**Add card > Sun Exposure detector**
 or **source**):
 
 ```yaml

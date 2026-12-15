@@ -58,7 +58,7 @@ Every entity's name starts with what it's based on:
 Each window also has four sensors from its forecast of sunlit periods, all
 under a clear sky. *Clear-sky sun today* is enabled by default; the other
 three are **disabled by default**. To enable one, find it under **Settings >
-Devices & Services > Entities**, open it, and turn on *Enabled* in its
+Devices & services > Entities**, open it, and turn on *Enabled* in its
 settings.
 
 | Sensor | Value | Example use |
@@ -112,7 +112,7 @@ automation:
 
 Calendars are **disabled by default**. Enable the ones you want the same way
 as the [clear-sky sensors](#clear-sky-sensors-when-until-when-and-how-long):
-find `calendar.<name>_clear_sky_sun` under **Settings > Devices & Services >
+find `calendar.<name>_clear_sky_sun` under **Settings > Devices & services >
 Entities**. A disabled calendar computes nothing.
 
 The calendar is pure geometry: it says when the sun *would* shine in, not whether

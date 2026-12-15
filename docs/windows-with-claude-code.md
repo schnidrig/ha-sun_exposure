@@ -82,7 +82,8 @@ source views: <layout, e.g. "plans/roof-pv.png shows which modules belong to whi
 string">; use parts and sunlit: all as in house_example.yaml.>
 ```
 
-When it's done, paste each `<window>.yaml` into *Add window → Enter as YAML*. To update a window
+When it's done, paste each `<window>.yaml` under **Settings > Devices & services > Add
+integration > Sun Exposure > Enter as YAML**. To update a window
 you already have, open its options: paste the file from `openings:` on into the openings field,
 and enter `glass_height` and `sill_height` in the collapsed heights section, because they come
 before `openings:` in the file. How far the sun may reach into each room isn't in the files: set

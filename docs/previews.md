@@ -67,9 +67,10 @@ Put the preview next to the real view, ideally at a moment when the sun
 starts or stops shining in. Then:
 
 - **All windows are off by the same amount of time.** Check Home Assistant's
-  home location and time zone (**Settings > System > General**): the sun's
-  position is computed from them. If only the times on the dashboard are an
-  hour off, check which time zone your user profile shows times in.
+  home location (**Settings > System > General**) and that its clock is right:
+  the sun's position is computed from them. If only the times shown are off, by
+  a whole hour or more, check the time zone there, and which one your user
+  profile shows times in.
 - **One window is off all day, to the same side.** Its directions are off:
   usually magnetic north instead of true north, or a phone compass disturbed
   by the steel and electronics around a window. Measure the `orientation`
@@ -78,10 +79,11 @@ starts or stops shining in. Then:
   only the `orientation`.
 - **One edge is off.** The sun goes behind the balcony, the roof or the
   neighbour's house earlier or later than the preview shows. Note the sun's
-  azimuth and elevation at that moment (from `sun.sun`, **Developer tools >
-  States**) and use it as a point on that edge: the sun itself has
-  [measured it](measuring.md#let-the-sun-measure-it). The preview's sun moves
-  every 10 minutes, so take the reading from `sun.sun`, not from the picture.
+  elevation and azimuth at that moment, from the top of the
+  [overview dashboard](dashboard.md)'s *Today* page, and use them as a point on
+  that edge: the sun itself has
+  [measured it](measuring.md#let-the-sun-measure-it). Don't read them off the
+  preview: its sun moves only every 10 minutes.
 - **The sensor turns on while there's no sun on the glass.** Look at which
   corner: if the sun reaches any part of the glass, that's on purpose
   ([take the worst case](measuring.md#take-the-worst-case)). If no part of

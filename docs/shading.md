@@ -187,6 +187,11 @@ template assumes 100 % is flat and 0 % is closed, evenly in between: tilt the
 slats to 50 % and check that they stand at about 45°. If yours don't, change
 the last line.
 
+The tilt command follows right after the one that moves the blind. Some blinds
+may stop where they are when they get it. If yours does, wait until it has
+arrived before tilting, for example with a `delay` as long as the blind takes
+to come down.
+
 This is a starting point: it doesn't know who's at home, what the weather
 will do or that you want the view in the evening. Add conditions for that, or
 use a blind controller such as

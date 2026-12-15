@@ -11,7 +11,7 @@ about entering it.
 
 ## In the UI
 
-Go to **Settings > Devices & Services > Add integration > Sun Exposure**,
+Go to **Settings > Devices & services > Add integration > Sun Exposure**,
 and choose **Quick start**, **Step by step** or **Enter as YAML**. (The fourth
 choice adds a [sunshine detector](sunshine-detector.md#sunshine-detector) instead
 of a window.)
@@ -51,7 +51,7 @@ name: Living Room
 orientation: 180
 description: |                            # optional, may be multi-line
   Front window, facing the street.
-  Measured in 2024 from the sofa.
+  Measured in 2024 at the glass.
 openings:
   - azimuth: 120                          # opening 1: from the wall ...
     above:                                # ① forest far away
@@ -78,7 +78,7 @@ openings:
 |---|---|
 | `name` | Name of the window and its entities. It can't be changed in the window's options; rename the entities in Home Assistant instead. |
 | `orientation` | Azimuth perpendicular to the window. |
-| `description` | Optional. Free text about the window, may be multi-line. Shown as an attribute of the sensor. |
+| `description` | Optional. Free text about the window, may be multi-line. Shown as an attribute of *Clear-sky sun*. |
 | `openings` | At least two entries, by increasing `azimuth`. The last only marks the end. Across north, go on past 360 (or start below 0); at most 360° from the first to the last. |
 | `openings[].azimuth` | Where this opening starts. Or give `relative_azimuth` instead, see [Relative azimuths](#relative-azimuths). |
 | `openings[].above` | Optional. What blocks the sun from below: one or two points. |
@@ -156,8 +156,8 @@ summer, say). It's set on the window's device, with its
 An edge from above (`below`) with a `distance` also shades the upper part of
 the glass: the balcony keeps the sun off the top of the window long before it
 blocks it altogether. Give the distance on its first point, measured
-horizontally from the glass to the edge. Elevations stay measured from the
-bottom of the glass, as always: then the edge must lie above the glass
+horizontally from the glass to the edge. The elevation of such an edge is
+measured from the bottom of the glass, and the edge must lie above the glass
 (`distance` × tan of its profile angle at least `glass_height`), otherwise
 the window is rejected with a message saying which edge to check. An edge
 without a `distance` doesn't shade the glass: the whole glass counts as lit.

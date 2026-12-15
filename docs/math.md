@@ -116,9 +116,9 @@ great circle of that sphere. That has three consequences for the calculation:
 - **One formula for every azimuth.** The sensor needs the edge's elevation at the
   sun's azimuth, and on a great circle that's the single equation
   $\vec d \cdot \vec n = 0$ solved above. A great circle crosses every compass
-  direction exactly once above the horizon, so there's always exactly one
-  answer. (Its other half, on the far side of the sky, is below the horizon; the
-  opening limits the edge to its own azimuths anyway.)
+  direction exactly once, so there's always exactly one answer. (Half of the
+  circle is below the horizon, on the far side of the sky; the opening limits
+  the edge to its own azimuths anyway.)
 - **No reference plane needed.** The derivation projects the sky onto the window
   plane, where great circles become straight lines: that's why edges look
   straight in the window view. But that projection sends directions along the
