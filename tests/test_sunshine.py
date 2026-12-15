@@ -727,8 +727,12 @@ async def test_detector_sunshine_today_from_history(hass: HomeAssistant) -> None
         (now - timedelta(minutes=45), True),
         (now - timedelta(minutes=30), False),
     ]
+    # Set up once before: as at a restart, Sunshine is in the entity registry
+    # then, whichever platform is set up first
+    entry = await _setup(hass)
     with patch(DETECTOR_HISTORY, return_value=history):
-        await _setup(hass)
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
     assert _detector_minutes(hass) == 15
 
 
