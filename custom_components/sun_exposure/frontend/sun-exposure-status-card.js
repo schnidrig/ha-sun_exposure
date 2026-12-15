@@ -8,8 +8,9 @@
  * Where the sun is (how high, in which direction), today's sunrise and
  * sunset (after sunset, tomorrow's sunrise), each sunshine detector's
  * verdict, and in how many of the windows the sun shines now. A tap on a
- * detector opens its details. Sun position from sun.sun, sunrise and sunset
- * computed for Home Assistant's location (sun-exposure-common.js).
+ * detector opens its details. The sun's position, sunrise and sunset are
+ * computed for Home Assistant's location (sun-exposure-common.js): sun.sun is
+ * minutes old, and the position is there to be read off when measuring.
  */
 
 const VERSION = new URL(import.meta.url).search;
@@ -22,6 +23,7 @@ const {
   formatTime,
   location,
   nextDay,
+  refraction,
   startOfDay,
   sunPosition,
   sunTimes,
@@ -31,8 +33,9 @@ const {
 
 const CARD = "sun-exposure-status-card";
 const SUN = "#f59e0b";
-// How often the sunrise and sunset are looked at again
-const TICK = 60 * 1000;
+// How often the sun is looked at again: it moves a tenth of a degree in 10 to
+// 30 seconds
+const TICK = 10 * 1000;
 
 const STYLE = `
   :host { display: block; }
@@ -112,7 +115,6 @@ class SunExposureStatusCard extends HTMLElement {
     const f = this._found;
     if (!f) return [];
     return [
-      "sun.sun",
       ...f.detectors.map((d) => d.entity),
       ...f.windows.map((w) => w.sunshine || w.clearSky),
     ].map((entity) => this._hass.states[entity]);
@@ -149,17 +151,18 @@ class SunExposureStatusCard extends HTMLElement {
 
     // The sun now
     const now = Date.now();
-    const sun = hass.states["sun.sun"]?.attributes;
-    const [latitude, longitude] = location(hass);
-    const position =
-      typeof sun?.elevation === "number" && typeof sun?.azimuth === "number"
-        ? { elevation: sun.elevation, azimuth: sun.azimuth }
-        : sunPosition(latitude, longitude, now);
-    if (position.elevation > 0) {
+    const { azimuth, elevation: geometric } = sunPosition(...location(hass), now);
+    const elevation = geometric + refraction(geometric);
+    if (elevation > 0) {
+      const degrees = (value) =>
+        value.toLocaleString(hass.locale?.language || hass.language, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        });
       const text = s.sunHigh(
-        Math.round(position.elevation),
-        s.directions[compassIndex(position.azimuth)],
-        Math.round(position.azimuth)
+        degrees(elevation),
+        s.directions[compassIndex(azimuth)],
+        degrees(azimuth)
       );
       chips.push(`<span class="chip"><ha-icon icon="mdi:weather-sunny"></ha-icon>${escape(text)}</span>`);
     } else {

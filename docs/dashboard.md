@@ -53,7 +53,8 @@ strategy:
 
 The top of the *Today* page:
 
-- **Status:** where the sun is now (how high, in which direction), today's
+- **Status:** where the sun is now (elevation and azimuth to a tenth of a
+  degree, to read off when [measuring](measuring.md#let-the-sun-measure-it)), today's
   sunrise and sunset (after sunset, tomorrow's sunrise), what each
   [sunshine detector](sunshine-detector.md#sunshine-detector) says, and in how
   many windows the sun shines now.

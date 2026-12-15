@@ -31,9 +31,11 @@ sun's direction, and a map knows nothing of magnetic north.
 
 Over the year, note the sun's position whenever it
 starts or stops shining in. Each reading is a point on the edge that blocked it:
-read `azimuth` and `elevation` from the attributes of `sun.sun` (Developer tools >
-States). Home Assistant doesn't keep a history of these attributes, so note them
-at the moment. To look them up afterwards instead, enable the Sun integration's
+read it from the top of the [overview dashboard](dashboard.md)'s *Today* page,
+such as *Sun 18.6° high in the south (172.4°)*: first the elevation, then the
+azimuth. (The attributes of `sun.sun` have them too, but are up to 4 minutes old
+by day, when the sun has moved a degree or more.) No history of them is kept, so
+note them at the moment. To look them up afterwards instead, enable the Sun integration's
 *Solar azimuth* and *Solar elevation* sensors (Settings > Devices & services > Sun;
 they're disabled by default): their values are recorded and appear in the history.
 The sensor itself doesn't need them. Readings in different seasons give you

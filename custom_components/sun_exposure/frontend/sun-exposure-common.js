@@ -828,6 +828,27 @@ export function sunPosition(latitude, longitude, at) {
   return { azimuth, elevation: 90 - zenith / RAD };
 }
 
+/**
+ * How much the air lifts the sun at this true elevation (degrees): half a
+ * degree at the horizon, next to nothing high up. NOAA's approximation, as in
+ * astral, so that the sum is the elevation the sensors use.
+ */
+export function refraction(elevation) {
+  if (elevation > 85) return 0;
+  const tan = Math.tan(elevation * RAD);
+  let seconds;
+  if (elevation > 5) {
+    seconds = 58.1 / tan - 0.07 / tan ** 3 + 0.000086 / tan ** 5;
+  } else if (elevation > -0.575) {
+    seconds =
+      1735 +
+      elevation * (-518.2 + elevation * (103.4 + elevation * (-12.79 + elevation * 0.711)));
+  } else {
+    seconds = -20.774 / tan;
+  }
+  return seconds / 3600;
+}
+
 /** The location of Home Assistant: [latitude, longitude]. */
 export function location(hass) {
   return [hass.config?.latitude ?? 0, hass.config?.longitude ?? 0];
