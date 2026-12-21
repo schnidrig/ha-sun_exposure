@@ -198,7 +198,11 @@ The detector's page on the [overview dashboard](dashboard.md):
   At the bottom, the picture of its view, if it has one, with today's sun
   path (tap to enlarge; on a phone it folds away as on the window card).
 
-![The page of the sunshine detector late in the afternoon. The detector card: Sunshine is unknown, because the sun is too low for both sources, PV String 1 and West Light; Today, with a lane that is hatched early in the morning and again since about three o'clock, and amber in between with a short gap; 5 h 30 min of sunshine of 8.5 h with the sun above the horizon. On the right, no fallback sensors, the nine windows that follow it, and the link to its sources and settings. Below, the card of the source PV String 1, facing SE 151° with a tilt of 35°: it can't tell now because the sun is too low; its clear-sky index of 46 % on a bar with the off and on thresholds; today's measurements against a clear sky, greyed while it can't tell; what it measures now, its performance ratio, when it calibrated, Recalibrate, and its view with today's sun path.](dashboard-detector.png)
+![The page of the sunshine detector just after sunset on a sunny day. The detector card: Sunshine is unknown, because it's night for both sources, PV String 1 and West Light; Today, with a lane that is hatched early in the morning and after about four o'clock, and amber in between with two short gaps; 7 h 5 min of sunshine of 8.5 h with the sun above the horizon. On the right, no fallback sensors, the nine windows that follow it, and the link to its sources and settings. Below, a card for each source, with its clear-sky index on a bar with the off and on thresholds, today's measurements against a clear sky, what it measures now, its calibration, Recalibrate, and its view with today's sun path. PV String 1, facing SE 151° with a tilt of 35°, could tell from about nine to three o'clock and is greyed before and after. West Light, a light sensor facing W 290°, could tell from about half past two until a quarter past four, and saw sunshine all that time.](dashboard-detector.png)
+
+*A whole sunny day: the PV string tells until about three o'clock, when a
+tree shades it; the light sensor on the west wall takes over for the rest
+of the afternoon.*
 
 Both work on your own dashboards too (**Add card > Sun Exposure detector**
 or **source**):
