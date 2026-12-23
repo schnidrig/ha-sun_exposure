@@ -63,3 +63,23 @@ def source_device(
         model="PV string" if kind == "pv" else "Light sensor",
         via_device_id=detector_device_id,
     )
+
+
+def area_device(entry_id: str, name: str) -> DeviceInfo:
+    """The device of an area (awnings add-on), identified by its entry."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"area_{entry_id}")},
+        name=name,
+        entry_type=DeviceEntryType.SERVICE,
+        model="Area",
+    )
+
+
+def awning_device(entry_id: str, name: str) -> DeviceInfo:
+    """The device of an awning (awnings add-on), identified by its entry."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"awning_{entry_id}")},
+        name=name,
+        entry_type=DeviceEntryType.SERVICE,
+        model="Awning",
+    )

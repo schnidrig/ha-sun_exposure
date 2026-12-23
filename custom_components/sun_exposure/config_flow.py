@@ -85,6 +85,12 @@ from homeassistant.helpers.selector import (
 )
 import homeassistant.util.dt as dt_util
 
+from .config_flow_awnings import (
+    AwningsConfigFlowMixin,
+    AwningsOptionsFlowMixin,
+    position_input,
+    position_section,
+)
 from .const import (
     CONF_ABOVE,
     CONF_ANGLE,
@@ -93,6 +99,7 @@ from .const import (
     CONF_DESCRIPTION,
     CONF_ELEVATION,
     CONF_FALLBACK,
+    CONF_GLASS_WIDTH,
     CONF_KIND,
     CONF_LUX_FACTOR,
     CONF_MIN_DIRECT,
@@ -107,6 +114,7 @@ from .const import (
     CONF_ORIENTATION,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
+    CONF_POSITION,
     CONF_RELATIVE_AZIMUTH,
     CONF_SATURATION,
     CONF_SUNSHINE,
@@ -130,6 +138,7 @@ from .schema import (
     THRESHOLD_DEFAULTS,
     WINDOW_SCHEMA,
     is_sunshine,
+    is_window,
     with_thresholds,
 )
 from .sunshine import Source, SunshineMonitor
@@ -573,7 +582,7 @@ QUICK_START_OPENINGS: list[dict[str, Any]] = [
 ]
 
 
-class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
+class SunExposureConfigFlow(AwningsConfigFlowMixin, ConfigFlow, domain=DOMAIN):
     """Add a window, step by step or as YAML."""
 
     VERSION = 1
@@ -640,7 +649,7 @@ class SunExposureConfigFlow(ConfigFlow, domain=DOMAIN):
         """Choose: quick start, step by step, or the whole window as YAML."""
         return self.async_show_menu(
             step_id="user",
-            menu_options=["quick_start", "guided", "yaml", "sunshine"],
+            menu_options=["quick_start", "guided", "yaml", "sunshine", "awnings"],
         )
 
     async def async_step_quick_start(
@@ -1003,7 +1012,7 @@ for _limit in (CONF_ABOVE, CONF_BELOW):
             )
 
 
-class SunExposureOptionsFlow(OptionsFlowWithReload):
+class SunExposureOptionsFlow(AwningsOptionsFlowMixin, OptionsFlowWithReload):
     """Edit a window or a sunshine detector.
 
     A window: the description, the orientation, the openings as YAML, and
@@ -1022,11 +1031,15 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
             # A detector reloads by its update listener (sources change too).
             self.automatic_reload = False
             return await self.async_step_sunshine_menu()
+        if not is_window(current):
+            # A facade, an area or an awning (config_flow_awnings.py)
+            return await self.async_step_awning_part()
         errors: dict[str, str] = {}
         details = ""
         if user_input is not None:
             description = user_input.get(CONF_DESCRIPTION, "").strip()
             heights = user_input.get(SECTION_HEIGHTS) or {}
+            position = position_input(user_input, current)
             try:
                 window = WINDOW_SCHEMA(
                     {
@@ -1034,6 +1047,7 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                         CONF_ORIENTATION: user_input[CONF_ORIENTATION],
                         CONF_OPENINGS: user_input[CONF_OPENINGS],
                         **{key: heights.get(key) for key in HEIGHT_KEYS},
+                        **position,
                     }
                 )
             except vol.Invalid as err:
@@ -1051,6 +1065,12 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                         CONF_SUNSHINE: user_input.get(CONF_SUNSHINE) or "",
                         # Stored even when cleared (None), to override entry.data
                         **{key: window.get(key) for key in HEIGHT_KEYS},
+                        # Under an awning only: stored once given (or cleared)
+                        **{
+                            key: window.get(key)
+                            for key in (CONF_POSITION, CONF_GLASS_WIDTH)
+                            if key in current or window.get(key) is not None
+                        },
                         # The device's settings (number.py) aren't edited
                         # here; keep them.
                         **{
@@ -1085,6 +1105,7 @@ class SunExposureOptionsFlow(OptionsFlowWithReload):
                             "suggested_value": current.get(CONF_SUNSHINE) or None
                         },
                     ): BINARY_SENSOR,
+                    **position_section(self.hass, current),
                     vol.Optional(SECTION_HEIGHTS): section(
                         vol.Schema(
                             {

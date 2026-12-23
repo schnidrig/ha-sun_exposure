@@ -64,3 +64,44 @@ ROOM_SETTINGS = (SETTING_DEPTH, SETTING_MEASURING_HEIGHT)
 
 # Window: the binary sensor that says whether the sun is actually shining
 CONF_SUNSHINE = "sunshine"
+
+# --- Awnings (optional add-on; awning.py, placement.py, awning_manager.py) ---
+# Kinds of entry beside windows and detectors
+KIND_FACADE = "facade"
+KIND_AREA = "area"
+KIND_AWNING = "awning"
+# Where things are: on a facade, `offset` along it from its reference point
+# (positive to the right looking out), `out` from its outer face, heights
+# above the ground floor's floor (±0.00), `level` being the floor or ground
+CONF_FACADE = "facade"
+CONF_ORIGIN = "origin"  # a facade's reference point on the ground plan
+CONF_EAST = "east"
+CONF_NORTH = "north"
+CONF_OFFSET = "offset"
+CONF_OUT = "out"
+CONF_LEVEL = "level"
+CONF_SETBACK = "setback"  # the glass behind the outer face
+# A window's optional position (needed only under an awning)
+CONF_POSITION = "position"
+CONF_GLASS_WIDTH = "glass_width"
+# An area: corners {offset, out} on its facade, at `height` above its level
+CONF_CORNERS = "corners"
+CONF_HEIGHT = "height"
+# An awning
+CONF_WIDTH = "width"
+CONF_MOUNT_HEIGHT = "mount_height"  # the cassette, above the awning's level
+CONF_VALANCE_HEIGHT = "valance_height"  # the fixed valance
+CONF_EDGE = "edge"  # the valance's lower edge: [{position, out, height}]
+CONF_COVER = "cover"
+CONF_VALANCE_COVER = "valance_cover"  # a motorised valance
+CONF_VALANCE_DROP = "valance_drop"  # how far it drops below the fixed edge
+CONF_WINDOWS = "windows"
+CONF_AREAS = "areas"
+# Settings of an area's device and an awning's device (in the entry's
+# options, like a window's depth)
+SETTING_REQUIRED_SHADE = "required_shade"  # %, area
+SETTING_ACTIVE = "active"  # area
+SETTING_VALANCE_STRATEGY = "valance_strategy"  # awning with a motorised valance
+# Unique ID prefixes of their entities (the dashboard skips them)
+AWNING_PREFIX = "awning_"
+AREA_PREFIX = "area_"

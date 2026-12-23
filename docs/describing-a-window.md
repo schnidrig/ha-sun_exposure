@@ -169,6 +169,9 @@ a thick wall, add it as a horizontal edge with the reveal depth as its
 Without `glass_height` and `sill_height` the open limit is 0 % whenever the
 sun shines in, and 100 % otherwise.
 
+Under an awning? Where the window is on its wall is described in
+[Measuring for awnings](awnings-measuring.md#where-a-window-is).
+
 ## Plants and gardens
 
 Nothing in the geometry needs a window. For a plant, the openings can go all the

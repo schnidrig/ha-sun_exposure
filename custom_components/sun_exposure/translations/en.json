@@ -8,7 +8,8 @@
           "quick_start": "Quick start (a crude window, improve it later)",
           "guided": "Step by step",
           "yaml": "Enter as YAML",
-          "sunshine": "Sunshine detector (PV strings, light sensors)"
+          "sunshine": "Sunshine detector (PV strings, light sensors)",
+          "awnings": "Awnings (optional add-on: facades, areas, awnings)"
         }
       },
       "quick_start": {
@@ -269,6 +270,113 @@
           "view": "What hides the sun from this source: buildings, roofs, hills, in the [same format as a window]({format_url}): `orientation` and `openings`. While the sun is behind an obstacle, the source can't tell, and the detector asks the other sources and the fallback sensors. Leave empty if nothing shades it.",
           "copy_view": "E.g. for a light sensor at a window: its view is copied into the field above (later changes to the window don't change it)."
         }
+      },
+      "awnings": {
+        "title": "Awnings (optional add-on)",
+        "description": "Awnings need to know where things are. First describe a facade (a wall). Then give the windows under the awning their position on it, in each window's options. Then add the awning, and areas on the terrace if you like.",
+        "menu_options": {
+          "add_facade": "Facade",
+          "add_area": "Area (e.g. a table on the terrace)",
+          "add_awning": "Awning"
+        }
+      },
+      "add_facade": {
+        "title": "Add a facade",
+        "description": "A facade is one outer wall. Positions on it are measured along it from a reference point you choose, and heights from the ground floor's floor. See [awnings]({awnings_url}). {details}",
+        "data": {
+          "name": "Name",
+          "orientation": "Orientation (azimuth straight out of the wall)",
+          "description": "Description (optional)"
+        },
+        "data_description": {
+          "name": "For example \"South\". Windows, areas and awnings on this wall refer to it by this name.",
+          "orientation": "The compass direction straight out of the wall, at right angles to it. 180° for a wall facing south.",
+          "description": "Say which point of the wall you measure from (its centre, a corner): every offset along this facade starts there."
+        },
+        "sections": {
+          "origin_section": {
+            "name": "Origin on the ground plan (optional)",
+            "description": "Only needed if things on two facades relate to each other, such as a corner window under a wide awning. Where this facade's reference point lies, in metres east and north of a point you choose once for the whole house.",
+            "data": {
+              "east": "East",
+              "north": "North"
+            }
+          }
+        }
+      },
+      "add_area": {
+        "title": "Add an area",
+        "description": "An area to keep in shade, such as a table or the seats on the terrace: a rectangle, or corners. See [awnings]({awnings_url}). {details}",
+        "data": {
+          "name": "Name",
+          "facade": "Facade",
+          "level": "Level of the ground",
+          "height": "Height above the ground",
+          "corners": "Corners (optional)",
+          "openings": "View (optional)",
+          "description": "Description (optional)"
+        },
+        "data_description": {
+          "name": "For example \"Table\".",
+          "facade": "The wall it lies in front of: its corners are measured along it and out from it.",
+          "level": "The ground there, above (or below, negative) the ground floor's floor.",
+          "height": "0 for the ground itself, about 0.75 for a table top.",
+          "corners": "Instead of the rectangle: a list of corners, each with `offset` (along the facade) and `out` (from its outer face), in metres.",
+          "openings": "What blocks the sun, in the format of a window's openings, measured from the facade's orientation. Leave empty for the whole sky in front of the facade."
+        },
+        "sections": {
+          "rectangle": {
+            "name": "Rectangle",
+            "description": "A rectangular area: where its middle is along the facade, how far out its near side is, its width and its depth.",
+            "data": {
+              "offset": "Offset of its middle",
+              "out": "Out from the wall",
+              "rect_width": "Width",
+              "rect_depth": "Depth"
+            }
+          }
+        }
+      },
+      "add_awning": {
+        "title": "Add an awning",
+        "description": "Where the awning hangs, the lower edge of its valance, and what it should shade. See [awnings]({awnings_url}). {details}",
+        "data": {
+          "name": "Name",
+          "facade": "Facade",
+          "offset": "Offset of its middle",
+          "level": "Level of the ground below it",
+          "width": "Width",
+          "mount_height": "Height of the cassette",
+          "valance_height": "Height of the valance",
+          "edge": "Lower edge of the valance",
+          "windows": "Windows it shades",
+          "areas": "Areas it shades",
+          "cover": "Cover",
+          "description": "Description (optional)"
+        },
+        "data_description": {
+          "facade": "The wall it hangs on.",
+          "offset": "Along the facade from its reference point, positive to the right looking out.",
+          "level": "The ground below it, above (or below, negative) the ground floor's floor. The heights of the awning are measured from this ground.",
+          "mount_height": "A rough value is enough: it only matters for sun from the side.",
+          "valance_height": "The fixed valance, from the front bar down to its lower edge.",
+          "edge": "Measured at a few cover positions: `position` (%, 100 fully out, required), `out` (metres from the wall's outer face) and `height` (metres above the ground below the awning). More positions describe how the awning sags as it extends.",
+          "windows": "Only windows with a position (on a facade) are offered: give it in the window's options.",
+          "cover": "Optional: the awning's cover entity, for the live entities (shade now, the windows' open limit with awning)."
+        },
+        "sections": {
+          "valance": {
+            "name": "Motorised valance (optional)",
+            "description": "A valance that drops further below the fixed edge, with a motor of its own.",
+            "data": {
+              "valance_cover": "Valance cover",
+              "valance_drop": "Drop"
+            },
+            "data_description": {
+              "valance_drop": "How far its lower edge goes below the fixed edge when fully down."
+            }
+          }
+        }
       }
     },
     "error": {
@@ -277,7 +385,8 @@
       "point_along_wall": "A single point can't describe this edge when it lies exactly along the wall (90° from the orientation) or straight overhead. Choose another point on the edge, or describe it with two points.",
       "invalid_window": "The window isn't valid; see the message above.",
       "empty_name": "Enter a name.",
-      "invalid_source": "The source isn't valid; see the message above."
+      "invalid_source": "The source isn't valid; see the message above.",
+      "invalid_awning_part": "This isn't valid; see the message above."
     },
     "abort": {
       "already_configured": "A window with this name already exists.",
@@ -309,6 +418,22 @@
             "data_description": {
               "glass_height": "Height of the glass, from its bottom to its top.",
               "sill_height": "Height of the bottom of the glass above the floor."
+            }
+          },
+          "position_section": {
+            "name": "Position (only for a window under an awning)",
+            "description": "Where the glass is on its facade. Heights: the sill height above stays above the room's floor; the level says where that floor is.",
+            "data": {
+              "facade": "Facade",
+              "offset": "Offset of the glass's middle",
+              "setback": "Setback",
+              "level": "Level of the room's floor",
+              "glass_width": "Glass width"
+            },
+            "data_description": {
+              "offset": "Along the facade from its reference point, positive to the right looking out.",
+              "setback": "How far the glass sits behind the wall's outer face.",
+              "level": "Above the ground floor's floor: 0 on the ground floor, about 2.8 upstairs."
             }
           }
         }
@@ -440,6 +565,99 @@
         "description": "Which source should the detector stop using? Its entities are removed too.",
         "data": {
           "source": "Source"
+        }
+      },
+      "facade_options": {
+        "title": "Edit the facade",
+        "description": "A facade is one outer wall. Positions on it are measured along it from a reference point you choose, and heights from the ground floor's floor. See [awnings]({awnings_url}). {details}",
+        "data": {
+          "orientation": "Orientation (azimuth straight out of the wall)",
+          "description": "Description (optional)"
+        },
+        "data_description": {
+          "orientation": "The compass direction straight out of the wall, at right angles to it. 180° for a wall facing south.",
+          "description": "Say which point of the wall you measure from (its centre, a corner): every offset along this facade starts there."
+        },
+        "sections": {
+          "origin_section": {
+            "name": "Origin on the ground plan (optional)",
+            "description": "Only needed if things on two facades relate to each other, such as a corner window under a wide awning. Where this facade's reference point lies, in metres east and north of a point you choose once for the whole house.",
+            "data": {
+              "east": "East",
+              "north": "North"
+            }
+          }
+        }
+      },
+      "area_options": {
+        "title": "Edit the area",
+        "description": "An area to keep in shade, such as a table or the seats on the terrace: a rectangle, or corners. See [awnings]({awnings_url}). {details}",
+        "data": {
+          "facade": "Facade",
+          "level": "Level of the ground",
+          "height": "Height above the ground",
+          "corners": "Corners (optional)",
+          "openings": "View (optional)",
+          "description": "Description (optional)"
+        },
+        "data_description": {
+          "facade": "The wall it lies in front of: its corners are measured along it and out from it.",
+          "level": "The ground there, above (or below, negative) the ground floor's floor.",
+          "height": "0 for the ground itself, about 0.75 for a table top.",
+          "corners": "Instead of the rectangle: a list of corners, each with `offset` (along the facade) and `out` (from its outer face), in metres.",
+          "openings": "What blocks the sun, in the format of a window's openings, measured from the facade's orientation. Leave empty for the whole sky in front of the facade."
+        },
+        "sections": {
+          "rectangle": {
+            "name": "Rectangle",
+            "description": "A rectangular area: where its middle is along the facade, how far out its near side is, its width and its depth.",
+            "data": {
+              "offset": "Offset of its middle",
+              "out": "Out from the wall",
+              "rect_width": "Width",
+              "rect_depth": "Depth"
+            }
+          }
+        }
+      },
+      "awning_options": {
+        "title": "Edit the awning",
+        "description": "Where the awning hangs, the lower edge of its valance, and what it should shade. See [awnings]({awnings_url}). {details}",
+        "data": {
+          "facade": "Facade",
+          "offset": "Offset of its middle",
+          "level": "Level of the ground below it",
+          "width": "Width",
+          "mount_height": "Height of the cassette",
+          "valance_height": "Height of the valance",
+          "edge": "Lower edge of the valance",
+          "windows": "Windows it shades",
+          "areas": "Areas it shades",
+          "cover": "Cover",
+          "description": "Description (optional)"
+        },
+        "data_description": {
+          "facade": "The wall it hangs on.",
+          "offset": "Along the facade from its reference point, positive to the right looking out.",
+          "level": "The ground below it, above (or below, negative) the ground floor's floor. The heights of the awning are measured from this ground.",
+          "mount_height": "A rough value is enough: it only matters for sun from the side.",
+          "valance_height": "The fixed valance, from the front bar down to its lower edge.",
+          "edge": "Measured at a few cover positions: `position` (%, 100 fully out, required), `out` (metres from the wall's outer face) and `height` (metres above the ground below the awning). More positions describe how the awning sags as it extends.",
+          "windows": "Only windows with a position (on a facade) are offered: give it in the window's options.",
+          "cover": "Optional: the awning's cover entity, for the live entities (shade now, the windows' open limit with awning)."
+        },
+        "sections": {
+          "valance": {
+            "name": "Motorised valance (optional)",
+            "description": "A valance that drops further below the fixed edge, with a motor of its own.",
+            "data": {
+              "valance_cover": "Valance cover",
+              "valance_drop": "Drop"
+            },
+            "data_description": {
+              "valance_drop": "How far its lower edge goes below the fixed edge when fully down."
+            }
+          }
         }
       }
     },
@@ -639,6 +857,9 @@
       },
       "measuring_height": {
         "name": "Measuring height"
+      },
+      "required_shade": {
+        "name": "Required shade"
       }
     },
     "binary_sensor": {
@@ -653,6 +874,15 @@
       },
       "clear_sky_sun_beyond_depth": {
         "name": "Clear-sky sun beyond depth"
+      },
+      "clear_sky_awning_needed": {
+        "name": "Clear-sky awning needed"
+      },
+      "clear_sky_sun_on_area": {
+        "name": "Clear-sky sun on area"
+      },
+      "sun_beyond_depth_with_awning": {
+        "name": "Sun beyond depth with awning"
       }
     },
     "sensor": {
@@ -694,6 +924,21 @@
       },
       "clear_sky_open_limit": {
         "name": "Clear-sky open limit"
+      },
+      "clear_sky_extension": {
+        "name": "Clear-sky extension"
+      },
+      "clear_sky_extension_for": {
+        "name": "Clear-sky extension for {target}"
+      },
+      "clear_sky_valance": {
+        "name": "Clear-sky valance"
+      },
+      "shade_on_area": {
+        "name": "Shade on area"
+      },
+      "open_limit_with_awning": {
+        "name": "Open limit with awning"
       }
     },
     "button": {
@@ -716,12 +961,30 @@
       "clear_sky_sun": {
         "name": "Clear-sky sun"
       }
+    },
+    "switch": {
+      "active": {
+        "name": "Active"
+      }
+    },
+    "select": {
+      "valance_strategy": {
+        "name": "Valance strategy",
+        "state": {
+          "arms_first": "Arms first",
+          "valance_first": "Valance first"
+        }
+      }
     }
   },
   "issues": {
     "yaml_imported": {
       "title": "Sun Exposure: windows imported from YAML",
       "description": "Your Sun Exposure windows configured in YAML have been imported, and now each has an entry under Settings > Devices & services > Sun Exposure.\n\nRemove the `platform: sun_exposure` entries under `binary_sensor:` from your configuration and restart Home Assistant to dismiss this message. Changes to those YAML entries have no effect any more: edit the windows in the UI instead."
+    },
+    "awning_problem": {
+      "title": "Sun Exposure: the awning {awning} can't use everything it lists",
+      "description": "The awning {awning} goes on without these:\n\n{problems}\n\nFix them in the awning's, the window's or the area's options."
     }
   }
 }

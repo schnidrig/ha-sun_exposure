@@ -32,9 +32,12 @@ from homeassistant.const import EntityCategory, UnitOfLength
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import SETTING_DEPTH, SETTING_MEASURING_HEIGHT
+from .awning_entities import RequiredShadeNumber
+from .awning_manager import existing_manager
+from .const import KIND_AREA, SETTING_DEPTH, SETTING_MEASURING_HEIGHT
 from .coordinator import SunExposureForecast
 from .entity import window_device
+from .schema import is_kind
 
 DESCRIPTIONS = (
     NumberEntityDescription(
@@ -68,7 +71,10 @@ async def async_setup_entry(
     entry: ConfigEntry[SunExposureForecast],
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add a window's settings."""
+    """Add a window's settings, or an area's."""
+    if is_kind({**entry.data, **entry.options}, KIND_AREA):
+        async_add_entities([RequiredShadeNumber(entry)])
+        return
     async_add_entities(RoomNumber(entry, description) for description in DESCRIPTIONS)
 
 
@@ -114,6 +120,9 @@ class RoomNumber(NumberEntity):
             self.forecast.set_room(value, heights.measuring)
         else:
             self.forecast.set_room(heights.depth, value)
+        # The awnings over the window follow at once (if there are any)
+        if manager := existing_manager(self.hass):
+            manager.request()
         # Stored for the next start; windows have no update listener, so
         # this doesn't reload the entry.
         self.hass.config_entries.async_update_entry(

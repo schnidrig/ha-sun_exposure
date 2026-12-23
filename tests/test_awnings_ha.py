@@ -1,0 +1,433 @@
+"""Tests for the awnings add-on in Home Assistant: entries, entities, live
+updates, settings, repairs and the forms.
+
+At the test time (conftest.winter_morning) the sun is at about 152°, 28°
+high: low winter sun from the south-east.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.sun_exposure.awning_manager import MANAGER
+from custom_components.sun_exposure.const import DOMAIN
+from homeassistant import config_entries
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import (
+    area_registry as ar,
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
+from homeassistant.setup import async_setup_component
+
+FACADE = {"kind": "facade", "name": "South", "orientation": 180}
+
+# A terrace door: its glass 0.5 m above the floor, 1.8 m high, 1 m wide, in
+# the middle of the south facade
+DOOR = {
+    "name": "Terrace Door",
+    "orientation": 180,
+    "glass_height": 1.8,
+    "sill_height": 0.5,
+    "glass_width": 1.0,
+    "openings": [{"azimuth": 90}, {"azimuth": 270}],
+    "position": {"facade": "South", "offset": 0.0, "setback": 0.0, "level": 0.0},
+}
+
+TABLE = {
+    "kind": "area",
+    "name": "Table",
+    "facade": "South",
+    "level": 0.0,
+    "height": 0.75,
+    "corners": [
+        {"offset": -1.0, "out": 1.0},
+        {"offset": 1.0, "out": 1.0},
+        {"offset": 1.0, "out": 2.0},
+        {"offset": -1.0, "out": 2.0},
+    ],
+}
+
+AWNING = {
+    "kind": "awning",
+    "name": "Terrace",
+    "facade": "South",
+    "offset": 0.0,
+    "level": 0.0,
+    "width": 5.0,
+    "mount_height": 2.8,
+    "valance_height": 0.2,
+    "edge": [{"position": 100, "out": 3.5, "height": 2.2}],
+    "cover": "cover.terrace",
+    "windows": ["Terrace Door"],
+    "areas": ["Table"],
+}
+
+EXTENSION = "sensor.terrace_clear_sky_extension"
+NEEDED = "binary_sensor.terrace_clear_sky_awning_needed"
+WITH_AWNING = "sensor.terrace_door_open_limit_with_awning"
+OPEN_LIMIT = "sensor.terrace_door_clear_sky_open_limit"
+AREA_SUN = "binary_sensor.table_clear_sky_sun_on_area"
+AREA_SHADE = "sensor.table_shade_on_area"
+REQUIRED = "number.table_required_shade"
+ACTIVE = "switch.table_active"
+
+
+def _entry(data: dict[str, Any], **kwargs) -> MockConfigEntry:
+    kind = data.get("kind")
+    unique = f"{DOMAIN}_{kind}_{data['name']}" if kind else f"{DOMAIN}_{data['name']}"
+    return MockConfigEntry(
+        domain=DOMAIN, title=data["name"], data=data, unique_id=unique, **kwargs
+    )
+
+
+async def _setup(hass: HomeAssistant, *items: dict[str, Any]) -> list[MockConfigEntry]:
+    entries = [_entry(item) for item in items]
+    for entry in entries:
+        entry.add_to_hass(hass)
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    return entries
+
+
+def _cover(hass: HomeAssistant, position: int | None) -> None:
+    if position is None:
+        hass.states.async_set("cover.terrace", "unknown")
+    else:
+        hass.states.async_set(
+            "cover.terrace",
+            "open" if position else "closed",
+            {"current_position": position},
+        )
+
+
+async def test_without_awnings_nothing_changes(hass: HomeAssistant) -> None:
+    """A window alone (even with a position) gets no awning entities, and
+    nothing creates the manager."""
+    await _setup(hass, DOOR)
+    assert hass.states.get(OPEN_LIMIT) is not None
+    assert hass.states.get(WITH_AWNING) is None
+    assert MANAGER not in hass.data.get(DOMAIN, {})
+    registry = er.async_get(hass)
+    assert not [
+        e
+        for e in registry.entities.values()
+        if e.platform == DOMAIN
+        and (e.unique_id.startswith("awning_") or e.unique_id.startswith("area_"))
+    ]
+
+
+async def test_entities_of_an_awning(hass: HomeAssistant) -> None:
+    """Clear-sky extension, needed, the area's and the window's entities."""
+    _cover(hass, 0)
+    await _setup(hass, FACADE, DOOR, TABLE, AWNING)
+    extension = hass.states.get(EXTENSION)
+    assert 0 < float(extension.state) <= 100
+    assert extension.attributes["deciding"] in ("Terrace Door", "Table")
+    assert set(extension.attributes["targets"]) == {"Terrace Door", "Table"}
+    # For blind controllers: the awning's cover, and the window's awnings
+    assert extension.attributes["cover"] == "cover.terrace"
+    window = hass.states.get(WITH_AWNING).attributes
+    assert window["awnings"] == ["Terrace"]
+    assert window["awning_covers"] == ["cover.terrace"]
+    assert hass.states.get(NEEDED).state == "on"
+    assert hass.states.get(AREA_SUN).state == "on"
+    assert hass.states.get(AREA_SHADE).state == "0.0"
+    # Awning in: the same as the clear-sky open limit
+    assert float(hass.states.get(WITH_AWNING).state) == pytest.approx(
+        float(hass.states.get(OPEN_LIMIT).state), abs=1
+    )
+    # The per-target sensors exist, disabled
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"awning_{_awning_entry(hass)}_extension_for_Table"
+    )
+    assert entity_id is not None
+    assert registry.async_get(entity_id).disabled
+
+
+def _awning_entry(hass: HomeAssistant) -> str:
+    return next(
+        e.entry_id
+        for e in hass.config_entries.async_entries(DOMAIN)
+        if e.data.get("kind") == "awning"
+    )
+
+
+async def test_live_shade_follows_the_cover(hass: HomeAssistant) -> None:
+    """Moving the awning's cover updates the area's shade and the window's
+    open limit with awning at once."""
+    _cover(hass, 0)
+    await _setup(hass, FACADE, DOOR, TABLE, AWNING)
+    # The sun may reach 1.5 m in: the blind may stay partly open
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": "number.terrace_door_depth", "value": 1.5},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    before = float(hass.states.get(WITH_AWNING).state)
+    assert 0 < before < 100
+    _cover(hass, 100)
+    await hass.async_block_till_done()
+    assert float(hass.states.get(AREA_SHADE).state) > 0
+    # Fully out, the awning keeps the low winter sun within the depth
+    assert float(hass.states.get(WITH_AWNING).state) == 100
+    _cover(hass, None)  # unknown: counts as in
+    await hass.async_block_till_done()
+    assert float(hass.states.get(WITH_AWNING).state) == before
+
+
+async def test_area_settings(hass: HomeAssistant) -> None:
+    """Required shade and Active change what the awning needs, and are kept."""
+    _cover(hass, 0)
+    # A bench along the wall: the awning can shade all of it, even from the
+    # low winter sun
+    bench = {
+        **TABLE,
+        "corners": [
+            {"offset": -1.0, "out": 0.2},
+            {"offset": 1.0, "out": 0.2},
+            {"offset": 1.0, "out": 1.0},
+            {"offset": -1.0, "out": 1.0},
+        ],
+    }
+    entries = await _setup(hass, FACADE, bench, {**AWNING, "windows": []})
+    full = float(hass.states.get(EXTENSION).state)
+    assert 0 < full < 100
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": REQUIRED, "value": 50}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert float(hass.states.get(EXTENSION).state) < full
+    assert entries[1].options["required_shade"] == 50
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": ACTIVE}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert float(hass.states.get(EXTENSION).state) == 0
+    assert hass.states.get(NEEDED).state == "off"
+    assert entries[1].options["active"] is False
+
+
+async def test_valance_strategy(hass: HomeAssistant) -> None:
+    """A motorised valance gets the strategy select and the valance sensor;
+    switching changes them at once and is kept."""
+    motorised = {
+        **AWNING,
+        "valance_cover": "cover.terrace_valance",
+        "valance_drop": 0.8,
+    }
+    entries = await _setup(hass, FACADE, DOOR, TABLE, motorised)
+    select = "select.terrace_valance_strategy"
+    assert hass.states.get(select).state == "arms_first"
+    assert hass.states.get("sensor.terrace_clear_sky_valance") is not None
+    other = hass.states.get(EXTENSION).attributes["other_extension"]
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": select, "option": "valance_first"},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(select).state == "valance_first"
+    assert float(hass.states.get(EXTENSION).state) == pytest.approx(other)
+    assert float(hass.states.get("sensor.terrace_clear_sky_valance").state) == 100
+    assert entries[3].options["valance_strategy"] == "valance_first"
+
+
+async def test_no_select_without_a_motorised_valance(hass: HomeAssistant) -> None:
+    await _setup(hass, FACADE, DOOR, TABLE, AWNING)
+    assert hass.states.get("select.terrace_valance_strategy") is None
+    assert hass.states.get("sensor.terrace_clear_sky_valance") is None
+
+
+async def test_problems_become_a_repair(hass: HomeAssistant) -> None:
+    """A window without a position and a missing area: a repair issue, and
+    the awning goes on with what it has."""
+    no_position = {k: v for k, v in DOOR.items() if k != "position"}
+    await _setup(hass, FACADE, no_position, {**AWNING, "areas": ["Table", "Pool"]})
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "awning_Terrace")
+    assert issue is not None
+    problems = issue.translation_placeholders["problems"]
+    assert "no position" in problems and "Pool doesn't exist" in problems
+    assert hass.states.get(EXTENSION).state == "0.0"
+
+
+async def test_adding_an_awning_reloads_its_windows(hass: HomeAssistant) -> None:
+    """A window gets the "with awning" entities once an awning lists it, and
+    loses them when the awning is removed."""
+    _, door = await _setup(hass, FACADE, DOOR)
+    assert hass.states.get(WITH_AWNING) is None
+    # In an area: the new entities still follow the window's, without the
+    # area's name in front
+    area = ar.async_get(hass).async_create("Lounge")
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, "Terrace Door"), door.entry_id
+    )
+    dr.async_get(hass).async_update_device(device.id, area_id=area.id)
+    awning = _entry(AWNING)
+    awning.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(awning.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(WITH_AWNING) is not None
+    await hass.config_entries.async_remove(awning.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    assert (
+        registry.async_get(WITH_AWNING) is None
+        or hass.states.get(WITH_AWNING).state == "unavailable"
+    )
+
+
+# --- the forms ---------------------------------------------------------------
+
+
+async def _menu(hass: HomeAssistant, choice: str) -> dict:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert "awnings" in result["menu_options"]
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "awnings"}
+    )
+    assert result["type"] is FlowResultType.MENU
+    if choice not in result["menu_options"]:
+        return result
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": choice}
+    )
+
+
+async def test_areas_and_awnings_need_a_facade_first(hass: HomeAssistant) -> None:
+    result = await _menu(hass, "add_area")
+    assert result["menu_options"] == ["add_facade"]
+
+
+async def test_add_facade_area_and_awning(hass: HomeAssistant) -> None:
+    result = await _menu(hass, "add_facade")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"name": "South", "orientation": 180, "origin_section": {}},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["kind"] == "facade" and result["data"]["origin"] is None
+    await hass.async_block_till_done()
+
+    result = await _menu(hass, "add_area")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            "name": "Table",
+            "facade": "South",
+            "level": 0,
+            "height": 0.75,
+            "rectangle": {"offset": 0, "out": 1, "rect_width": 2, "rect_depth": 1},
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["corners"][2] == {"offset": 1.0, "out": 2.0}
+    await hass.async_block_till_done()
+
+    result = await _menu(hass, "add_awning")
+    bad = {
+        "name": "Terrace",
+        "facade": "South",
+        "offset": 0,
+        "level": 0,
+        "width": 5,
+        "mount_height": 2.8,
+        "valance_height": 0.2,
+        "edge": [{"position": 100, "out": 3.5, "height": 3.2}],
+        "areas": ["Table"],
+    }
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], bad)
+    assert result["errors"] == {"base": "invalid_awning_part"}
+    assert "must not rise" in result["description_placeholders"]["details"]
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {**bad, "edge": [{"position": 100, "out": 3.5, "height": 2.2}]},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert hass.states.get(EXTENSION) is not None
+    assert hass.states.get(AREA_SHADE) is not None
+
+
+async def test_window_position_only_with_facades(hass: HomeAssistant) -> None:
+    """The window's options show the Position section only once a facade
+    exists, and store what's given."""
+    no_position = {
+        k: v for k, v in DOOR.items() if k not in ("position", "glass_width")
+    }
+    (window,) = await _setup(hass, no_position)
+    result = await hass.config_entries.options.async_init(window.entry_id)
+    assert "position_section" not in result["data_schema"].schema
+    hass.config_entries.options.async_abort(result["flow_id"])
+
+    facade = _entry(FACADE)
+    facade.add_to_hass(hass)
+    await hass.config_entries.async_setup(facade.entry_id)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_init(window.entry_id)
+    assert "position_section" in result["data_schema"].schema
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "orientation": 180,
+            "openings": DOOR["openings"],
+            "heights": {"glass_height": 1.8, "sill_height": 0.5},
+            "position_section": {
+                "facade": "South",
+                "offset": 1.5,
+                "setback": 0.2,
+                "glass_width": 1.0,
+            },
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert window.options["position"] == {
+        "facade": "South",
+        "offset": 1.5,
+        "setback": 0.2,
+        "level": 0.0,
+    }
+    assert window.options["glass_width"] == 1.0
+
+
+async def test_edit_an_awning(hass: HomeAssistant) -> None:
+    """The options flow edits an awning and keeps its settings."""
+    entries = await _setup(hass, FACADE, DOOR, TABLE, AWNING)
+    awning = entries[3]
+    hass.config_entries.async_update_entry(
+        awning, options={"valance_strategy": "valance_first"}
+    )
+    result = await hass.config_entries.options.async_init(awning.entry_id)
+    assert result["step_id"] == "awning_options"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "facade": "South",
+            "offset": 0.5,
+            "level": 0,
+            "width": 5,
+            "mount_height": 2.8,
+            "valance_height": 0.2,
+            "edge": AWNING["edge"],
+            "windows": ["Terrace Door"],
+            "areas": [],
+            "cover": "cover.terrace",
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert awning.options["offset"] == 0.5
+    assert awning.options["areas"] == []
+    assert awning.options["valance_strategy"] == "valance_first"
+    assert set(hass.states.get(EXTENSION).attributes["targets"]) <= {"Terrace Door"}

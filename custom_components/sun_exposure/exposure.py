@@ -392,7 +392,9 @@ class SunExposure:
         """The sun's profile angle relative to the window (None: behind it)."""
         return profile_angle(self.orientation, azimuth, elevation)
 
-    def open_limit(self, azimuth: float, elevation: float) -> float:
+    def open_limit(
+        self, azimuth: float, elevation: float, lit_top: float | None = None
+    ) -> float:
         """How much of the glass, from the bottom, may stay uncovered (in %)
         so that direct sun reaches at most `depth` into the room.
 
@@ -400,6 +402,9 @@ class SunExposure:
         a balcony already shades the upper glass). Without the glass and
         sill heights, the whole glass counts as lit: 0 while the sun shines
         in. docs/math.md explains the geometry.
+
+        lit_top (metres above the bottom of the glass): something else, such
+        as an awning, shades the glass above it (awning.py).
         """
         if not self.is_sunlit(azimuth, elevation):
             return 100.0
@@ -409,21 +414,53 @@ class SunExposure:
             return 0.0
         assert heights.glass is not None and heights.sill is not None
         tan_sun = math.tan(math.radians(sun))
-        # The lit part of the glass, from its bottom: up to the shadow line
-        # of the edge from above, at most the whole glass.
-        lit = heights.glass
+        lit = self._lit(azimuth, tan_sun)
+        if lit_top is not None:
+            lit = min(lit, max(lit_top, 0.0))
+        allowed = self._allowed(tan_sun)
+        if heights.sill + lit <= allowed:
+            return 100.0
+        return min(max((allowed - heights.sill) / heights.glass * 100, 0.0), 100.0)
+
+    def _lit(self, azimuth: float, tan_sun: float) -> float:
+        """The lit part of the glass, from its bottom (metres): up to the
+        shadow line of the edge from above, at most the whole glass."""
+        assert self.heights.glass is not None
+        lit = self.heights.glass
         opening = self.opening_at(azimuth)
         edge = None if opening is None else self._edge_height(opening, azimuth)
         if opening is not None and edge is not None:
             assert opening.below_distance is not None
             shadow = edge - opening.below_distance * tan_sun
             lit = min(lit, max(shadow, 0.0))
-        # Sun entering at height h reaches the measuring height at a depth of
-        # (h - measuring) / tan ε′: at most `depth` up to this height.
-        allowed = heights.measuring + heights.depth * tan_sun
-        if heights.sill + lit <= allowed:
-            return 100.0
-        return min(max((allowed - heights.sill) / heights.glass * 100, 0.0), 100.0)
+        return lit
+
+    def _allowed(self, tan_sun: float) -> float:
+        """Sun entering at height h reaches the measuring height at a depth
+        of (h - measuring) / tan ε′: at most `depth` up to this height."""
+        return self.heights.measuring + self.heights.depth * tan_sun
+
+    def shade_band(
+        self, azimuth: float, elevation: float
+    ) -> tuple[float, float] | None:
+        """The part of the glass that lets the sun in beyond the depth, as
+        heights above the floor (from, to); None if there is none.
+
+        That's the part an awning has to shade: what the open limit would
+        cover, without the part an edge from above already shades. Needs
+        the glass and sill heights (None without them).
+        """
+        heights = self.heights
+        if not heights.complete or not self.is_sunlit(azimuth, elevation):
+            return None
+        sun = self.profile_angle(azimuth, elevation)
+        if sun is None:
+            return None
+        assert heights.sill is not None
+        tan_sun = math.tan(math.radians(sun))
+        low = max(heights.sill, self._allowed(tan_sun))
+        high = heights.sill + self._lit(azimuth, tan_sun)
+        return (low, high) if high > low else None
 
     def opening_at(self, azimuth: float) -> Opening | None:
         """Return the opening the azimuth falls into, or None outside the view.

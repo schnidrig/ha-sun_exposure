@@ -380,6 +380,17 @@ export const ROLES = {
   "sensor.sunshine_today": "sunshineToday",
 };
 
+/**
+ * Whether an entity belongs to something other than a window: a sunshine
+ * detector, or an area or awning of the awnings add-on (by the start of
+ * its unique ID).
+ */
+export function notWindow(entity) {
+  return ["sunshine_", "area_", "awning_"].some((prefix) =>
+    entity.unique_id.startsWith(prefix)
+  );
+}
+
 export function role(entity) {
   const [domain] = entity.entity_id.split(".");
   return ROLES[`${domain}.${entity.translation_key}`] ?? null;
@@ -411,8 +422,8 @@ export function windows(entities, hass, order) {
   const orientations = new Map();
   for (const entity of entities) {
     if (entity.platform !== DOMAIN) continue;
-    // Sunshine detectors aren't windows (their unique IDs start "sunshine_")
-    if (entity.unique_id.startsWith("sunshine_")) continue;
+    // Sunshine detectors, areas and awnings aren't windows
+    if (notWindow(entity)) continue;
     const key = entity.config_entry_id;
     // The orientation is an attribute of Clear-sky sun, even if it's hidden
     const orientation =
@@ -462,7 +473,7 @@ export function windows(entities, hass, order) {
 export function windowOf(entityId, entities, hass) {
   const entity = entities.find((e) => e.entity_id === entityId);
   if (!entity || entity.platform !== DOMAIN) return null;
-  if (entity.unique_id.startsWith("sunshine_")) return null;
+  if (notWindow(entity)) return null;
   const key = entity.config_entry_id;
   return (
     windows(

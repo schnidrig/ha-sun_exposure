@@ -215,6 +215,24 @@ Requires Home Assistant 2026.10 or later.
   [the window card](docs/dashboard.md#the-window-card),
   [the views card](docs/dashboard.md#the-views-card)
 
+### Awnings (optional)
+
+- **[Awnings](docs/awnings.md)**: what you get,
+  [getting started](docs/awnings.md#getting-started),
+  [the awning's entities](docs/awnings.md#the-awnings-entities),
+  [a window under an awning](docs/awnings.md#a-window-under-an-awning),
+  [areas](docs/awnings.md#an-areas-entities),
+  [valance strategy](docs/awnings.md#valance-strategy),
+  [several awnings](docs/awnings.md#several-awnings),
+  [in YAML](docs/awnings.md#in-yaml)
+- **[Measuring for awnings](docs/awnings-measuring.md)**:
+  [facades and the height zero](docs/awnings-measuring.md#facades-and-the-height-zero),
+  [where a window is](docs/awnings-measuring.md#where-a-window-is),
+  [the awning](docs/awnings-measuring.md#the-awning),
+  [the valance's lower edge](docs/awnings-measuring.md#the-lower-edge-of-the-valance),
+  [an area](docs/awnings-measuring.md#an-area),
+  [two facades](docs/awnings-measuring.md#two-facades)
+
 ### Real sunshine
 
 - **[Sunshine detector](docs/sunshine-detector.md)**:
@@ -231,18 +249,18 @@ Requires Home Assistant 2026.10 or later.
 
 ### Background
 
-- **[The math](docs/math.md)**: profile angle, inclined edges, great circles:
+- **[The math](docs/math.md)**: profile angle, inclined edges, great circles,
+  [awnings](docs/math.md#awnings):
   how it works inside, not needed to use it
 - **[Development](docs/development.md)**: tests, figures, the map script
 
-## Future plans
+## Awnings (optional)
 
-- **Awnings.** A blind is described by the window behind it; an awning shades
-  from outside, further out, so it needs a description of its own: where it's
-  mounted, how wide it is, how far it extends and at what pitch. With it, Sun
-  Exposure can tell how far to extend the awning to keep the sun off the
-  window, or off a spot on the terrace, just as the open limit does for a
-  blind.
+Have an awning? Once your windows work, Sun Exposure can also tell how far to
+extend it to keep the sun off the windows behind it, or off the table on the
+terrace, and the windows' open limit then counts the awning where it is right
+now. Nothing about it is needed until you add one: see
+[Awnings](docs/awnings.md).
 
 ## License
 

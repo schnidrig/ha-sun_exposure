@@ -1,4 +1,5 @@
-"""The complete windows in docs/describing-a-window.md are valid."""
+"""The complete windows in docs/describing-a-window.md and the awning example
+in docs/awnings.md are valid."""
 
 from pathlib import Path
 import re
@@ -35,3 +36,33 @@ def test_docs_have_windows() -> None:
 def test_doc_window_is_valid(window: dict) -> None:
     """Each window in the docs passes the same validation as Enter as YAML."""
     WINDOW_SCHEMA(window)
+
+
+AWNINGS = Path(__file__).parent.parent / "docs" / "awnings.md"
+
+
+def _awning_blocks() -> list[dict]:
+    blocks = re.findall(r"```yaml\n(.*?)```", AWNINGS.read_text(), re.DOTALL)
+    return [yaml.safe_load(block) for block in blocks]
+
+
+def test_awnings_yaml_is_valid() -> None:
+    """The example in docs/awnings.md: a facade, a window position, an area
+    and an awning, each valid, and the awning refers to the others."""
+    from custom_components.sun_exposure.schema import (
+        AREA_SCHEMA,
+        AWNING_SCHEMA,
+        FACADE_SCHEMA,
+    )
+
+    by_kind = {block.get("kind", "position"): block for block in _awning_blocks()}
+    assert set(by_kind) == {"facade", "position", "area", "awning"}
+    facade = FACADE_SCHEMA(by_kind["facade"])
+    area = AREA_SCHEMA(by_kind["area"])
+    awning = AWNING_SCHEMA(by_kind["awning"])
+    window = next(w for w in _windows() if w["name"] == "Living Room")
+    WINDOW_SCHEMA({**window, **by_kind["position"]})
+    assert by_kind["position"]["position"]["facade"] == facade["name"]
+    assert area["facade"] == awning["facade"] == facade["name"]
+    assert area["name"] in awning["areas"]
+    assert window["name"] in awning["windows"]

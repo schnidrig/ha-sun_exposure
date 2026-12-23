@@ -1,0 +1,172 @@
+# Awnings (optional)
+
+Everything else in Sun Exposure works without this page. Start with your
+windows and blinds; come back here once you have an awning and want Sun
+Exposure to know about it.
+
+An awning shades from outside, further out than a blind. Sun Exposure can
+tell how far to extend it to keep the sun off the windows behind it, or off
+the table on the terrace. And it tells the windows where the awning is right
+now, so the blinds inside can stay up while the awning already shades.
+
+## What you get
+
+- **How far to extend the awning:** *Clear-sky extension*, the cover
+  position that keeps the sun off everything the awning should shade.
+- **Blinds that let the awning work first:** a window under an awning gets
+  *Open limit with awning*, its open limit with the awning where it is now.
+  Use it for the blind instead of the clear-sky open limit.
+- **Areas on the terrace:** is the table in the sun, and how much of it is
+  in shade right now.
+- **Several awnings over one window or area:** they share the work.
+
+Like the rest of Sun Exposure, it only computes. Moving the awning is up to
+an automation or a blind controller such as
+[Shade Control](https://github.com/schnidrig/ha-shade_control).
+
+## Getting started
+
+Each step works without the later ones.
+
+1. **A facade.** Settings > Devices & services > Sun Exposure > Add entry >
+   *Awnings* > *Facade*. A facade is one outer wall: its orientation, and a
+   point on it you measure from, such as its middle.
+2. **Place the windows under the awning.** In each window's options, open
+   *Position*: which facade, where the glass is along it, how deep it sits
+   in the wall, and its width. The section appears once a facade exists.
+3. **The awning.** *Add entry* > *Awnings* > *Awning*: where it hangs, its
+   width, and the lower edge of its valance measured at a few positions.
+   Pick the windows it shades.
+4. **Areas, if you like.** *Add entry* > *Awnings* > *Area*: the table, the
+   seats. Then add them to the awning in its options.
+5. **Use the entities**, below.
+
+[Measuring for awnings](awnings-measuring.md) says what to measure, and
+how.
+
+## The awning's entities
+
+| Entity | |
+|---|---|
+| *Clear-sky extension* | The cover position (%) that gives every window and area its shade under a clear sky. 0 while the sun reaches none of them, 100 when even fully out isn't enough. Its attributes say what each one needs, which one decides, which can't be shaded enough, and the awning's cover. |
+| *Clear-sky awning needed* | On while the clear-sky extension is above 0. For a controller that only knows in and out. |
+| *Clear-sky extension for …* | One per window and area, disabled by default: for an automation that cares about one of them only. |
+| *Clear-sky valance* | With a motorised valance: how far down it should be (%). |
+| *Valance strategy* | With a motorised valance: which goes first, see below. |
+
+Like the windows' clear-sky entities, they're geometry: they don't know
+about clouds. Combine them with *Sunshine*.
+
+The windows count as in the open limit does: only the part of the glass
+that would let the sun in deeper than the window's *Depth* needs shade. A
+window whose balcony or depth already keeps the sun out asks for nothing.
+
+## A window under an awning
+
+The window gets two entities, which follow the awning's cover (give it in
+the awning's settings):
+
+| Entity | |
+|---|---|
+| *Open limit with awning* | The open limit, with the awning where it is now. When the awning is in, the same as *Clear-sky open limit*. Its attributes name the window's awnings and their covers. |
+| *Sun beyond depth with awning* | On while that open limit is below 100. Disabled by default. |
+
+An awning whose position isn't known counts as in: the blind then shades on
+its own.
+
+## An area's entities
+
+| Entity | |
+|---|---|
+| *Clear-sky sun on area* | On while the sun reaches the area, no awning counted. Useful without an awning too: is the table in the sun? |
+| *Shade on area* | How much of the area is in shade now (%), with its awnings where they are. |
+| *Required shade* | How much of the area the awnings should shade (%). Default 100. |
+| *Active* | Off, the area doesn't count for any awning, for example while nobody is outside. |
+
+## Valance strategy
+
+A motorised valance drops further below the awning's front bar. When the
+sun is low, the awning has two ways to keep it off:
+
+- **Arms first** (default): extend only as far as needed, and lower the
+  valance only once the awning is fully out. More view.
+- **Valance first:** lower the valance fully, then extend only as far as
+  still needed. The awning sticks out less and catches less wind.
+
+Switch it any time, from a dashboard or an automation. The sensors follow at
+once. The attributes of *Clear-sky extension* also say what the other
+strategy would give.
+
+## Several awnings
+
+A window or an area under two awnings is shared: each part of it goes to the
+awning that can shade it with the least extension, and each awning extends
+just enough for its parts. Neither extends further than it would alone. Just
+add the window or area to both awnings.
+
+## When something doesn't fit
+
+If an awning lists a window without a position, an area or facade that
+doesn't exist, or a window facing away from it, it goes on without that one,
+and Home Assistant shows a repair saying what to fix.
+
+## In YAML
+
+What the forms store, as YAML: the lists (the edge, the corners, an area's
+view) are entered this way in the forms, the rest are fields. A complete
+example: an awning 5 m wide in the middle of a south wall, over the living
+room window and the kitchen door, and the table on the terrace.
+
+The facade:
+
+```yaml
+kind: facade
+name: South
+orientation: 180
+description: Offsets from the middle of the wall.
+```
+
+The windows' positions (in each window's options, *Position*):
+
+```yaml
+position:
+  facade: South
+  offset: -1.2      # the middle of the glass, along the wall
+  setback: 0.15     # the glass behind the wall's outer face
+  level: 0          # its room's floor, above the ground floor's floor
+glass_width: 1.6
+```
+
+The area:
+
+```yaml
+kind: area
+name: Table
+facade: South
+level: -0.15        # the terrace, a step below the floor
+height: 0.75        # the table top
+corners:
+  - { offset: -1.0, out: 1.2 }
+  - { offset: 1.0, out: 1.2 }
+  - { offset: 1.0, out: 2.2 }
+  - { offset: -1.0, out: 2.2 }
+```
+
+The awning:
+
+```yaml
+kind: awning
+name: Terrace
+facade: South
+offset: 0
+level: -0.15
+width: 5.0
+mount_height: 2.7   # the cassette, above the terrace
+valance_height: 0.25
+edge:               # the valance's lower edge
+  - { position: 50, out: 1.6, height: 2.3 }
+  - { position: 100, out: 3.2, height: 2.05 }
+cover: cover.terrace_awning
+windows: [Living Room, Kitchen]
+areas: [Table]
+```

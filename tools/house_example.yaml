@@ -31,6 +31,10 @@
 # the room's floor: give `room_floor` (above `floor`) for windows upstairs. How
 # deep the sun may reach into the room isn't part of the window: set it on the
 # window's device in Home Assistant (Depth, Measuring height).
+# Awnings (optional, docs/awnings-measuring.md): for windows in a wall the tool
+# also writes `position` and `glass_width`, and facades.yaml, one facade per
+# wall, its reference point the wall's centre. Name them with
+# `facades: { 180: Garden front }` (the wall's facing); default "Facade 180".
 
 location: { lat: 46.9480, lon: 7.4474 } # a point on the ridge of your roof
 floor: 541.5 # ground floor, metres above sea (LN02); or: floor_above_ground: 0.2

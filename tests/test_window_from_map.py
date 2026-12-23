@@ -610,3 +610,32 @@ def test_volume_beside_the_ray_parallel_to_an_axis() -> None:
     # and in front of the window it still blocks
     ((low, high),) = b.solid(-4.9, -4.5, 0.0, az)
     assert np.all(np.isfinite(low))
+
+
+def test_position_and_facade_for_awnings() -> None:
+    """A wall window's position in its facade's frame (docs/awnings-measuring.md),
+    and one facade per wall, its origin the wall's centre."""
+    b, win, spec, config = _balcony_window(offset=1.0, setback=0.2, room_floor=0.1)
+    facades: dict = {}
+    wfm.add_position(config, win, b, spec, facades, {})
+    assert config["glass_width"] == 1.2
+    assert config["position"] == {
+        "facade": "Facade 180",
+        "offset": 1.0,
+        "setback": 0.2,
+        "level": 0.1,
+    }
+    facade = facades["Facade 180"]
+    assert facade["orientation"] == 180
+    # the south wall's centre: 5 m south of the origin (u is north)
+    assert facade["origin"] == {"east": 0.0, "north": -5.0}
+    # a second window on the same wall shares it; a name from house.yaml
+    other: dict = {}
+    names = {180: "Garden front"}
+    wfm.add_position(other, win, b, spec, facades, names)
+    assert other["position"]["facade"] == "Garden front"
+    # the result is valid for the integration
+    from custom_components.sun_exposure.schema import FACADE_SCHEMA, WINDOW_SCHEMA
+
+    FACADE_SCHEMA(facade)
+    WINDOW_SCHEMA({**config, "glass_height": 1.9, "sill_height": 0.2})

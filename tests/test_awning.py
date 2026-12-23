@@ -1,0 +1,387 @@
+"""Tests for the awning geometry (awning.py, placement.py), without Home Assistant."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from custom_components.sun_exposure.awning import (
+    STRATEGY_ARMS_FIRST,
+    STRATEGY_VALANCE_FIRST,
+    AreaTarget,
+    Awning,
+    AwningShade,
+    EdgePoint,
+    WindowTarget,
+    check_polygon,
+    grid,
+    polygon_area,
+)
+from custom_components.sun_exposure.exposure import SunExposure
+from custom_components.sun_exposure.placement import Facade
+
+SOUTH = Facade("South", 180)
+VIEW = [{"azimuth": 90}, {"azimuth": 270}]
+
+
+def awning(
+    facade: Facade = SOUTH,
+    offset: float = 0.0,
+    level: float = 0.0,
+    width: float = 4.0,
+    edge: list[EdgePoint] | None = None,
+    valance_drop: float = 0.0,
+    name: str = "Awning",
+) -> Awning:
+    """A terrace awning: cassette 2.6 m, 3 m out with its edge at 2.0 m."""
+    return Awning(
+        name,
+        facade,
+        offset=offset,
+        level=level,
+        width=width,
+        mount_height=2.6,
+        valance_height=0.2,
+        edge=edge or [EdgePoint(100, 3.0, 2.0)],
+        valance_drop=valance_drop,
+    )
+
+
+def window(
+    name: str = "Window",
+    facade: Facade = SOUTH,
+    offset: float = 0.0,
+    level: float = 0.0,
+    orientation: float = 180,
+    setback: float = 0.0,
+    depth: float = 0.0,
+) -> WindowTarget:
+    """A window 1.2 m wide, glass from 0.4 to 2.2 m above its floor."""
+    exposure = SunExposure(
+        {
+            "orientation": orientation,
+            "openings": [{"azimuth": orientation - 90}, {"azimuth": orientation + 90}],
+            "glass_height": 1.8,
+            "sill_height": 0.4,
+        }
+    )
+    exposure.set_room(depth, 0.0)
+    return WindowTarget(
+        name,
+        exposure,
+        facade,
+        offset=offset,
+        setback=setback,
+        level=level,
+        glass_width=1.2,
+    )
+
+
+def table(corners=((-1.0, 1.0), (1.0, 1.0), (1.0, 2.5), (-1.0, 2.5)), **kwargs):
+    """A table 2 x 1.5 m, 0.75 m high, 1 to 2.5 m out."""
+    return AreaTarget("Table", SOUTH, level=0.0, height=0.75, corners=corners, **kwargs)
+
+
+def shade(awnings, targets, links) -> AwningShade:
+    return AwningShade(
+        {a.name: a for a in awnings}, {t.name: t for t in targets}, links
+    )
+
+
+# --- the edge ---------------------------------------------------------------
+
+
+def test_edge_is_linear_between_measured_positions():
+    sagging = awning(edge=[EdgePoint(50, 1.6, 2.2), EdgePoint(100, 3.0, 1.9)])
+    assert sagging.edge_at(0) == (0.0, 2.4)  # below the cassette by the valance
+    assert sagging.edge_at(25) == pytest.approx((0.8, 2.3))
+    assert sagging.edge_at(50) == pytest.approx((1.6, 2.2))
+    assert sagging.edge_at(75) == pytest.approx((2.3, 2.05))
+    assert sagging.edge_at(120) == pytest.approx((3.0, 1.9))
+
+
+@pytest.mark.parametrize(
+    ("edge", "drop", "message"),
+    [
+        ([EdgePoint(80, 2.5, 2.0)], 0, "fully extended"),
+        ([EdgePoint(50, 2.0, 2.2), EdgePoint(100, 1.8, 2.0)], 0, "further out"),
+        ([EdgePoint(50, 1.5, 1.9), EdgePoint(100, 3.0, 2.1)], 0, "must not rise"),
+        ([EdgePoint(100, 3.0, 2.5)], 0, "must not rise"),
+        ([EdgePoint(100, 3.0, 0.3)], 0.5, "below the ground"),
+    ],
+)
+def test_impossible_edges_are_refused(edge, drop, message):
+    with pytest.raises(ValueError, match=message):
+        awning(edge=edge, valance_drop=drop)
+
+
+# --- the clear-sky extension -------------------------------------------------
+
+
+def closed_form(height: float, elevation: float) -> float:
+    """The position at which the edge (2.4 m at 0 %, 2.0 m at 3 m out) is
+    seen from a point on the wall at `height` with the sun straight out."""
+    tan_e = math.tan(math.radians(elevation))
+    # edge(p) = 2.4 - 0.004 p is seen at height + 0.03 p tan_e
+    return (2.4 - height) / (0.004 + 0.03 * tan_e)
+
+
+@pytest.mark.parametrize("elevation", [35, 40, 50])
+def test_straight_out_matches_the_closed_form(elevation):
+    target = window()
+    result = shade([awning()], [target], {"Awning": ["Window"]}).clear_sky(
+        180, elevation
+    )
+    lowest = min(point.height for point in target.points)  # the lowest sample row
+    expected = closed_form(lowest, elevation)
+    assert result.awnings["Awning"].extension == pytest.approx(expected, abs=0.5)
+    assert result.awnings["Awning"].extension >= expected - 1e-6  # the safe side
+    assert result.awnings["Awning"].deciding == "Window"
+
+
+def test_no_sun_on_the_target_needs_nothing():
+    calc = shade([awning()], [window()], {"Awning": ["Window"]})
+    assert calc.clear_sky(0, 30).awnings["Awning"].extension == 0  # behind the wall
+    assert calc.clear_sky(180, -2).awnings["Awning"].extension == 0  # night
+
+
+def test_depth_leaves_the_lower_glass_alone():
+    """With a depth, only the upper glass lets the sun in too far."""
+    deep = shade([awning()], [window(depth=1.5)], {"Awning": ["Window"]})
+    none = shade([awning()], [window(depth=0)], {"Awning": ["Window"]})
+    assert (
+        0
+        < deep.clear_sky(180, 40).awnings["Awning"].extension
+        < (none.clear_sky(180, 40).awnings["Awning"].extension)
+    )
+
+
+def test_low_sun_is_insufficient_and_needs_full_extension():
+    result = shade([awning()], [window()], {"Awning": ["Window"]}).clear_sky(180, 5)
+    assert result.awnings["Awning"].extension == 100
+    assert result.awnings["Awning"].insufficient == ["Window"]
+    assert result.targets["Window"].insufficient
+
+
+def test_sun_from_the_side_moves_the_shadow():
+    """Sun from the west (to the right, looking out of a south wall): the
+    window at the right end of the awning needs more than the one at the left."""
+    left = window("Left", offset=-1.4)
+    right_end = window("Right", offset=1.4)
+    result = shade(
+        [awning()], [left, right_end], {"Awning": ["Left", "Right"]}
+    ).clear_sky(230, 40)
+    targets = result.awnings["Awning"].targets
+    assert targets.get("Right", 100) > targets["Left"]
+    assert result.awnings["Awning"].deciding == "Right"
+    assert result.awnings["Awning"].extension == max(targets.values())
+
+
+def test_a_valance_matters_only_for_low_sun():
+    motorised = awning(valance_drop=0.6)
+    calc = shade([motorised], [window()], {"Awning": ["Window"]})
+    high = calc.clear_sky(180, 50).awnings["Awning"]
+    assert high.valance == 0 and 0 < high.extension < 100
+    low = calc.clear_sky(180, 12).awnings["Awning"]
+    assert low.extension == 100 and low.valance > 0
+
+
+def test_valance_first_never_extends_further():
+    motorised = awning(valance_drop=0.6)
+    calc = shade([motorised], [window()], {"Awning": ["Window"]})
+    for elevation in (15, 25, 35, 50):
+        arms = calc.clear_sky(180, elevation, {"Awning": STRATEGY_ARMS_FIRST})
+        valance = calc.clear_sky(180, elevation, {"Awning": STRATEGY_VALANCE_FIRST})
+        assert valance.awnings["Awning"].extension <= arms.awnings["Awning"].extension
+        assert valance.awnings["Awning"].valance == 100
+
+
+def test_both_strategies_shade_the_window_fully():
+    motorised = awning(valance_drop=0.6)
+    calc = shade([motorised], [window()], {"Awning": ["Window"]})
+    for strategy in (STRATEGY_ARMS_FIRST, STRATEGY_VALANCE_FIRST):
+        result = calc.clear_sky(180, 20, {"Awning": strategy}).awnings["Awning"]
+        assert not result.insufficient
+        position = {"Awning": (result.extension, result.valance)}
+        assert calc.lit_top("Window", 180, 20, position) == 0
+
+
+def test_a_window_under_two_awnings_is_shared():
+    """Two awnings side by side, the window under both: each extends no
+    further than alone, and together they shade it."""
+    west = awning(offset=-1.5, width=3, name="West")
+    east = awning(offset=1.5, width=3, name="East")
+    target = window(offset=0)
+    together = shade([west, east], [target], {"West": ["Window"], "East": ["Window"]})
+    result = together.clear_sky(160, 40)
+    for name, alone_awning in (("West", west), ("East", east)):
+        alone = shade([alone_awning], [window()], {name: ["Window"]}).clear_sky(160, 40)
+        assert result.awnings[name].extension <= alone.awnings[name].extension
+    assert not result.targets["Window"].insufficient
+    positions = {name: (r.extension, r.valance) for name, r in result.awnings.items()}
+    needing = target.needing(160, 40)
+    assert needing
+    assert all(
+        together._shaded("Window", target.points[i].world, _sun(160, 40), positions)
+        for i in needing
+    )
+
+
+def _sun(azimuth, elevation):
+    from custom_components.sun_exposure.awning import sun_vector
+
+    return sun_vector(azimuth, elevation)
+
+
+def test_required_share_picks_the_cheapest_points():
+    full = shade([awning()], [table()], {"Awning": ["Table"]}).clear_sky(200, 45)
+    half = shade([awning()], [table(required=0.5)], {"Awning": ["Table"]}).clear_sky(
+        200, 45
+    )
+    assert 0 < half.awnings["Awning"].extension < full.awnings["Awning"].extension
+
+
+def test_an_inactive_area_doesnt_count():
+    result = shade([awning()], [table(active=False)], {"Awning": ["Table"]}).clear_sky(
+        180, 45
+    )
+    assert result.awnings["Awning"].extension == 0
+
+
+def test_window_and_area_at_the_same_time():
+    calc = shade([awning()], [window(), table()], {"Awning": ["Window", "Table"]})
+    result = calc.clear_sky(180, 45).awnings["Awning"]
+    assert set(result.targets) == {"Window", "Table"}
+    assert result.extension == max(result.targets.values())
+
+
+def test_an_area_behind_a_hedge_needs_nothing():
+    hedged = table(
+        openings=[{"azimuth": 90, "above": [{"elevation": 60}]}, {"azimuth": 270}]
+    )
+    result = shade([awning()], [hedged], {"Awning": ["Table"]}).clear_sky(180, 45)
+    assert result.awnings["Awning"].extension == 0
+    assert not hedged.lit(180, 45)
+
+
+def test_an_l_shaped_area():
+    corners = [(-1.0, 1.0), (1.0, 1.0), (1.0, 2.5), (0.0, 2.5), (0.0, 1.8), (-1.0, 1.8)]
+    area = table(corners=corners)
+    assert polygon_area(corners) == pytest.approx(2.3)
+    assert not any(x < 0 and y > 1.8 for x, y in grid(corners))  # the cut-out
+    result = shade([awning()], [area], {"Awning": ["Table"]}).clear_sky(180, 45)
+    assert 0 < result.awnings["Awning"].extension <= 100
+
+
+@pytest.mark.parametrize(
+    ("corners", "message"),
+    [
+        ([(0, 0), (1, 0)], "at least 3"),
+        ([(0, 0), (1, 0), (2, 0)], "no area"),
+        ([(0, 0), (1, 1), (1, 0), (0, 1)], "cross"),
+    ],
+)
+def test_impossible_areas_are_refused(corners, message):
+    with pytest.raises(ValueError, match=message):
+        check_polygon(corners)
+
+
+# --- placement --------------------------------------------------------------
+
+
+def test_the_same_window_on_another_facade_with_origins():
+    """A window given on a second facade (same wall, its reference point 2 m
+    to the right) gives the same result as given on the awning's facade."""
+    first = Facade("South", 180, origin=(0.0, 0.0))
+    # 2 m to the right looking out of a south wall is 2 m west
+    second = Facade("South, west part", 180, origin=(-2.0, 0.0))
+    on_first = window(facade=first, offset=2.5)
+    on_second = window(facade=second, offset=0.5)
+    a = awning(facade=first, offset=2.0)
+    one = shade([a], [on_first], {"Awning": ["Window"]}).clear_sky(200, 40)
+    two = shade([a], [on_second], {"Awning": ["Window"]}).clear_sky(200, 40)
+    assert one.awnings["Awning"].extension == two.awnings["Awning"].extension > 0
+
+
+def test_facades_without_origins_cant_be_related():
+    other = Facade("West", 270)
+    with pytest.raises(ValueError, match="origin"):
+        shade(
+            [awning()], [window(facade=other, orientation=200)], {"Awning": ["Window"]}
+        )
+
+
+def test_a_window_facing_away_is_refused():
+    with pytest.raises(ValueError, match="faces away"):
+        shade([awning()], [window(orientation=0)], {"Awning": ["Window"]})
+
+
+def test_levels_move_everything_together():
+    """Upstairs: window and awning 2.8 m higher give the same result."""
+    ground = shade([awning()], [window()], {"Awning": ["Window"]}).clear_sky(180, 40)
+    upstairs = shade(
+        [awning(level=2.8)], [window(level=2.8)], {"Awning": ["Window"]}
+    ).clear_sky(180, 40)
+    assert ground.awnings["Awning"].extension == upstairs.awnings["Awning"].extension
+
+
+def test_a_terrace_a_step_down():
+    """The awning's ground 0.15 m below the floor: its edge is 0.15 m lower,
+    so it needs less extension than on the floor's level."""
+    level = shade([awning()], [window()], {"Awning": ["Window"]}).clear_sky(180, 40)
+    lower = shade([awning(level=-0.15)], [window()], {"Awning": ["Window"]}).clear_sky(
+        180, 40
+    )
+    assert lower.awnings["Awning"].extension < level.awnings["Awning"].extension
+
+
+def test_a_set_back_window_needs_less():
+    flush = shade([awning()], [window()], {"Awning": ["Window"]}).clear_sky(180, 40)
+    back = shade([awning()], [window(setback=0.3)], {"Awning": ["Window"]}).clear_sky(
+        180, 40
+    )
+    assert back.awnings["Awning"].extension < flush.awnings["Awning"].extension
+
+
+# --- live -------------------------------------------------------------------
+
+
+def test_lit_top_matches_the_shadow_line():
+    calc = shade([awning()], [window()], {"Awning": ["Window"]})
+    top = calc.lit_top("Window", 180, 40, {"Awning": (30, 0)})
+    # edge at 30 %: 0.9 m out, 2.28 m high; its shadow on the wall
+    expected = 2.28 - 0.9 * math.tan(math.radians(40)) - 0.4
+    assert top == pytest.approx(expected, abs=0.01)
+    assert calc.lit_top("Window", 180, 40, {}) is None  # position unknown: none
+
+
+def test_lit_top_takes_the_worst_column():
+    """Sun from the side: one end of the glass gets more shade; the top of
+    the lit glass is that of the column that gets the least."""
+    narrow = awning(width=1.6)
+    calc = shade([narrow], [window()], {"Awning": ["Window"]})
+    top = calc.lit_top("Window", 230, 40, {"Awning": (100, 0)})
+    straight = calc.lit_top("Window", 180, 40, {"Awning": (100, 0)})
+    assert top > straight
+
+
+def test_open_limit_with_awning():
+    target = window(depth=1.0)
+    calc = shade([awning()], [target], {"Awning": ["Window"]})
+    without = target.exposure.open_limit(180, 40)
+    out = target.exposure.open_limit(
+        180, 40, lit_top=calc.lit_top("Window", 180, 40, {"Awning": (100, 0)})
+    )
+    assert without < 100
+    assert out == 100  # fully out, the awning keeps the sun within the depth
+
+
+def test_shade_on_an_area():
+    calc = shade([awning()], [table()], {"Awning": ["Table"]})
+    assert calc.shade("Table", 180, 70, {}) == 0
+    assert calc.shade("Table", 180, 70, {"Awning": (100, 0)}) == 100
+    assert 0 < calc.shade("Table", 180, 70, {"Awning": (80, 0)}) < 100
+    # at 45° the sun gets under the front bar onto the far edge of the table
+    assert 0 < calc.shade("Table", 180, 45, {"Awning": (100, 0)}) < 100
+    assert calc.shade("Table", 0, 45, {}) == 100  # sun behind the house

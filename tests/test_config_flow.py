@@ -316,6 +316,9 @@ def test_every_step_has_texts() -> None:
         "sunshine",
         "sunshine_pv",
         "sunshine_lux",
+        "add_facade",
+        "add_area",
+        "add_awning",
         *limit_steps,
     ]:
         assert hasattr(config_flow.SunExposureConfigFlow, f"async_step_{step}")
@@ -326,7 +329,15 @@ def test_every_step_has_texts() -> None:
         "guided",
         "yaml",
         "sunshine",
+        "awnings",
     }
+    assert set(steps["awnings"]["menu_options"]) == {
+        "add_facade",
+        "add_area",
+        "add_awning",
+    }
+    for step in ("facade_options", "area_options", "awning_options"):
+        assert texts["options"]["step"][step]["title"], step
     assert set(steps["sunshine_source"]["menu_options"]) == {
         "sunshine_pv",
         "sunshine_lux",

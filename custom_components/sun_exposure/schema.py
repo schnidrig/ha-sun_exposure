@@ -46,36 +46,61 @@ import voluptuous as vol
 from homeassistant.const import CONF_ENTITY_ID, CONF_NAME
 import homeassistant.helpers.config_validation as cv
 
+from .awning import EdgePoint, check_edge, check_polygon
 from .const import (
     CONF_ABOVE,
     CONF_ANGLE,
+    CONF_AREAS,
     CONF_AZIMUTH,
     CONF_BELOW,
+    CONF_CORNERS,
+    CONF_COVER,
     CONF_DESCRIPTION,
     CONF_DISTANCE,
+    CONF_EAST,
+    CONF_EDGE,
     CONF_ELEVATION,
+    CONF_FACADE,
     CONF_FALLBACK,
     CONF_GLASS_HEIGHT,
+    CONF_GLASS_WIDTH,
+    CONF_HEIGHT,
     CONF_KIND,
+    CONF_LEVEL,
     CONF_LUX_FACTOR,
     CONF_MIN_DIRECT,
     CONF_MIN_DIRECT_SHARE,
     CONF_MIN_ELEVATION,
+    CONF_MOUNT_HEIGHT,
+    CONF_NORTH,
     CONF_NOTE,
     CONF_OFF_DELAY,
     CONF_OFF_INDEX,
+    CONF_OFFSET,
     CONF_ON_DELAY,
     CONF_ON_INDEX,
     CONF_OPENINGS,
     CONF_ORIENTATION,
+    CONF_ORIGIN,
+    CONF_OUT,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
+    CONF_POSITION,
     CONF_RELATIVE_AZIMUTH,
     CONF_SATURATION,
+    CONF_SETBACK,
     CONF_SILL_HEIGHT,
     CONF_SUNSHINE,
     CONF_TILT,
+    CONF_VALANCE_COVER,
+    CONF_VALANCE_DROP,
+    CONF_VALANCE_HEIGHT,
     CONF_VIEW,
+    CONF_WIDTH,
+    CONF_WINDOWS,
+    KIND_AREA,
+    KIND_AWNING,
+    KIND_FACADE,
     KIND_SUNSHINE,
 )
 from .exposure import SunExposure
@@ -167,6 +192,29 @@ OPENING_SCHEMA = vol.All(
     _require_azimuth,
 )
 
+# A name another entry refers to (a facade, a window, an area)
+NAME = vol.All(cv.string, str.strip, vol.Length(min=1))
+
+# A height above the ground floor's floor (±0.00): negative below it
+LEVEL = vol.All(vol.Coerce(float), vol.Range(-50, 200))
+
+# Metres along or out from a facade
+DISTANCE = vol.All(vol.Coerce(float), vol.Range(-500, 500))
+
+# A window's position on a facade (awnings only): its glass's centre
+# `offset` along the facade, `setback` behind its outer face, and `level`,
+# the floor of its room above ±0.00 (its sill height is above that floor)
+POSITION_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_FACADE): NAME,
+        vol.Required(CONF_OFFSET): DISTANCE,
+        vol.Optional(CONF_SETBACK, default=0.0): vol.All(
+            vol.Coerce(float), vol.Range(0, 3)
+        ),
+        vol.Optional(CONF_LEVEL, default=0.0): LEVEL,
+    }
+)
+
 # The fields of a window, to extend other schemas with (such as the
 # binary_sensor platform schema for YAML).
 WINDOW_FIELDS: dict[vol.Marker, Any] = {
@@ -183,6 +231,9 @@ WINDOW_FIELDS: dict[vol.Marker, Any] = {
     # Optional heights, for the clear-sky open limit
     vol.Optional(CONF_GLASS_HEIGHT): POSITIVE_METRES,
     vol.Optional(CONF_SILL_HEIGHT): METRES,
+    # Optional, only for a window under an awning: where its glass is
+    vol.Optional(CONF_GLASS_WIDTH): POSITIVE_METRES,
+    vol.Optional(CONF_POSITION): vol.Any(None, POSITION_SCHEMA),
 }
 
 HEIGHT_KEYS = (CONF_GLASS_HEIGHT, CONF_SILL_HEIGHT)
@@ -326,3 +377,156 @@ LUX_SCHEMA = vol.All(
 def is_sunshine(config: dict[str, Any]) -> bool:
     """Whether an entry's config is a sunshine detector (else a window)."""
     return config.get(CONF_KIND) == KIND_SUNSHINE
+
+
+# --- Awnings (optional add-on) ---------------------------------------------
+
+
+def is_kind(config: Mapping[str, Any], kind: str) -> bool:
+    """Whether an entry's config is of this kind."""
+    return config.get(CONF_KIND) == kind
+
+
+def is_window(config: Mapping[str, Any]) -> bool:
+    """Whether an entry's config is a window (windows have no kind)."""
+    return CONF_KIND not in config
+
+
+# A facade: one outer wall, its orientation and (optional) where its
+# reference point lies on the ground plan, metres east and north of a point
+# of the user's choice
+FACADE_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_KIND): KIND_FACADE,
+        vol.Required(CONF_NAME): NAME,
+        vol.Required(CONF_ORIENTATION): vol.All(vol.Coerce(float), vol.Range(0, 360)),
+        vol.Optional(CONF_ORIGIN): vol.Any(
+            None,
+            vol.Schema(
+                {
+                    vol.Required(CONF_EAST): DISTANCE,
+                    vol.Required(CONF_NORTH): DISTANCE,
+                }
+            ),
+        ),
+        vol.Optional(CONF_DESCRIPTION): TEXT,
+    }
+)
+
+CORNER_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_OFFSET): DISTANCE,
+        vol.Required(CONF_OUT): DISTANCE,
+    }
+)
+
+
+def _validate_area(area: dict[str, Any]) -> dict[str, Any]:
+    """Check the polygon and the view."""
+    try:
+        check_polygon([(c[CONF_OFFSET], c[CONF_OUT]) for c in area[CONF_CORNERS]])
+        if area.get(CONF_OPENINGS):
+            # Its own view, measured from the facade's orientation; any one
+            # does to check the shape
+            SunExposure({CONF_ORIENTATION: 180, CONF_OPENINGS: area[CONF_OPENINGS]})
+    except ValueError as err:
+        raise vol.Invalid(f"{area[CONF_NAME]}: {err}") from err
+    return area
+
+
+# An area: a polygon on a facade's ground plan, at a height above its level,
+# with an optional view (openings, relative to the facade's orientation)
+AREA_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Required(CONF_KIND): KIND_AREA,
+            vol.Required(CONF_NAME): NAME,
+            vol.Required(CONF_FACADE): NAME,
+            vol.Optional(CONF_LEVEL, default=0.0): LEVEL,
+            vol.Optional(CONF_HEIGHT, default=0.0): vol.All(
+                vol.Coerce(float), vol.Range(0, 10)
+            ),
+            vol.Required(CONF_CORNERS): vol.All(
+                cv.ensure_list, [CORNER_SCHEMA], vol.Length(min=3)
+            ),
+            vol.Optional(CONF_OPENINGS): vol.Any(
+                None, vol.All(cv.ensure_list, [OPENING_SCHEMA], vol.Length(min=2))
+            ),
+            vol.Optional(CONF_DESCRIPTION): TEXT,
+        }
+    ),
+    _validate_area,
+)
+
+EDGE_POINT_SCHEMA = vol.Schema(
+    {
+        vol.Required("position"): vol.All(vol.Coerce(float), vol.Range(0, 100)),
+        vol.Required(CONF_OUT): vol.All(vol.Coerce(float), vol.Range(0, 20)),
+        vol.Required(CONF_HEIGHT): vol.All(vol.Coerce(float), vol.Range(-5, 20)),
+        vol.Optional(CONF_NOTE): TEXT,
+    }
+)
+
+
+def edge_points(awning: Mapping[str, Any]) -> list[EdgePoint]:
+    """An awning's measured edge, for awning.Awning."""
+    return [
+        EdgePoint(float(p["position"]), float(p[CONF_OUT]), float(p[CONF_HEIGHT]))
+        for p in awning[CONF_EDGE]
+    ]
+
+
+def _validate_awning(awning: dict[str, Any]) -> dict[str, Any]:
+    """Check the edge, the valance, and that it has something to shade."""
+    name = awning[CONF_NAME]
+    try:
+        check_edge(
+            sorted(edge_points(awning), key=lambda p: p.position),
+            awning[CONF_MOUNT_HEIGHT],
+            awning[CONF_VALANCE_HEIGHT],
+            awning.get(CONF_VALANCE_DROP) or 0.0,
+        )
+    except ValueError as err:
+        raise vol.Invalid(f"{name}: {err}") from err
+    if awning.get(CONF_VALANCE_COVER) and not awning.get(CONF_VALANCE_DROP):
+        raise vol.Invalid(
+            f"{name}: a motorised valance needs its {CONF_VALANCE_DROP}"
+            " (how far it drops below the fixed edge)"
+        )
+    if not awning.get(CONF_WINDOWS) and not awning.get(CONF_AREAS):
+        raise vol.Invalid(f"{name}: give at least one window or area to shade")
+    return awning
+
+
+# An awning: where it hangs, its size, the measured lower edge of its
+# valance, its covers, and what it shades (windows and areas, by name)
+AWNING_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Required(CONF_KIND): KIND_AWNING,
+            vol.Required(CONF_NAME): NAME,
+            vol.Required(CONF_FACADE): NAME,
+            vol.Required(CONF_OFFSET): DISTANCE,
+            vol.Optional(CONF_LEVEL, default=0.0): LEVEL,
+            vol.Required(CONF_WIDTH): vol.All(vol.Coerce(float), vol.Range(0.1, 50)),
+            vol.Required(CONF_MOUNT_HEIGHT): vol.All(
+                vol.Coerce(float), vol.Range(0.1, 20)
+            ),
+            vol.Optional(CONF_VALANCE_HEIGHT, default=0.0): vol.All(
+                vol.Coerce(float), vol.Range(0, 2)
+            ),
+            vol.Required(CONF_EDGE): vol.All(
+                cv.ensure_list, [EDGE_POINT_SCHEMA], vol.Length(min=1)
+            ),
+            vol.Optional(CONF_COVER): vol.Any(None, "", cv.entity_id),
+            vol.Optional(CONF_VALANCE_COVER): vol.Any(None, "", cv.entity_id),
+            vol.Optional(CONF_VALANCE_DROP): vol.Any(
+                None, vol.All(vol.Coerce(float), vol.Range(0, 5))
+            ),
+            vol.Optional(CONF_WINDOWS, default=list): vol.All(cv.ensure_list, [NAME]),
+            vol.Optional(CONF_AREAS, default=list): vol.All(cv.ensure_list, [NAME]),
+            vol.Optional(CONF_DESCRIPTION): TEXT,
+        }
+    ),
+    _validate_awning,
+)

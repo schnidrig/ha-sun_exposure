@@ -97,6 +97,9 @@ class SunExposureForecast:
         self.hass = hass
         self.exposure = exposure
         self.name = name
+        # Whether an awning lists the window (awning_manager.py): then it has
+        # the "with awning" entities
+        self.under_awning = False
         self.snapshot = Snapshot()
         self._days: dict[date, list[Period]] = {}  # periods per local day
         self._listeners: list[Callable[[], None]] = []

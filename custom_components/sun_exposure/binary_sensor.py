@@ -63,11 +63,19 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 import homeassistant.util.dt as dt_util
 
-from .const import CONF_DESCRIPTION, CONF_ORIENTATION, CONF_SUNSHINE, DOMAIN
+from .awning_entities import AreaSunSensor, BeyondDepthWithAwningSensor, NeededSensor
+from .const import (
+    CONF_DESCRIPTION,
+    CONF_ORIENTATION,
+    CONF_SUNSHINE,
+    DOMAIN,
+    KIND_AREA,
+    KIND_AWNING,
+)
 from .coordinator import SunExposureForecast
 from .entity import source_device, sunshine_device, window_device
 from .forecast import Period
-from .schema import WINDOW_FIELDS, is_sunshine, validate_geometry
+from .schema import WINDOW_FIELDS, is_kind, is_sunshine, validate_geometry
 from .sunshine import Source, SunshineMonitor
 
 _LOGGER = logging.getLogger(__name__)
@@ -146,6 +154,12 @@ async def async_setup_entry(
                 config_subentry_id=source.id,
             )
         return
+    if is_kind(config, KIND_AREA):
+        async_add_entities([AreaSunSensor(entry)])
+        return
+    if is_kind(config, KIND_AWNING):
+        async_add_entities([NeededSensor(entry)])
+        return
     async_add_entities(
         [
             ClearSkySunSensor(config, entry.runtime_data),
@@ -155,6 +169,8 @@ async def async_setup_entry(
             ClearSkySunBeyondDepthSensor(config, entry.runtime_data),
         ]
     )
+    if entry.runtime_data.under_awning:
+        async_add_entities([BeyondDepthWithAwningSensor(entry.runtime_data)])
 
 
 class ClearSkySunBeyondDepthSensor(BinarySensorEntity):

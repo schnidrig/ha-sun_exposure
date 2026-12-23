@@ -71,6 +71,9 @@ about 0.75 m. Then only sun on the desk counts; sun on the floor under the
 desk doesn't. In the picture, the sun may reach 1 m onto the desk, so the
 blind may stay open up to 39 % of the glass.
 
+Behind an awning, *Open limit with awning* counts the awning where it is
+right now: see [Awnings](awnings.md#a-window-under-an-awning).
+
 ## Profile angle: for slatted blinds
 
 With a slatted blind there's more to gain. Once the blind has to come down,

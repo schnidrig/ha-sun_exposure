@@ -201,6 +201,8 @@ uv run tools/window_from_map.py tools/house_example.yaml --out my-windows
 format. For windows in a wall the script also writes the
 [heights](describing-a-window.md#heights-optional): the glass and sill height from the
 plans, and the distance of each edge from above that the own building makes
-(balconies, the roof's edge). Add `room_floor` for windows upstairs. The windows take the worst case over the whole glass. As with any
+(balconies, the roof's edge). Add `room_floor` for windows upstairs. For
+[awnings](awnings-measuring.md) it also writes where each window is (its
+`position` and `glass_width`), and `facades.yaml` with a facade per wall. The windows take the worst case over the whole glass. As with any
 measurement, compare their previews with the real view: trees grow, and the
 lidar doesn't know what's under a roof.

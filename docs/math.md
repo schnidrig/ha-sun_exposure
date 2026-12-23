@@ -187,3 +187,61 @@ room, measured on the floor. With the sun straight out:
 `SunExposure.open_limit` in `exposure.py` computes it, and
 `_check_edges_above_glass` rejects an edge with a distance that would lie
 below the top of the glass.
+
+## Awnings
+
+Only for [awnings](awnings.md); `awning.py` computes it, without Home
+Assistant.
+
+**One frame.** Everything is placed in metres: x east, y north, z up from the
+ground floor's floor (±0.00). A facade with orientation θ has its *right*
+direction $(\cos\theta, -\sin\theta)$ and its *out* direction
+$(\sin\theta, \cos\theta)$; a point at `offset`, `out` and height z is its
+reference point (its origin, if it has one) plus offset · right + out · out.
+The sun's direction is $(\sin a \cos\varepsilon, \cos a \cos\varepsilon,
+\sin\varepsilon)$ for azimuth a and elevation ε.
+
+**The awning at a position p** is two flat rectangles across its width: the
+valance, from its lower edge (the measured table, linear between the points,
+plus the motorised valance's drop) up by `valance_height` to the top of the
+bar; and the fabric, from the cassette at `mount_height` on the wall to the top
+of the bar. The fabric's sag between them is ignored. A point is in its shade
+if the ray from the point towards the sun crosses one of them.
+
+**Which points count.** A window is sampled on a grid of 12 × 12 points on
+the glass, edges included; an area on about 200 points inside its polygon. A
+window's point counts only if the sun reaches it past the window's own view
+(its openings) and it lies in the band of the glass its open limit would have
+to cover: from the higher of the sill and $h_\text{allowed}$ up to the top of
+the lit glass ([above](#clear-sky-open-limit)). So a window that its balcony
+already keeps within its depth asks nothing of the awning. An area's point
+counts if the sun is in the area's openings.
+
+**The least extension for a point** is found by bisection on p from 0 to
+100 %, 9 steps, rounded up to 0.1 %: shading only grows as the awning
+extends, which is why the measured edge must never rise. With a motorised
+valance, *Arms first* bisects on p with the valance up, and if 100 % isn't
+enough, on the drop at 100 %; *Valance first* bisects on p with the valance
+down.
+
+**Shared targets.** Each point goes to the awning that shades it with the
+least extension (none: the point can't be shaded). Of a target's n points,
+the $\lceil \text{required} \cdot n \rceil$ cheapest are chosen, and each
+awning extends to the largest need among its chosen points. If a chosen point
+can't be shaded at all, the awnings that can help go fully out and the
+target is marked as not enough.
+
+**The open limit with an awning.** At 5 columns across the glass, bisection
+on the height finds the highest point the awnings at their current positions
+leave lit; the highest of the columns (the worst case) replaces the top of
+the lit glass, and the open limit is computed as before.
+
+**A check by hand.** Sun straight out, a point on the wall at height h, an
+edge that starts at 2.4 m and goes down 0.4 m over 3 m out at full extension:
+at position p it's $0.03p$ m out and $2.4 - 0.004p$ m high. Seen from the
+point it is $0.03p \tan\varepsilon$ above it, so the point is in the shade
+from
+
+$$p = \frac{2.4 - h}{0.004 + 0.03 \tan\varepsilon}$$
+
+on; the tests compare the bisection against it.

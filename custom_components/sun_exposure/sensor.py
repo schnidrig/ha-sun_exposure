@@ -83,11 +83,19 @@ from homeassistant.helpers.event import (
 )
 import homeassistant.util.dt as dt_util
 
-from .const import CONF_SUNSHINE, DOMAIN, SOURCE_LUX, SOURCE_PV
+from .awning_entities import AreaShadeSensor, OpenLimitWithAwningSensor, awning_sensors
+from .const import (
+    CONF_SUNSHINE,
+    DOMAIN,
+    KIND_AREA,
+    KIND_AWNING,
+    SOURCE_LUX,
+    SOURCE_PV,
+)
 from .coordinator import Snapshot, SunExposureForecast
 from .entity import source_device, sunshine_device, window_device
 from .forecast import Change, Period, sunshine_within
-from .schema import is_sunshine
+from .schema import is_kind, is_sunshine
 from .sunshine import Source, SunshineMonitor
 
 _LOGGER = logging.getLogger(__name__)
@@ -252,7 +260,14 @@ async def async_setup_entry(
                 config_subentry_id=source.id,
             )
         return
-    sunshine = {**entry.data, **entry.options}.get(CONF_SUNSHINE) or None
+    config = {**entry.data, **entry.options}
+    if is_kind(config, KIND_AREA):
+        async_add_entities([AreaShadeSensor(entry)])
+        return
+    if is_kind(config, KIND_AWNING):
+        async_add_entities(awning_sensors(entry))
+        return
+    sunshine = config.get(CONF_SUNSHINE) or None
     async_add_entities(
         [
             *(
@@ -264,6 +279,8 @@ async def async_setup_entry(
             OpenLimitSensor(entry.runtime_data),
         ]
     )
+    if entry.runtime_data.under_awning:
+        async_add_entities([OpenLimitWithAwningSensor(entry.runtime_data)])
 
 
 class _FollowsNow(SensorEntity):
