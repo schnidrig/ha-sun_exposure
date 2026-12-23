@@ -25,6 +25,9 @@ A window under an awning (on the window's device):
 - Open limit with awning (sensor, %, live): the open limit with its awnings
   where they are now
 - Sun beyond depth with awning (binary sensor): that open limit is below 100
+- Sun allowed on the glass (number, %): how much of the glass width may get
+  sun beyond the depth, ignored by both the open limit with awning and the
+  clear-sky extension (a strip through the gap between two awnings)
 """
 
 from __future__ import annotations
@@ -54,6 +57,7 @@ from .const import (
     DOMAIN,
     SETTING_ACTIVE,
     SETTING_REQUIRED_SHADE,
+    SETTING_SUN_ALLOWED,
     SETTING_VALANCE_STRATEGY,
 )
 from .coordinator import SunExposureForecast
@@ -435,7 +439,11 @@ class _WindowWithAwning(_Follows):
 
     domain: str
 
-    def __init__(self, forecast: SunExposureForecast, key: str) -> None:
+    def __init__(
+        self, forecast: SunExposureForecast, key: str, suffix: str | None = None
+    ) -> None:
+        """suffix: the end of the entity ID, if not the key (as its name
+        gives it)."""
         super().__init__(get_manager(forecast.hass))
         self.forecast = forecast
         self._attr_device_info = window_device(forecast.name)
@@ -447,7 +455,7 @@ class _WindowWithAwning(_Follows):
         )
         if open_limit and open_limit.endswith("_clear_sky_open_limit"):
             base = open_limit.split(".", 1)[1].removesuffix("_clear_sky_open_limit")
-            self.entity_id = f"{self.domain}.{base}_{key}"
+            self.entity_id = f"{self.domain}.{base}_{suffix or key}"
 
     @property
     def available(self) -> bool:
@@ -523,3 +531,46 @@ class BeyondDepthWithAwningSensor(_WindowWithAwning, BinarySensorEntity):
         """On while the blind has to come down despite the awnings."""
         value = self._open_limit()
         return None if value is None else value < 100
+
+
+class SunAllowedNumber(_WindowWithAwning, NumberEntity):
+    """Sun allowed on the glass: the share of the glass width that may get
+    sun beyond the depth without asking for shade, %. Kept in the window's
+    options."""
+
+    domain = "number"
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_min_value = 0
+    _attr_native_max_value = 50
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        """Initialize for a window's entry."""
+        super().__init__(
+            entry.runtime_data, SETTING_SUN_ALLOWED, "sun_allowed_on_the_glass"
+        )
+        self.entry = entry
+
+    def _snapshot(self) -> Any:
+        return self.native_value
+
+    @property
+    def available(self) -> bool:
+        """Always: it's a setting."""
+        return True
+
+    @property
+    def native_value(self) -> float:
+        """The setting, from the entry's options."""
+        return float(self.entry.options.get(SETTING_SUN_ALLOWED, 0))
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Change it; the open limit with awning and the awnings follow at once."""
+        self.hass.config_entries.async_update_entry(
+            self.entry, options={**self.entry.options, SETTING_SUN_ALLOWED: value}
+        )
+        self.manager.set_window(self.forecast.name, allowed=value)
+        self.async_write_ha_state()

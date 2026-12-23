@@ -74,9 +74,20 @@ the awning's settings):
 |---|---|
 | *Open limit with awning* | The open limit, with the awning where it is now. When the awning is in, the same as *Clear-sky open limit*. Its attributes name the window's awnings and their covers. |
 | *Sun beyond depth with awning* | On while that open limit is below 100. Disabled by default. |
+| *Sun allowed on the glass* | How much of the glass width may get sun beyond the depth without asking for shade (%). Default 0. See below. |
 
 An awning whose position isn't known counts as in: the blind then shades on
 its own.
+
+**Small patches of sun.** By default, any sun on the glass beyond the depth
+counts, even a narrow strip: through the gap between two awnings, or past
+the end of one. Then the blind comes down as if there were no awning, and
+the awnings go fully out. *Sun allowed on the glass* lets such a strip be:
+with 15 %, sun on up to 15 % of the glass width is ignored, both by *Open
+limit with awning* and by the awnings' *Clear-sky extension*. A 10 cm gap
+with sun from the side makes a strip of 15 to 30 cm on the glass, which is
+10 to 15 % of a 2 m wide window. For an area, set its *Required shade*
+below 100 % instead.
 
 ## An area's entities
 
@@ -174,6 +185,10 @@ A window or an area under two awnings is shared: each part of it goes to the
 awning that can shade it with the least extension, and each awning extends
 just enough for its parts. Neither extends further than it would alone. Just
 add the window or area to both awnings.
+
+Two awnings side by side leave a gap between them. To keep the strip of sun
+through it from bringing the blind down, see
+[small patches of sun](#a-window-under-an-awning).
 
 ## When something doesn't fit
 

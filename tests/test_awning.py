@@ -366,6 +366,54 @@ def test_lit_top_takes_the_worst_column():
     assert top > straight
 
 
+def _gap(allowed: float = 0.0):
+    """A window behind two awnings with a 20 cm gap in front of its middle."""
+    target = window()
+    target.allow(allowed)
+    left = awning(offset=-1.1, width=2.0, name="Left")
+    right = awning(offset=1.1, width=2.0, name="Right")
+    return shade([left, right], [target], {"Left": ["Window"], "Right": ["Window"]})
+
+
+def test_a_gap_between_awnings_lights_a_strip():
+    """Without a tolerance, the strip of sun through the gap lets the sun
+    to the top of the glass, and the awnings can't shade the window
+    enough: both go fully out."""
+    calc = _gap()
+    out = {"Left": (100, 0), "Right": (100, 0)}
+    assert calc.lit_top("Window", 180, 40, out) == pytest.approx(
+        calc.targets["Window"].glass
+    )
+    result = calc.clear_sky(180, 40)
+    assert result.targets["Window"].insufficient
+    assert result.awnings["Left"].extension == 100
+    assert result.awnings["Right"].extension == 100
+
+
+def test_sun_allowed_on_the_glass_ignores_the_gap():
+    """With 20 % allowed, the strip is ignored: the lit glass ends where the
+    awnings' shadow does, and they extend only as far as needed."""
+    calc = _gap(0.2)
+    out = {"Left": (100, 0), "Right": (100, 0)}
+    single = shade([awning()], [window()], {"Awning": ["Window"]})
+    assert calc.lit_top("Window", 180, 40, out) == pytest.approx(
+        single.lit_top("Window", 180, 40, {"Awning": (100, 0)}), abs=0.02
+    )
+    result = calc.clear_sky(180, 40)
+    assert not result.targets["Window"].insufficient
+    assert 0 < result.awnings["Left"].extension < 100
+    assert 0 < result.awnings["Right"].extension < 100
+
+
+def test_sun_allowed_is_a_share_of_the_width():
+    """Less allowed than the strip is wide (2 of 12 columns): still lit."""
+    calc = _gap(0.1)
+    out = {"Left": (100, 0), "Right": (100, 0)}
+    assert calc.lit_top("Window", 180, 40, out) == pytest.approx(
+        calc.targets["Window"].glass
+    )
+
+
 def test_open_limit_with_awning():
     target = window(depth=1.0)
     calc = shade([awning()], [target], {"Awning": ["Window"]})

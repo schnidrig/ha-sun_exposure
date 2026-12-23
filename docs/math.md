@@ -226,15 +226,21 @@ down.
 
 **Shared targets.** Each point goes to the awning that shades it with the
 least extension (none: the point can't be shaded). Of a target's n points,
-the $\lceil \text{required} \cdot n \rceil$ cheapest are chosen, and each
+the $\lceil \text{required} \cdot n \rceil$ cheapest are chosen (for an
+area its *Required shade*, for a window 100 % less its *Sun allowed on the
+glass*; points no awning can shade come last), and each
 awning extends to the largest need among its chosen points. If a chosen point
 can't be shaded at all, the awnings that can help go fully out and the
 target is marked as not enough.
 
-**The open limit with an awning.** At 5 columns across the glass, bisection
-on the height finds the highest point the awnings at their current positions
-leave lit; the highest of the columns (the worst case) replaces the top of
-the lit glass, and the open limit is computed as before.
+**The open limit with an awning.** At 12 columns across the glass, each
+standing for a twelfth of its width, bisection on the height finds the
+highest point the awnings at their current positions leave lit. The columns
+are sorted from the highest down; the first $\lfloor a \cdot 12 \rfloor$
+are left out, for *Sun allowed on the glass* a, and the next (with a = 0
+the highest, the worst case) replaces the top of the lit glass. The open
+limit is computed as before. A strip narrower than a column may fall
+between two and not be seen at all.
 
 **The calendar.** *Clear-sky awning needed* holds while the clear-sky
 extension, with every area active, is above 0. It's sampled every 10

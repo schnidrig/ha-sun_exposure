@@ -14,6 +14,9 @@ and editing the window keeps them. async_setup_entry reads them
 (room_settings) before the forecast starts, so the entities that follow the
 sun never show a state computed without them. Changing one doesn't reload
 the window: the open limit is recomputed at once.
+
+A window under an awning has a third, *Sun allowed on the glass*
+(awning_entities.py).
 """
 
 from __future__ import annotations
@@ -32,7 +35,7 @@ from homeassistant.const import EntityCategory, UnitOfLength
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .awning_entities import RequiredShadeNumber
+from .awning_entities import RequiredShadeNumber, SunAllowedNumber
 from .awning_manager import existing_manager
 from .const import KIND_AREA, SETTING_DEPTH, SETTING_MEASURING_HEIGHT
 from .coordinator import SunExposureForecast
@@ -76,6 +79,8 @@ async def async_setup_entry(
         async_add_entities([RequiredShadeNumber(entry)])
         return
     async_add_entities(RoomNumber(entry, description) for description in DESCRIPTIONS)
+    if entry.runtime_data.under_awning:
+        async_add_entities([SunAllowedNumber(entry)])
 
 
 class RoomNumber(NumberEntity):

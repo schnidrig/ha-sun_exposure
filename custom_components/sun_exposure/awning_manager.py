@@ -91,6 +91,7 @@ from .const import (
     KIND_FACADE,
     SETTING_ACTIVE,
     SETTING_REQUIRED_SHADE,
+    SETTING_SUN_ALLOWED,
     SETTING_VALANCE_STRATEGY,
 )
 from .coordinator import SunExposureForecast, sun_position
@@ -319,6 +320,15 @@ class AwningManager:
     def set_strategy(self, name: str, strategy: str) -> None:
         """Change an awning's valance strategy; recompute."""
         self.strategies[name] = strategy
+        self.version += 1
+        self.request()
+
+    @callback
+    def set_window(self, name: str, *, allowed: float) -> None:
+        """Change a window's Sun allowed on the glass (%); recompute."""
+        target = self.shade.targets.get(name) if self.shade else None
+        if isinstance(target, WindowTarget):
+            target.allow(allowed / 100)
         self.version += 1
         self.request()
 
@@ -567,6 +577,7 @@ def _window_of(
         setback=float(position.get(CONF_SETBACK) or 0.0),
         level=float(position.get(CONF_LEVEL) or 0.0),
         glass_width=float(config[CONF_GLASS_WIDTH]),
+        allowed=float(config.get(SETTING_SUN_ALLOWED) or 0.0) / 100,
     )
 
 

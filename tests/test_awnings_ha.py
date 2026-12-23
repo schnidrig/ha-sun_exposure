@@ -545,3 +545,26 @@ async def test_pictures_of_an_awning_and_an_area(
     await hass.async_block_till_done()
     body = await (await client.get("/api/image_proxy/image.terrace_preview")).text()
     assert "out 100 %" in body
+
+
+async def test_sun_allowed_on_the_glass(hass: HomeAssistant) -> None:
+    """Only a window under an awning has the setting; it's kept, and the
+    awnings follow at once."""
+    _cover(hass, 0)
+    entries = await _setup(hass, FACADE, DOOR, {**TABLE, "name": "Bench"}, AWNING)
+    number = "number.terrace_door_sun_allowed_on_the_glass"
+    assert hass.states.get(number).state == "0.0"
+    manager = hass.data[DOMAIN][MANAGER]
+    version = manager.version
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": number, "value": 15}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert entries[1].options["sun_allowed"] == 15
+    assert manager.shade.targets["Terrace Door"].required == pytest.approx(0.85)
+    assert manager.version > version
+
+
+async def test_no_sun_allowed_without_an_awning(hass: HomeAssistant) -> None:
+    await _setup(hass, DOOR)
+    assert hass.states.get("number.terrace_door_sun_allowed_on_the_glass") is None

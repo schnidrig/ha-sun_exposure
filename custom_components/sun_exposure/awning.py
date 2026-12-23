@@ -74,8 +74,8 @@ WINDOW_ROWS = 12
 AREA_POINTS = 200
 
 # Columns across the glass, as fractions of its width, for the top of the lit
-# glass (the edges a little inside)
-LIT_TOP_COLUMNS = (0.02, 0.25, 0.5, 0.75, 0.98)
+# glass (the edges a little inside); each stands for 1/12 of the width
+LIT_TOP_COLUMNS = tuple(0.02 + 0.96 * i / 11 for i in range(12))
 
 # (extension %, valance drop %)
 type Need = tuple[float, float]
@@ -334,7 +334,9 @@ class WindowTarget(Target):
     Needs the window's heights (glass, sill) and glass_width. Only the part
     of the glass that lets the sun in beyond the window's depth needs shade
     (SunExposure.shade_band), so the window's own openings, balcony and
-    depth all count. All of it is required.
+    depth all count. All of it is required, less the share `allowed` (0..1,
+    Sun allowed on the glass): a narrow strip of sun, through the gap
+    between two awnings say, is ignored up to that share.
     """
 
     def __init__(
@@ -347,6 +349,7 @@ class WindowTarget(Target):
         setback: float,
         level: float,
         glass_width: float,
+        allowed: float = 0.0,
     ) -> None:
         """Place the glass and its sample points."""
         heights = exposure.heights
@@ -360,6 +363,7 @@ class WindowTarget(Target):
         self.facade = facade
         self.level = level
         self.glass_width = glass_width
+        self.allow(allowed)
         r = right(exposure.orientation)  # the glass follows the window
         self._along: Vector = (r[0], r[1], 0.0)
         self._centre = facade.point(offset, -setback, 0.0)
@@ -375,6 +379,11 @@ class WindowTarget(Target):
             for i in range(WINDOW_COLUMNS)
             for j in range(WINDOW_ROWS)
         ]
+
+    def allow(self, allowed: float) -> None:
+        """Set the share of the glass that may get sun (0..1)."""
+        self.allowed = min(max(allowed, 0.0), 1.0)
+        self.required = 1.0 - self.allowed
 
     def at(self, across: float, up: float) -> Vector:
         """A point of the glass: `across` its width (0 left, 1 right, looking
@@ -727,7 +736,8 @@ class AwningShade:
     ) -> float | None:
         """The top of the glass the window's awnings leave lit now (metres
         above the bottom of the glass), in the worst column across the
-        glass; None if it has no awnings or the sun is down."""
+        glass, leaving out the worst columns up to the window's allowed
+        share of its width; None if it has no awnings or the sun is down."""
         target = self.targets.get(window)
         if not isinstance(target, WindowTarget) or elevation <= 0:
             return None
@@ -738,11 +748,13 @@ class AwningShade:
         def shaded(across: float, up: float) -> bool:
             return self._shaded(window, target.at(across, up), sun, positions)
 
-        top = 0.0
+        tops: list[float] = []
         for across in LIT_TOP_COLUMNS:
             if not shaded(across, target.glass):
-                return target.glass
+                tops.append(target.glass)
+                continue
             if shaded(across, 0.0):
+                tops.append(0.0)
                 continue
             low, high = 0.0, target.glass
             for _ in range(_HEIGHT_STEPS):
@@ -751,8 +763,10 @@ class AwningShade:
                     high = middle
                 else:
                     low = middle
-            top = max(top, high)
-        return top
+            tops.append(high)
+        tops.sort(reverse=True)
+        skip = math.floor(target.allowed * len(tops) + 1e-9)
+        return tops[min(skip, len(tops) - 1)]
 
 
 def check_layout(awning: Awning, target: Target) -> None:

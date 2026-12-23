@@ -60,7 +60,11 @@ CONF_SATURATION = "saturation"  # light sensor, lx
 # that's measured (0: the floor), in metres
 SETTING_DEPTH = "depth"
 SETTING_MEASURING_HEIGHT = "measuring_height"
-ROOM_SETTINGS = (SETTING_DEPTH, SETTING_MEASURING_HEIGHT)
+# %, a window under an awning: how much of the glass width may get sun
+# beyond the depth without asking for shade (awning_entities.py)
+SETTING_SUN_ALLOWED = "sun_allowed"
+# The window device's settings, kept when the window is edited
+ROOM_SETTINGS = (SETTING_DEPTH, SETTING_MEASURING_HEIGHT, SETTING_SUN_ALLOWED)
 
 # Window: the binary sensor that says whether the sun is actually shining
 CONF_SUNSHINE = "sunshine"

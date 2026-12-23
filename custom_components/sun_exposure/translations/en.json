@@ -860,6 +860,9 @@
       },
       "required_shade": {
         "name": "Required shade"
+      },
+      "sun_allowed": {
+        "name": "Sun allowed on the glass"
       }
     },
     "binary_sensor": {
