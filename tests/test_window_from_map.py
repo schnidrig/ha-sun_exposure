@@ -612,6 +612,34 @@ def test_volume_beside_the_ray_parallel_to_an_axis() -> None:
     assert np.all(np.isfinite(low))
 
 
+def test_volume_overhead_blocks_an_eye_under_it() -> None:
+    """A table under a patio roof (underside 2.5 m): the roof blocks the sky
+    above it, from the edge it looks out under."""
+    b = _house()
+    b.volumes.append(
+        wfm.place_volume(
+            b,
+            {
+                "facing": 180,
+                "along": [3.0, 6.0],
+                "out": [0, 3.0],
+                "bottom": 2.5,
+                "top": 2.8,
+            },
+        )
+    )
+    vol = b.volumes[0]
+    pu, pv = (vol.u0 + vol.u1) / 2, (vol.v0 + vol.v1) / 2  # its middle
+    az = np.array([180.0, 90.0])
+    ((low, high),) = b.solid(pu, pv, 0.75, az)
+    # straight out: 1.5 m to the roof's edge, 1.75 m below it
+    assert low[0] == pytest.approx(math.degrees(math.atan2(1.75, 1.5)), abs=1.0)
+    assert high[0] == pytest.approx(90.0)
+    # an eye in the roof itself still sees nothing of it
+    ((low, high),) = b.solid(pu, pv, 2.6, az)
+    assert np.all(low > high)
+
+
 def test_position_and_facade_for_awnings() -> None:
     """A wall window's position in its facade's frame (docs/awnings-measuring.md),
     and one facade per wall, its origin the wall's centre."""

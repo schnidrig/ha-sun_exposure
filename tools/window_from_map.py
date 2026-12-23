@@ -539,7 +539,8 @@ class Building:
     def solid(self, pu, pv, z, azimuths) -> list[tuple[np.ndarray, np.ndarray]]:
         """What each volume blocks, per azimuth: the elevations from `a` to
         `b` (a > b where the ray misses it). Sampled along the ray every
-        VOLUME_STEP; a volume the eye is in blocks nothing.
+        VOLUME_STEP; a volume the eye is in blocks nothing (an eye under
+        or over it is not in it).
         """
         rad = np.radians(np.asarray(azimuths, dtype=float) - self.axis)
         du, dv = np.cos(rad), np.sin(rad)
@@ -558,7 +559,12 @@ class Building:
                 tb = np.where(parallel, np.inf, tb)
                 t_in = np.maximum(t_in, np.minimum(ta, tb))
                 t_out = np.minimum(t_out, np.maximum(ta, tb))
-            hit = (t_out > t_in) & (t_in > 0)
+            # an eye above or below it, within its outline (a table under a
+            # patio roof), sees it from where it stands
+            outline = vol.u0 <= pu <= vol.u1 and vol.v0 <= pv <= vol.v1
+            here = vol.along(np.array(pu), np.array(pv))
+            apart = outline and not (vol.bottom(here) <= z <= vol.top(here))
+            hit = (t_out > t_in) & ((t_in > 0) | apart)
             a = np.full(len(rad), np.inf)
             b = np.full(len(rad), -np.inf)
             if hit.any():
@@ -573,6 +579,11 @@ class Building:
                 high = np.degrees(np.arctan2(vol.top(s) - z, t))
                 a = np.where(hit, np.where(inside, low, np.inf).min(axis=1), a)
                 b = np.where(hit, np.where(inside, high, -np.inf).max(axis=1), b)
+                if apart:  # straight up (or down) it's there too
+                    if z < vol.bottom(here):
+                        b = np.where(hit, 90.0, b)
+                    else:
+                        a = np.where(hit, -90.0, a)
             out.append((a, b))
         return out
 
