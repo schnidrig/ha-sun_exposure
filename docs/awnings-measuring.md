@@ -22,6 +22,8 @@ ground floor, ±0.00 on building plans. Each thing has a `level` above it:
   −0.15. The awning's own heights are then measured from that ground, as
   you would with a tape outside.
 
+![From above, the example: the south wall at the bottom, its outer face with the reference point in its middle, and two arrows from it: offset to the right along the wall, out away from it. In the wall, set back a little, the glass of the living room window (offset −1.2, glass 1.6) and of the kitchen door (offset 1.4, glass 1), and a dimension from the reference point to the middle of the living room glass, offset −1.2. In front, the awning Terrace, offset 0, 5 m wide, 3.2 m out at 100 %, and under it the table with its corners at (−1, 1.2), (1, 1.2), (1, 2.2) and (−1, 2.2), its near side 1.2 m out.](awning-plan.svg)
+
 ## Where a window is
 
 In the window's options, *Position*:
@@ -60,6 +62,8 @@ point to the middle of the glass.
 The arms and the fabric sag under their own weight, more the further the
 awning extends. So instead of a pitch and a length, measure where the lower
 edge of the valance is:
+
+![From the side, the example awning: the room on the left with the floor at ±0.00, the wall with the living room glass, the terrace outside at −0.15. The cassette on the wall, 2.7 above the terrace (mount_height). The fabric slopes down to the front bar, with the valance hanging from it, 0.25 high (valance_height). The valance's lower edge is marked fully out, 3.2 out from the wall and 2.05 above the terrace, and dashed at 50 %, 1.6 out and 2.3 high: it drops more than a straight line would.](awning-edge.svg)
 
 1. Extend the awning fully, on a calm day.
 2. Measure how far out the lower edge is from the wall's outer face, and how

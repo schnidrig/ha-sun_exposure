@@ -17,7 +17,7 @@ The docs are the spec. Where docs and code disagree, ask which one is meant.
 | `docs/math.md`: profile angle, inclined lines, great circles, awnings | `exposure.py`, `awning.py` |
 | `docs/awnings.md` (optional add-on): facades, areas, awnings, their entities, valance strategy, calendars and pictures | `awning.py`, `awning_manager.py`, `awning_entities.py`, `awning_forecast.py`, `awning_preview.py`, `config_flow_awnings.py`, `switch.py`, `select.py`, `calendar.py`, `image.py`, `frontend/sun-exposure-awning-card.js` |
 | `docs/awnings-measuring.md`: the height zero, positions, the valance's edge, areas | `placement.py`, `schema.py`, `tools/window_from_map.py` |
-| `docs/development.md` | tests, `docs/make_figures.py` |
+| `docs/development.md` | tests, `docs/make_figures.py`, `docs/awning_figures.py` |
 
 ## Keep in sync
 

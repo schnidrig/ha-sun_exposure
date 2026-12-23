@@ -89,6 +89,13 @@ with sun from the side makes a strip of 15 to 30 cm on the glass, which is
 10 to 15 % of a 2 m wide window. For an area, set its *Required shade*
 below 100 % instead.
 
+![The glass of a window 2 m wide behind two awnings with a 20 cm gap, both fully out, the sun high in the south. Most of the glass is grey, in the awnings' shade. A slanted amber strip a little left of the middle is lit from the top of the glass to the bottom: through the gap in the fabric at the top, and through the gap in the valances lower down. Twelve dotted lines across the glass mark the columns; the one in the strip is red, left out. A dashed line at the top of the glass is the top of the lit glass with 0 % allowed; a red dashed line lower down is the one with 10 % allowed, where the next column decides.](awning-gap.svg)
+
+With 0 %, the column in the strip decides: lit to the top of the glass, the
+blind comes down fully. With 10 %, that column is left out and the next one
+decides. Sun Exposure looks at 12 columns across the glass, so 10 % leaves
+out one of them.
+
 ## An area's entities
 
 | Entity | |
@@ -140,6 +147,8 @@ can be missed.
   and areas at their heights, the awning now and at the clear-sky
   extension, and its shadow. Sun from the side is drawn by its profile
   angle, as in [Shading](shading.md).
+
+![The preview of the example awning Terrace on 21 June at 12:00, out 60 %, clear sky 86 %. From above: the wall at the bottom with the glass of the living room window and the kitchen door in blue, the awning 60 % out as a filled rectangle, a dashed outline further out where the clear-sky extension of 86 % would put it, the table in green with orange dots where the sun reaches it, on its far side beyond the awning, and an arrow from the sun, high in the south. From the side: a cut through the middle, the wall, the glass, the table top, the awning sloping down from the cassette to its valance, the dashed outline at 86 %, and its shadow in grey reaching down to the terrace in front of the table's near edge.](awning-preview.svg)
 
 It shows this awning's shade only; a window or area under two awnings also
 gets the other's. Like the windows' previews, it's drawn again every 10

@@ -85,3 +85,69 @@ LIVING_ROOM_RELATIVE = {
         {"relative_azimuth": 60},
     ],
 }
+
+# --- The awnings example (docs/awnings.md, "In YAML"; the figures) ----------
+# Apart from the window example above, so that its figures don't change: a
+# terrace in front of a south wall, a step below the floor, with an awning
+# 5 m wide over the living room window and the kitchen door, and a table.
+
+TERRACE_FACADE = {
+    "kind": "facade",
+    "name": "South",
+    "orientation": 180,
+    "description": "Offsets from the middle of the wall.",
+}
+
+# The living room window under the awning: plain walls to both sides (its
+# view of the example above would hide the summer sun behind the balcony)
+TERRACE_LIVING_ROOM = {
+    "name": "Living Room",
+    "orientation": 180,
+    "glass_height": 1.7,
+    "sill_height": 0.5,
+    "openings": [{"azimuth": 90}, {"azimuth": 270}],
+    "position": {"facade": "South", "offset": -1.2, "setback": 0.15, "level": 0},
+    "glass_width": 1.6,
+}
+
+TERRACE_KITCHEN = {
+    "name": "Kitchen",
+    "orientation": 180,
+    "glass_height": 2.1,
+    "sill_height": 0.0,
+    "openings": [{"azimuth": 90}, {"azimuth": 270}],
+    "position": {"facade": "South", "offset": 1.4, "setback": 0.15, "level": 0},
+    "glass_width": 1.0,
+}
+
+TERRACE_TABLE = {
+    "kind": "area",
+    "name": "Table",
+    "facade": "South",
+    "level": -0.15,
+    "height": 0.75,
+    "corners": [
+        {"offset": -1.0, "out": 1.2},
+        {"offset": 1.0, "out": 1.2},
+        {"offset": 1.0, "out": 2.2},
+        {"offset": -1.0, "out": 2.2},
+    ],
+}
+
+TERRACE_AWNING = {
+    "kind": "awning",
+    "name": "Terrace",
+    "facade": "South",
+    "offset": 0,
+    "level": -0.15,
+    "width": 5.0,
+    "mount_height": 2.7,
+    "valance_height": 0.25,
+    "edge": [
+        {"position": 50, "out": 1.6, "height": 2.3},
+        {"position": 100, "out": 3.2, "height": 2.05},
+    ],
+    "cover": "cover.terrace_awning",
+    "windows": ["Living Room", "Kitchen"],
+    "areas": ["Table"],
+}

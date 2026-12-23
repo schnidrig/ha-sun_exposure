@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" width="900" height="500" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+<title>What to measure for an awning</title>
+<style>
+.bg{fill:#ffffff}.fg{fill:#1f2328}.muted{fill:#59636e}
+.sect{stroke:#59636e;stroke-width:1.5;stroke-dasharray:6 4}
+.badge{fill:#8c6a4f}.badget{fill:#ffffff;font-weight:700;font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+@media (prefers-color-scheme: dark){
+  .bg{fill:#0d1117}.fg{fill:#e6edf3}.muted{fill:#9198a1}
+  .sect{stroke:#9198a1}
+  .badge{fill:#c69c72}.badget{fill:#0d1117}
+}
+
+.room{fill:#eff2f5}.wall{fill:#818b98}.ground{stroke:#818b98;stroke-width:2}
+.glass{stroke:#0969da;stroke-width:4;stroke-linecap:round}.glasst{fill:#0969da}
+.aw{fill:#f2b866;fill-opacity:.35;stroke:#9a6416;stroke-width:2}
+.awline{stroke:#9a6416;stroke-width:3;fill:none;stroke-linecap:round}
+.awhalf{stroke:#9a6416;stroke-width:2;fill:none;stroke-dasharray:6 4}
+.awt{fill:#9a6416}
+.area{fill:#a8c49a;fill-opacity:.5;stroke:#4c7a43;stroke-width:1.5}.areat{fill:#4c7a43}
+.edge{fill:#e8590c}
+.ext{stroke:#59636e;stroke-width:1;stroke-dasharray:2 3}
+.dim{stroke:#1f2328;stroke-width:1.2;fill:none}
+.dimt{fill:#1f2328;font-weight:600}
+.axis{stroke:#1f2328;stroke-width:1.5;fill:none}.axish{fill:#1f2328}
+.lit{fill:#f59e0b;fill-opacity:.75}.shaded{fill:#818b98;fill-opacity:.35}
+.frame{fill:none;stroke:#1f2328;stroke-width:2}
+.col{stroke:#1f2328;stroke-width:1;stroke-dasharray:2 3}
+.colout{stroke:#cf222e;stroke-width:2}
+.top{stroke:#cf222e;stroke-width:2;stroke-dasharray:6 4}
+.topt{fill:#cf222e;font-weight:600}
+.top0{stroke:#1f2328;stroke-width:2;stroke-dasharray:6 4}
+@media (prefers-color-scheme: dark){
+  .room{fill:#151b23}.wall{fill:#656c76}.ground{stroke:#656c76}
+  .glass{stroke:#4493f8}.glasst{fill:#4493f8}
+  .aw{fill:#b7791f;stroke:#f2b866}.awline,.awhalf{stroke:#f2b866}.awt{fill:#f2b866}
+  .area{fill:#2f5e2b;stroke:#6fa864}.areat{fill:#6fa864}
+  .edge{fill:#ff8c42}.ext{stroke:#9198a1}
+  .dim{stroke:#e6edf3}.dimt{fill:#e6edf3}
+  .axis{stroke:#e6edf3}.axish{fill:#e6edf3}
+  .frame{stroke:#e6edf3}.col{stroke:#e6edf3}.top0{stroke:#e6edf3}
+  .colout,.top{stroke:#ff7b72}.topt{fill:#ff7b72}
+}
+</style>
+<rect class="bg" width="900" height="500"/>
+<rect class="room" x="150.0" y="70.0" width="89.6" height="330.4"/>
+<rect class="wall" x="239.6" y="70.0" width="33.6" height="274.4"/>
+<rect class="wall" x="239.6" y="344.4" width="33.6" height="86.8"/>
+<line class="ground" x1="150.0" y1="400.4" x2="239.6" y2="400.4"/>
+<line class="ground" x1="273.2" y1="417.2" x2="880.0" y2="417.2"/>
+<rect class="room" x="239.6" y="154.0" width="33.6" height="190.4"/>
+<line class="glass" x1="256.4" y1="344.4" x2="256.4" y2="154.0"/>
+<text class="glasst" x="246.4" y="172.0" text-anchor="end">glass</text>
+<polyline class="awhalf" points="273.2,114.8 452.4,131.6 452.4,159.6"/>
+<circle class="edge" cx="452.4" cy="159.6" r="5"/>
+<polyline class="awline" points="273.2,114.8 631.6,159.6 631.6,187.6"/>
+<circle class="edge" cx="631.6" cy="187.6" r="5"/>
+<rect class="aw" x="267.2" y="105.8" width="14" height="18"/>
+<text class="awt" x="287.2" y="102.8">cassette</text>
+<line class="ext" x1="181.2" y1="417.2" x2="239.6" y2="417.2"/>
+<line class="ext" x1="181.2" y1="114.8" x2="267.2" y2="114.8"/>
+<path class="dim" d="M189.2 417.2 V114.8 M185.2 417.2 h8 M185.2 114.8 h8"/>
+<text class="dimt" x="181.2" y="266.0" text-anchor="end">mount_height 2.7</text>
+<line class="ext" x1="631.6" y1="193.6" x2="631.6" y2="449.2"/>
+<line class="ext" x1="273.2" y1="417.2" x2="273.2" y2="449.2"/>
+<path class="dim" d="M273.2 443.2 H631.6 M273.2 439.2 v8 M631.6 439.2 v8"/>
+<text class="dimt" x="452.4" y="437.2" text-anchor="middle">out 3.2</text>
+<line class="ext" x1="637.6" y1="187.6" x2="671.6" y2="187.6"/>
+<path class="dim" d="M665.6 417.2 V187.6 M661.6 417.2 h8 M661.6 187.6 h8"/>
+<text class="dimt" x="673.6" y="306.4">height 2.05</text>
+<text class="awt" x="621.6" y="207.6" font-size="12" text-anchor="end">lower edge at 100 %</text>
+<line class="ext" x1="452.4" y1="165.6" x2="452.4" y2="475.2"/>
+<line class="ext" x1="273.2" y1="417.2" x2="273.2" y2="475.2"/>
+<path class="dim" d="M273.2 469.2 H452.4 M273.2 465.2 v8 M452.4 465.2 v8"/>
+<text class="dimt" x="362.8" y="463.2" text-anchor="middle">out 1.6</text>
+<line class="ext" x1="458.4" y1="159.6" x2="492.4" y2="159.6"/>
+<path class="dim" d="M486.4 417.2 V159.6 M482.4 417.2 h8 M482.4 159.6 h8"/>
+<text class="dimt" x="494.4" y="292.4">height 2.3</text>
+<text class="awt" x="442.4" y="179.6" font-size="12" text-anchor="end">lower edge at 50 %</text>
+<line class="ext" x1="635.6" y1="159.6" x2="737.6" y2="159.6"/>
+<path class="dim" d="M731.6 187.6 V159.6 M727.6 187.6 h8 M727.6 159.6 h8"/>
+<text class="dimt" x="739.6" y="177.6">valance_height 0.25</text>
+<text class="muted" x="158.0" y="392.4" font-size="12">±0.00: the ground floor's floor</text>
+<text class="muted" x="876.0" y="409.2" font-size="12" text-anchor="end">terrace: level -0.15</text>
+<text class="muted" x="158.0" y="88.0">room</text>
+<text class="muted" x="876.0" y="88.0" text-anchor="end">outside</text>
+<text class="fg" x="16.0" y="26.0" font-weight="600" font-size="15">What to measure: the valance's lower edge, out from the wall and up from the ground</text>
+<text class="muted" x="16.0" y="46.0" font-size="12">At a few positions: the arms and the fabric sag, more the further out. The awning's heights are above the ground below it.</text>
+</svg>

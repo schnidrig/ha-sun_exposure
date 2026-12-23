@@ -66,3 +66,23 @@ def test_awnings_yaml_is_valid() -> None:
     assert area["facade"] == awning["facade"] == facade["name"]
     assert area["name"] in awning["areas"]
     assert window["name"] in awning["windows"]
+
+
+def test_awnings_yaml_is_the_figures_example() -> None:
+    """The figures (docs/make_figures.py) draw tests/const.py's example: the
+    same as the YAML in docs/awnings.md."""
+    from .const import (
+        TERRACE_AWNING,
+        TERRACE_FACADE,
+        TERRACE_LIVING_ROOM,
+        TERRACE_TABLE,
+    )
+
+    by_kind = {block.get("kind", "position"): block for block in _awning_blocks()}
+    assert by_kind["facade"] == TERRACE_FACADE
+    assert by_kind["area"] == TERRACE_TABLE
+    assert by_kind["awning"] == TERRACE_AWNING
+    assert by_kind["position"] == {
+        "position": TERRACE_LIVING_ROOM["position"],
+        "glass_width": TERRACE_LIVING_ROOM["glass_width"],
+    }

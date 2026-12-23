@@ -14,7 +14,8 @@ with heights, computed with open_limit(): partly closed, 100 % under the
 balcony, and measured on a desk. heights.svg shows the heights of a window
 (glass, sill, an edge's distance). slats.svg shows slatted blinds tilted
 just enough for the profile angle. math.svg, azimuth-elevation.svg and
-great-circle.svg are fixed 3D constructions. Run from the repo root after
+great-circle.svg are fixed 3D constructions. The awnings add-on's figures
+(awning-*.svg) come from docs/awning_figures.py. Run from the repo root after
 changing the example or the geometry:
 
     .venv/bin/python docs/make_figures.py
@@ -2474,6 +2475,12 @@ def main() -> None:
             ),
         ),
     ):
+        (docs / name).write_text(content)
+        print(f"wrote docs/{name}")
+    # The awnings add-on's figures (docs/awning_figures.py)
+    from docs.awning_figures import figures as awning_figures  # noqa: PLC0415
+
+    for name, content in awning_figures(svg, text, sun_position):
         (docs / name).write_text(content)
         print(f"wrote docs/{name}")
 

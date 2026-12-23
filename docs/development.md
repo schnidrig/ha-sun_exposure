@@ -40,7 +40,12 @@ geometry:
 - on example heights of their own: `open-limit.svg`, `open-limit-balcony.svg`,
   `open-limit-desk.svg`, `heights.svg`, `slats.svg` and `profile-angle.svg`;
 - fixed constructions: `math.svg`, `azimuth-elevation.svg` and
-  `great-circle.svg`.
+  `great-circle.svg`;
+- from the awnings example in `tests/const.py` (the YAML in
+  `docs/awnings.md`, which a test keeps the same), by
+  `docs/awning_figures.py`: `awning-preview.svg`, the awning's preview
+  image itself; `awning-edge.svg` and `awning-plan.svg`, what to measure;
+  `awning-gap.svg`, a strip of sun through the gap between two awnings.
 
 After changing the example or the geometry, regenerate them:
 
