@@ -19,6 +19,8 @@ now, so the blinds inside can stay up while the awning already shades.
 - **Areas on the terrace:** is the table in the sun, and how much of it is
   in shade right now.
 - **Several awnings over one window or area:** they share the work.
+- **Ahead of time, and a picture:** a calendar of when the awning will be
+  needed, and a preview of the awning and its shadow.
 
 Like the rest of Sun Exposure, it only computes. Moving the awning is up to
 an automation or a blind controller such as
@@ -53,6 +55,8 @@ how.
 | *Clear-sky extension for …* | One per window and area, disabled by default: for an automation that cares about one of them only. |
 | *Clear-sky valance* | With a motorised valance: how far down it should be (%). |
 | *Valance strategy* | With a motorised valance: which goes first, see below. |
+| *Clear-sky awning needed* (calendar) | When the awning will be needed, today and ahead. Disabled by default; see [Calendars and pictures](#calendars-and-pictures). |
+| *Preview* (image) | The awning from above and from the side, with its shadow. |
 
 Like the windows' clear-sky entities, they're geometry: they don't know
 about clouds. Combine them with *Sunshine*.
@@ -82,6 +86,8 @@ its own.
 | *Shade on area* | How much of the area is in shade now (%), with its awnings where they are. |
 | *Required shade* | How much of the area the awnings should shade (%). Default 100. |
 | *Active* | Off, the area doesn't count for any awning, for example while nobody is outside. |
+| *Clear-sky sun on area* (calendar) | When the sun will reach the area, no awning counted. Disabled by default. |
+| *View* (image) | What the area sees of the sky, with today's sun, as a window's [wide view](previews.md). |
 
 ## Valance strategy
 
@@ -96,6 +102,39 @@ sun is low, the awning has two ways to keep it off:
 Switch it any time, from a dashboard or an automation. The sensors follow at
 once. The attributes of *Clear-sky extension* also say what the other
 strategy would give.
+
+## Calendars and pictures
+
+**Calendars.** The awning's *Clear-sky awning needed* and the area's
+*Clear-sky sun on area* work like a window's
+[calendar](entities.md#calendar-when-the-sun-will-come): their events are
+the periods ahead, under a clear sky, so an automation can act before
+they start. Both are disabled by default; a disabled calendar computes
+nothing.
+
+The awning's calendar counts every area as active: who will sit on the
+terrace tomorrow isn't known today. Its *Required shade* and the windows'
+*Depth* count, as they're set now. It looks at the sun every 10 minutes and
+finds each start and end to the second, so a need shorter than 10 minutes
+can be missed.
+
+**The awning's preview.** Two pictures in one:
+
+- **From above:** the wall at the bottom. The awning where it is now
+  (filled), and how far the clear-sky extension would put it (dashed). The
+  windows' glass in blue, the areas in green, with dots where the sun
+  reaches them: orange while lit, grey in the awning's shade. In grey, the
+  awning's shadow on the ground, and an arrow from the sun.
+- **From the side:** a cut through the awning's middle, with the windows
+  and areas at their heights, the awning now and at the clear-sky
+  extension, and its shadow. Sun from the side is drawn by its profile
+  angle, as in [Shading](shading.md).
+
+It shows this awning's shade only; a window or area under two awnings also
+gets the other's. Like the windows' previews, it's drawn again every 10
+minutes, and also when the awning moves. To keep it out of your history,
+add `image.*_preview` to the recorder's exclusions
+([Preview images](previews.md)).
 
 ## Several awnings
 

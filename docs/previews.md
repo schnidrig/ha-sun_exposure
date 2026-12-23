@@ -61,6 +61,9 @@ recorder:
       - image.*_view        # also matches *_wide_view
 ```
 
+Have an awning? It and its areas get pictures too:
+[Calendars and pictures](awnings.md#calendars-and-pictures).
+
 ## When it doesn't match
 
 Put the preview next to the real view, ideally at a moment when the sun

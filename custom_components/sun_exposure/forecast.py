@@ -3,6 +3,8 @@
 Pure computation, like exposure.py: given a window and a function that tells
 the sun's position at any time, find the periods in which the window is
 sunlit. calendar.py feeds it the same sun positions that sun.sun reports.
+periods_where does the same for any test of the sun's position (the awnings
+add-on: an awning needed, the sun on an area).
 
 The search samples the time range in steps of STEP and, wherever the result
 changes between two samples, narrows the transition down to PRECISION by
@@ -39,9 +41,22 @@ def sunlit_periods(
     A period that is already running at `start`, or still running at `end`, is
     cut off there.
     """
+    return periods_where(exposure.is_sunlit, position, start, end, step)
+
+
+def periods_where(
+    test: Callable[[float, float], bool],
+    position: SunPosition,
+    start: datetime,
+    end: datetime,
+    step: timedelta = STEP,
+) -> list[Period]:
+    """The periods between start and end in which test(azimuth, elevation)
+    of the sun is true (as sunlit_periods, for anything that depends only on
+    the sun's position: an awning needed, the sun on an area)."""
 
     def lit(when: datetime) -> bool:
-        return exposure.is_sunlit(*position(when))
+        return test(*position(when))
 
     periods: list[Period] = []
     was_lit = lit(start)

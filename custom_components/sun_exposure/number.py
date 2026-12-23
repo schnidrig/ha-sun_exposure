@@ -122,7 +122,7 @@ class RoomNumber(NumberEntity):
             self.forecast.set_room(heights.depth, value)
         # The awnings over the window follow at once (if there are any)
         if manager := existing_manager(self.hass):
-            manager.request()
+            manager.changed()
         # Stored for the next start; windows have no update listener, so
         # this doesn't reload the entry.
         self.hass.config_entries.async_update_entry(

@@ -592,9 +592,12 @@ class AwningShade:
         azimuth: float,
         elevation: float,
         strategies: Mapping[str, str] | None = None,
+        *,
+        all_active: bool = False,
     ) -> ClearSky:
         """Each awning's clear-sky extension and valance, with the targets
-        shared per point (module docstring)."""
+        shared per point (module docstring). all_active: count areas that
+        are switched off too (for the calendar: geometry ahead of time)."""
         strategies = strategies or {}
         result = ClearSky(
             awnings={name: AwningResult() for name in self.awnings},
@@ -608,7 +611,7 @@ class AwningShade:
                 continue
             outcome = TargetResult(total=len(target.points))
             result.targets[name] = outcome
-            if not target.active:
+            if not target.active and not all_active:
                 continue
             needing = target.needing(azimuth, elevation)
             outcome.needing = len(needing)
@@ -659,6 +662,28 @@ class AwningShade:
                     awning_result.deciding = name
                 awning_result.valance = max(awning_result.valance, drop)
         return result
+
+    def needed(
+        self,
+        awning: str,
+        azimuth: float,
+        elevation: float,
+        strategies: Mapping[str, str] | None = None,
+    ) -> bool:
+        """Whether the awning is needed under a clear sky (its clear-sky
+        extension is above 0), every area counted as active. Quick while
+        none of its targets needs shade: then the extensions aren't
+        computed at all."""
+        if elevation <= 0:
+            return False
+        if not any(
+            self.targets[name].needing(azimuth, elevation)
+            for name, over in self.under.items()
+            if awning in over
+        ):
+            return False
+        result = self.clear_sky(azimuth, elevation, strategies, all_active=True)
+        return result.awnings[awning].helps
 
     def _shaded(
         self, target: str, point: Vector, sun: Vector, positions: Mapping[str, Position]

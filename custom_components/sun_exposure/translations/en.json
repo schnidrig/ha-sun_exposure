@@ -955,11 +955,20 @@
       },
       "source_view": {
         "name": "View"
+      },
+      "awning_preview": {
+        "name": "Preview"
       }
     },
     "calendar": {
       "clear_sky_sun": {
         "name": "Clear-sky sun"
+      },
+      "clear_sky_awning_needed": {
+        "name": "Clear-sky awning needed"
+      },
+      "clear_sky_sun_on_area": {
+        "name": "Clear-sky sun on area"
       }
     },
     "switch": {

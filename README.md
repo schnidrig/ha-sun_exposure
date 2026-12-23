@@ -223,6 +223,7 @@ Requires Home Assistant 2026.10 or later.
   [a window under an awning](docs/awnings.md#a-window-under-an-awning),
   [areas](docs/awnings.md#an-areas-entities),
   [valance strategy](docs/awnings.md#valance-strategy),
+  [calendars and pictures](docs/awnings.md#calendars-and-pictures),
   [several awnings](docs/awnings.md#several-awnings),
   [in YAML](docs/awnings.md#in-yaml)
 - **[Measuring for awnings](docs/awnings-measuring.md)**:

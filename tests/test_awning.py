@@ -385,3 +385,75 @@ def test_shade_on_an_area():
     # at 45° the sun gets under the front bar onto the far edge of the table
     assert 0 < calc.shade("Table", 180, 45, {"Awning": (100, 0)}) < 100
     assert calc.shade("Table", 0, 45, {}) == 100  # sun behind the house
+
+
+# --- ahead of time and the preview ------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("azimuth", "elevation"), [(180, 45), (200, 30), (150, 15), (100, 20), (0, 30)]
+)
+def test_needed_is_the_clear_sky_extension_above_zero(azimuth, elevation):
+    """needed() (for the calendar) says what the clear-sky extension says,
+    with every area counted as active."""
+    calc = shade(
+        [awning()], [window(), table(active=False)], {"Awning": ["Window", "Table"]}
+    )
+    expected = calc.clear_sky(azimuth, elevation, all_active=True)
+    assert calc.needed("Awning", azimuth, elevation) == (
+        expected.awnings["Awning"].extension > 0
+    )
+
+
+def test_needed_counts_inactive_areas():
+    calc = shade([awning()], [table(active=False)], {"Awning": ["Table"]})
+    assert calc.clear_sky(180, 45).awnings["Awning"].extension == 0
+    assert calc.needed("Awning", 180, 45)
+    assert not calc.needed("Awning", 180, -5)
+
+
+def test_shadow_straight_out():
+    """Sun straight out at 45°: the shadow on the ground ends the edge's
+    height (2 m) closer to the wall than the edge (3 m out), and is as wide
+    as the awning."""
+    from custom_components.sun_exposure.awning_preview import shadow
+
+    shapes = shadow(awning(), (100, 0), (180, 45), 0.0)
+    assert len(shapes) == 2  # the valance's and the fabric's
+    offsets = [offset for shape in shapes for offset, _ in shape]
+    outs = [out for shape in shapes for _, out in shape]
+    assert min(offsets) == pytest.approx(-2.0)
+    assert max(offsets) == pytest.approx(2.0)
+    assert max(outs) == pytest.approx(1.0)
+    assert shadow(awning(), (0, 0), (180, 45), 0.0) == []
+    assert shadow(awning(), (100, 0), (180, -1), 0.0) == []
+
+
+def test_render_awning():
+    """The preview is SVG with both views; the table is partly in shade
+    with the awning out and a high sun."""
+    from xml.etree import ElementTree
+
+    from custom_components.sun_exposure.awning_preview import render_awning
+
+    calc = shade([awning()], [window(), table()], {"Awning": ["Window", "Table"]})
+    body = render_awning(
+        awning(),
+        list(calc.targets.values()),
+        position=(100, 0),
+        clear=(80, 0),
+        sun=(180, 60),
+        caption="noon",
+    )
+    ElementTree.fromstring(body)
+    assert "From above" in body
+    assert "From the side, through the middle" in body
+    assert 'class="pshade"' in body
+    assert 'class="awclear"' in body
+    assert "out 100 %" in body
+    unknown = render_awning(
+        awning(), [], position=None, clear=None, sun=(180, -5), caption=""
+    )
+    assert "position unknown" in unknown
+    assert "sun below the horizon" in unknown
+    assert 'class="shadow' not in unknown

@@ -431,3 +431,117 @@ async def test_edit_an_awning(hass: HomeAssistant) -> None:
     assert awning.options["areas"] == []
     assert awning.options["valance_strategy"] == "valance_first"
     assert set(hass.states.get(EXTENSION).attributes["targets"]) <= {"Terrace Door"}
+
+
+# --- calendars and pictures --------------------------------------------------
+
+AWNING_CALENDAR = "calendar.terrace_clear_sky_awning_needed"
+AREA_CALENDAR = "calendar.table_clear_sky_sun_on_area"
+
+
+@pytest.fixture
+def awning_calendars_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Create the awnings' and areas' calendars enabled."""
+    from custom_components.sun_exposure.calendar import _PeriodCalendar
+
+    monkeypatch.setattr(_PeriodCalendar, "_attr_entity_registry_enabled_default", True)
+
+
+async def _events(hass: HomeAssistant, calendar: str) -> list[dict]:
+    from datetime import timedelta
+
+    import homeassistant.util.dt as dt_util
+
+    start = dt_util.start_of_local_day()
+    response = await hass.services.async_call(
+        "calendar",
+        "get_events",
+        {
+            "entity_id": calendar,
+            "start_date_time": start,
+            "end_date_time": start + timedelta(days=1),
+        },
+        blocking=True,
+        return_response=True,
+    )
+    return response[calendar]["events"]
+
+
+async def test_calendars_are_disabled_by_default(hass: HomeAssistant) -> None:
+    _cover(hass, 0)
+    await _setup(hass, FACADE, DOOR, TABLE, AWNING)
+    registry = er.async_get(hass)
+    for unique_id in (
+        "clear_sky_awning_needed_calendar",
+        "clear_sky_sun_on_area_calendar",
+    ):
+        entity_id = next(
+            e.entity_id
+            for e in registry.entities.values()
+            if e.unique_id.endswith(unique_id)
+        )
+        assert registry.async_get(entity_id).disabled
+        assert hass.states.get(entity_id) is None
+
+
+@pytest.mark.usefixtures("awning_calendars_enabled")
+async def test_calendars_of_an_awning_and_an_area(hass: HomeAssistant) -> None:
+    """At 10:00 (winter sun on the table and the door) both calendars have
+    an event running; each event matches the sensors' geometry."""
+    import homeassistant.util.dt as dt_util
+
+    _cover(hass, 0)
+    await _setup(hass, FACADE, DOOR, TABLE, AWNING)
+    assert hass.states.get(AWNING_CALENDAR).state == "on"
+    assert hass.states.get(AREA_CALENDAR).state == "on"
+    manager = hass.data[DOMAIN][MANAGER]
+    now = dt_util.now()
+    [running] = [
+        e
+        for e in await _events(hass, AWNING_CALENDAR)
+        if dt_util.parse_datetime(e["start"]) <= now < dt_util.parse_datetime(e["end"])
+    ]
+    assert running["summary"] == "Terrace: awning needed"
+    [area_event] = await _events(hass, AREA_CALENDAR)
+    assert area_event["summary"] == "Table: clear-sky sun"
+    # Switching the table off doesn't change the calendar: who sits there
+    # isn't known ahead
+    version = manager.version
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": ACTIVE}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert manager.version == version
+    assert hass.states.get(AWNING_CALENDAR).state == "on"
+    # A setting that changes the geometry starts the forecast over
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": REQUIRED, "value": 50}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert manager.version > version
+    assert hass.states.get(AWNING_CALENDAR).state == "on"
+
+
+async def test_pictures_of_an_awning_and_an_area(
+    hass: HomeAssistant, hass_client
+) -> None:
+    """The awning's preview and the area's view are served as SVG."""
+    _cover(hass, 50)
+    await _setup(hass, FACADE, DOOR, TABLE, AWNING)
+    client = await hass_client()
+    response = await client.get("/api/image_proxy/image.terrace_preview")
+    assert response.content_type == "image/svg+xml"
+    body = await response.text()
+    assert body.startswith("<svg")
+    assert ">Terrace</text>" in body
+    assert "out 50 %" in body
+    assert 'class="glass"' in body
+    assert 'class="area"' in body
+    response = await client.get("/api/image_proxy/image.table_view")
+    assert response.content_type == "image/svg+xml"
+    assert ">Table</text>" in await response.text()
+    # Moving the awning draws it again
+    _cover(hass, 100)
+    await hass.async_block_till_done()
+    body = await (await client.get("/api/image_proxy/image.terrace_preview")).text()
+    assert "out 100 %" in body

@@ -77,6 +77,8 @@ SUNSHINE_PLATFORMS: list[Platform] = [
 
 AREA_PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
+    Platform.CALENDAR,
+    Platform.IMAGE,
     Platform.NUMBER,
     Platform.SENSOR,
     Platform.SWITCH,
@@ -84,6 +86,8 @@ AREA_PLATFORMS: list[Platform] = [
 
 AWNING_PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
+    Platform.CALENDAR,
+    Platform.IMAGE,
     Platform.SELECT,  # only with a motorised valance
     Platform.SENSOR,
 ]

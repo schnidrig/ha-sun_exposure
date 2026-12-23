@@ -227,6 +227,9 @@ class AwningManager:
         self.lit_tops: dict[str, float | None] = {}
         self.positions: dict[str, Position] = {}
         self.sun: tuple[float, float] = (0.0, -90.0)
+        # Counts changes of the model or a setting that change the clear-sky
+        # result ahead of time (the calendars start over: awning_forecast.py)
+        self.version = 0
         self._users: set[str] = set()
         self._listeners: list[Callable[[], None]] = []
         self._dirty = True
@@ -308,12 +311,22 @@ class AwningManager:
                 target.required = required / 100
             if active is not None:
                 target.active = active
+        if required is not None:
+            self.version += 1
         self.request()
 
     @callback
     def set_strategy(self, name: str, strategy: str) -> None:
         """Change an awning's valance strategy; recompute."""
         self.strategies[name] = strategy
+        self.version += 1
+        self.request()
+
+    @callback
+    def changed(self) -> None:
+        """A window's room setting changed (depth, measuring height): it
+        changes what its awnings must shade; recompute."""
+        self.version += 1
         self.request()
 
     # --- updates ------------------------------------------------------------
@@ -403,6 +416,7 @@ class AwningManager:
     def _build(self) -> None:
         """Build the model from the config entries."""
         self._dirty = False
+        self.version += 1
         started = self.hass.is_running
         entries = self.hass.config_entries.async_entries(DOMAIN)
         configs = [(entry, entry_config(entry)) for entry in entries]

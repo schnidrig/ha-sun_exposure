@@ -236,6 +236,20 @@ on the height finds the highest point the awnings at their current positions
 leave lit; the highest of the columns (the worst case) replaces the top of
 the lit glass, and the open limit is computed as before.
 
+**The calendar.** *Clear-sky awning needed* holds while the clear-sky
+extension, with every area active, is above 0. It's sampled every 10
+minutes from sunrise to sunset, and each change found to the second by
+bisection on the time, as for a window's calendar. While none of the
+awning's targets has a point that needs shade, the extensions aren't
+computed at all.
+
+**The shadow in the preview.** Each corner c of the two rectangles is moved
+along the sun's direction s onto the ground at height $z_0$:
+$c - s\,(c_z - z_0)/s_z$. The shadow is the two four-sided shapes these
+corners make, one per rectangle.
+In the side view, the rays past the cassette and the valance's lower edge
+are drawn at the profile angle, $\tan\varphi = s_z / s_\text{out}$.
+
 **A check by hand.** Sun straight out, a point on the wall at height h, an
 edge that starts at 2.4 m and goes down 0.4 m over 3 m out at full extension:
 at position p it's $0.03p$ m out and $2.4 - 0.004p$ m high. Seen from the

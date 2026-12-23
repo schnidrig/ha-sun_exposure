@@ -23,6 +23,13 @@ The picture is drawn when it's requested, in an executor thread. It changes
 whenever the forecast changes (a sunlit period starts or ends, midnight) and
 every REFRESH_INTERVAL, so the sun moves along its path. Each change is a new
 state (the image's update time) for the recorder.
+
+Awnings add-on: an area gets image.<area>_view, the wide view of its own
+openings (the sky in front of its facade if it has none), with today's sun,
+thick while the sun reaches it. An awning gets image.<awning>_preview
+(awning_preview.py): from above and from the side, where it is now, its
+clear-sky extension and its shadow. It's drawn again every REFRESH_INTERVAL
+and when the awning moves or its clear-sky extension changes.
 """
 
 from __future__ import annotations
@@ -33,17 +40,22 @@ import astral
 
 from homeassistant.components.image import ImageEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.sun import get_astral_observer
 import homeassistant.util.dt as dt_util
 
+from .awning import AreaTarget
+from .awning_manager import AwningManager, entry_config
+from .awning_preview import render_awning
+from .const import AREA_PREFIX, AWNING_PREFIX, KIND_AREA, KIND_AWNING
 from .coordinator import SunExposureForecast, daylight, sun_position
-from .entity import source_device, window_device
+from .entity import area_device, awning_device, source_device, window_device
 from .exposure import SunExposure
 from .preview import YEAR_DAYS, HourMark, Sun, YearPath, render
-from .schema import is_sunshine
+from .schema import is_kind, is_sunshine
 from .sunshine import Source, SunshineMonitor
 
 # How often the sun moves in the picture (it moves about 2.5° in 10 minutes)
@@ -58,8 +70,16 @@ async def async_setup_entry(
     entry: ConfigEntry[SunExposureForecast | SunshineMonitor],
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the preview images of a window, or of a detector's sources."""
-    if is_sunshine({**entry.data, **entry.options}):
+    """Set up the preview images of a window, a detector's sources, an
+    area or an awning."""
+    config = entry_config(entry)
+    if is_kind(config, KIND_AWNING):
+        async_add_entities([AwningPreview(hass, entry)])
+        return
+    if is_kind(config, KIND_AREA):
+        async_add_entities([AreaView(hass, entry)])
+        return
+    if is_sunshine(config):
         monitor: SunshineMonitor = entry.runtime_data
         for source in monitor.sources.values():
             if source.view is not None:
@@ -132,8 +152,9 @@ class _ViewImage(ImageEntity):
         # The year's sun paths, for the place, time zone and year they're for
         self._year: tuple[tuple, list[YearPath]] | None = None
 
-    def _drawing(self) -> tuple[SunExposure, str, bool]:
-        """The geometry, the title, and whether to draw the wide view."""
+    def _drawing(self) -> tuple[SunExposure, str, bool] | None:
+        """The geometry, the title, and whether to draw the wide view (None:
+        nothing to draw)."""
         raise NotImplementedError
 
     async def async_added_to_hass(self) -> None:
@@ -167,9 +188,12 @@ class _ViewImage(ImageEntity):
 
     def _draw(
         self, observer: astral.Observer, time_zone: tzinfo, now: datetime
-    ) -> bytes:
+    ) -> bytes | None:
         """Render the SVG (in an executor)."""
-        exposure, title, wide = self._drawing()
+        drawing = self._drawing()
+        if drawing is None:
+            return None
+        exposure, title, wide = drawing
         path, hours, sun = sun_today(observer, time_zone, now)
         key = (observer.latitude, observer.longitude, str(time_zone), now.year)
         if self._year is None or self._year[0] != key:
@@ -238,3 +262,136 @@ class SourceView(_ViewImage):
     def _drawing(self) -> tuple[SunExposure, str, bool]:
         assert self.source.view is not None
         return self.source.view, self.source.name, True
+
+
+# --- awnings add-on ----------------------------------------------------------
+
+
+class AreaView(_ViewImage):
+    """What an area sees, with today's sun: the wide view of its openings."""
+
+    _attr_translation_key = "view"
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        """Initialize for an area's entry."""
+        super().__init__(hass)
+        self.manager: AwningManager = entry.runtime_data
+        self.area = entry_config(entry)[CONF_NAME]
+        self._attr_device_info = area_device(entry.entry_id, self.area)
+        self._attr_unique_id = f"{AREA_PREFIX}{entry.entry_id}_view"
+        self._version = self.manager.version
+
+    def _drawing(self) -> tuple[SunExposure, str, bool] | None:
+        shade = self.manager.shade
+        target = shade.targets.get(self.area) if shade else None
+        if not isinstance(target, AreaTarget):
+            return None
+        return target.view, self.area, True
+
+    async def async_added_to_hass(self) -> None:
+        """Draw again when the area changes, and move the sun regularly."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self.manager.async_add_listener(self._model_changed))
+
+    @callback
+    def _model_changed(self) -> None:
+        if self.manager.version != self._version:
+            self._version = self.manager.version
+            self._async_changed()
+
+
+class AwningPreview(ImageEntity):
+    """An awning from above and from the side, with its shadow, as SVG."""
+
+    _attr_content_type = "image/svg+xml"
+    _attr_has_entity_name = True
+    _attr_translation_key = "awning_preview"
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        """Initialize for an awning's entry; drawn when first requested."""
+        super().__init__(hass)
+        self.manager: AwningManager = entry.runtime_data
+        self.awning = entry_config(entry)[CONF_NAME]
+        self._attr_device_info = awning_device(entry.entry_id, self.awning)
+        self._attr_unique_id = f"{AWNING_PREFIX}{entry.entry_id}_preview"
+        self._attr_image_last_updated = dt_util.utcnow()
+        self._changes = 0  # counts the changes; the drawing is cached per change
+        self._rendered: tuple[int, bytes | None] | None = None
+        self._last: tuple = ()
+
+    @property
+    def available(self) -> bool:
+        """Unavailable while the awning can't be computed (see its repair)."""
+        return self.awning in self.manager.awnings
+
+    def _state(self) -> tuple:
+        """What the picture shows that can change between ticks."""
+        manager = self.manager
+        result = manager.clear_sky.awnings.get(self.awning)
+        return (
+            manager.version,
+            manager.positions.get(self.awning),
+            None
+            if result is None
+            else (round(result.extension), round(result.valance)),
+            self.available,
+        )
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the awning, and move the sun regularly."""
+        self._last = self._state()
+        self.async_on_remove(
+            async_track_time_interval(self.hass, self._async_tick, REFRESH_INTERVAL)
+        )
+        self.async_on_remove(self.manager.async_add_listener(self._manager_updated))
+
+    @callback
+    def _async_tick(self, _now: datetime) -> None:
+        self._async_changed()
+
+    @callback
+    def _manager_updated(self) -> None:
+        state = self._state()
+        if state != self._last:
+            self._last = state
+            self._async_changed()
+
+    @callback
+    def _async_changed(self) -> None:
+        self._changes += 1
+        self._attr_image_last_updated = dt_util.utcnow()
+        self.async_write_ha_state()
+
+    async def async_image(self) -> bytes | None:
+        """Draw the picture for the current update time (cached until it changes)."""
+        changes = self._changes
+        if self._rendered is None or self._rendered[0] != changes:
+            image = await self.hass.async_add_executor_job(self._draw, dt_util.now())
+            self._rendered = (changes, image)
+        return self._rendered[1]
+
+    def _draw(self, now: datetime) -> bytes | None:
+        """Render the SVG (in an executor), from the manager's last update."""
+        manager = self.manager
+        shade = manager.shade
+        awning = manager.awnings.get(self.awning)
+        if shade is None or awning is None:
+            return None
+        targets = [
+            target
+            for name, target in shade.targets.items()
+            if self.awning in shade.under.get(name, [])
+        ]
+        result = manager.clear_sky.awnings.get(self.awning)
+        clear = None if result is None else (result.extension, result.valance)
+        position = manager.positions.get(self.awning)
+        if position is None and self.awning not in manager.covers:
+            position = (0.0, 0.0)  # no cover: drawn in
+        return render_awning(
+            awning,
+            targets,
+            position=position,
+            clear=clear,
+            sun=manager.sun,
+            caption=f"{dt_util.as_local(now):%Y-%m-%d %H:%M}",
+        ).encode()
