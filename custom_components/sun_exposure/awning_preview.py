@@ -5,16 +5,22 @@ the awning's Preview image. Everything is drawn in the frame of the
 awning's facade (placement.py): along the wall (offset, to the right
 looking out), out from it, and heights above ±0.00.
 
-- From above: the wall at the bottom, out going up. The awning where it is
+- From above: the house wall at the bottom, out going up. The awning where it is
   now (filled), the clear-sky extension (dashed outline), the windows'
   glass, the areas with their sample points (lit or in the awning's shade),
   the awning's shadow on the ground below it, and an arrow from the sun.
-- From the side: a section through the awning's middle. The wall, the
+- From the side: a section through the awning's middle. The house wall, the
   ground, the windows' glass and the areas at their heights, the awning
   where it is now and at the clear-sky extension (dashed), and its shadow
   (the sun's rays past the cassette and the valance's lower edge, at the
   profile angle). Sun from the side is drawn by its profile angle, as for a
   window's open limit (docs/shading.md).
+
+The house wall is where the windows and areas are given from: the nearest
+of their facades behind the cassette that runs parallel to the awning's. An
+awning whose own facade is in front of the house (cassettes on a balcony's
+posts, under a patio roof) then hangs from a post, and the house behind it
+is drawn where it is. Without such a facade, the awning's own is the wall.
 
 Only this awning is drawn; a target under two awnings also gets the other's
 shade, which its own entities count.
@@ -49,6 +55,7 @@ STYLE = """
 .plit{fill:#e8590c}.pshade{fill:#59636e;fill-opacity:.6}
 .ray{stroke:#e8590c;stroke-width:1;stroke-dasharray:3 3;fill:none}
 .ground{stroke:#6e7781;stroke-width:2}
+.post{stroke:#6e7781;stroke-width:4;stroke-linecap:round}
 .arrow{stroke:#e8590c;stroke-width:2;fill:none}
 .arrowhead{fill:#e8590c}
 @media (prefers-color-scheme: dark){
@@ -59,7 +66,7 @@ STYLE = """
   .area{fill:#2f5e2b;stroke:#6fa864}
   .plit{fill:#ff8c42}.pshade{fill:#9198a1}
   .ray,.arrow{stroke:#ff8c42}.arrowhead{fill:#ff8c42}
-  .ground{stroke:#9198a1}
+  .ground,.post{stroke:#9198a1}
 }
 """
 
@@ -100,6 +107,24 @@ def _glass(awning: Awning, window: WindowTarget) -> tuple[XY, XY, float, float]:
     right = _local(awning, window.at(1.0, 0.0))
     top = _local(awning, window.at(0.5, window.glass))
     return (left[0], left[1]), (right[0], right[1]), left[2], top[2]
+
+
+def wall_out(awning: Awning, targets: Sequence[Target]) -> float:
+    """How far out the house wall is on the awning's facade (0 or less):
+    the nearest facade of the windows and areas behind the cassette that
+    runs parallel to the awning's, else the awning's own facade."""
+    outs = [0.0] if not targets else []
+    for target in targets:
+        facade = getattr(target, "facade", None)
+        if facade is None:
+            continue
+        turn = (facade.orientation - awning.facade.orientation + 180) % 360 - 180
+        if abs(turn) > 0.5:
+            continue  # another wall, not behind this awning
+        out = _local(awning, facade.point(0.0, 0.0, 0.0))[1]
+        if out <= 1e-6:
+            outs.append(min(out, 0.0))
+    return max(outs) if outs else 0.0
 
 
 def _corners(awning: Awning, area: AreaTarget) -> tuple[list[XY], float]:
@@ -159,8 +184,9 @@ def _plan(
     """The view from above; returns its parts and its bottom."""
     half = awning.width / 2
     reach = awning.edge_at(100)[0]
+    wall = wall_out(awning, targets)
     xs = [awning.offset - half - 0.5, awning.offset + half + 0.5]
-    ys = [-0.6, reach + 0.5]
+    ys = [wall - 0.6, reach + 0.5]
     windows = [t for t in targets if isinstance(t, WindowTarget)]
     areas = [t for t in targets if isinstance(t, AreaTarget)]
     for window in windows:
@@ -209,8 +235,8 @@ def _plan(
                 parts.append(
                     tag("circle", "pshade" if shaded else "plit", cx=cx, cy=cy, r=1.6)
                 )
-    # The wall
-    a, b = p(x0, 0.0), p(x1, -0.6)
+    # The house wall
+    a, b = p(x0, wall), p(x1, wall - 0.6)
     parts.append(
         tag("rect", "wall", x=a[0], y=a[1], width=b[0] - a[0], height=b[1] - a[1])
     )
@@ -266,7 +292,8 @@ def _section(
     """The section through the awning's middle; its parts and its bottom."""
     reach = awning.edge_at(100)[0]
     cassette = awning.level + awning.mount_height
-    xs = [-0.8, reach + 0.6]
+    wall = wall_out(awning, targets)
+    xs = [wall - 0.8, reach + 0.6]
     zs = [min(awning.level, 0.0) - 0.2, cassette + 0.5]
     windows = [t for t in targets if isinstance(t, WindowTarget)]
     areas = [t for t in targets if isinstance(t, AreaTarget)]
@@ -297,28 +324,41 @@ def _section(
     offset_axis = awning.facade.local(vector)
     origin = awning.facade.local((0.0, 0.0, 0.0))
     s_out, s_z = offset_axis[1] - origin[1], offset_axis[2] - origin[2]
+
+    def land(point: XY) -> tuple[XY, bool]:
+        """Follow the ray through a point away from the sun to the ground
+        or the house wall: where it lands, and whether on the wall."""
+        t_ground = (point[1] - awning.level) / s_z
+        t_wall = (point[0] - wall) / s_out
+        if t_ground <= t_wall:
+            return (point[0] - s_out * t_ground, awning.level), False
+        return (wall, point[1] - s_z * t_wall), True
+
     if position is not None and position[0] > 0 and sun[1] > 0 and s_out > 1e-6:
         top_point, bar, edge = surface(position)
-        # Follow the ray from the edge away from the sun to the ground or wall
-        t_ground = (edge[1] - awning.level) / s_z
-        t_wall = edge[0] / s_out
-        if t_ground <= t_wall:
-            hit = (edge[0] - s_out * t_ground, awning.level)
-            polygon = [top_point, bar, edge, hit, (0.0, awning.level)]
-        else:
-            hit = (0.0, edge[1] - s_z * t_wall)
-            polygon = [top_point, bar, edge, hit]
+        # Between the rays past the lower edge and past the cassette
+        hit, edge_on_wall = land(edge)
+        back, cassette_on_wall = land(top_point)
+        polygon = [top_point, bar, edge, hit]
+        if cassette_on_wall and not edge_on_wall:
+            polygon.append((wall, awning.level))
+        if back != top_point:
+            polygon.append(back)
         parts.append(tag("polygon", "shadow", points=pts(p(*c) for c in polygon)))
         far = (edge[0] + s_out * 3, edge[1] + s_z * 3)
         (ax, ay), (bx, by) = p(*far), p(*hit)
         parts.append(tag("line", "ray", x1=ax, y1=ay, x2=bx, y2=by))
-    # Ground and wall
-    (ax, ay), (bx, by) = p(0.0, awning.level), p(x1, awning.level)
+    # Ground and house wall, and the post the cassette hangs from if the
+    # wall is further back
+    (ax, ay), (bx, by) = p(wall, awning.level), p(x1, awning.level)
     parts.append(tag("line", "ground", x1=ax, y1=ay, x2=bx, y2=by))
-    a, b = p(-0.6, cassette + 0.5), p(0.0, min(awning.level, 0.0) - 0.2)
+    a, b = p(wall - 0.6, cassette + 0.5), p(wall, min(awning.level, 0.0) - 0.2)
     parts.append(
         tag("rect", "wall", x=a[0], y=a[1], width=b[0] - a[0], height=b[1] - a[1])
     )
+    if wall < -0.05:
+        (ax, ay), (bx, by) = p(0.0, awning.level), p(0.0, cassette)
+        parts.append(tag("line", "post", x1=ax, y1=ay, x2=bx, y2=by))
     for left, right, bottom, high in glass:
         out = (left[1] + right[1]) / 2
         (ax, ay), (bx, by) = p(out, bottom), p(out, high)

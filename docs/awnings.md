@@ -53,7 +53,7 @@ how.
 | *Clear-sky extension* | The cover position (%) that gives every window and area its shade under a clear sky. 0 while the sun reaches none of them, 100 when even fully out isn't enough. Its attributes say what each one needs, which one decides, which can't be shaded enough, and the awning's cover. |
 | *Clear-sky awning needed* | On while the clear-sky extension is above 0. For a controller that only knows in and out. |
 | *Clear-sky extension for …* | One per window and area, disabled by default: for an automation that cares about one of them only. |
-| *Clear-sky valance* | With a motorised valance: how far down it should be (%). |
+| *Clear-sky valance* | With a motorised valance: how far down it should be (%): 0 up, 100 fully down. Its cover counts the other way round (100 % is up): set the cover to 100 minus this. |
 | *Valance strategy* | With a motorised valance: which goes first, see below. |
 | *Clear-sky awning needed* (calendar) | When the awning will be needed, today and ahead. Disabled by default; see [Calendars and pictures](#calendars-and-pictures). |
 | *Preview* (image) | The awning from above and from the side, with its shadow. |
@@ -138,7 +138,7 @@ can be missed.
 
 **The awning's preview.** Two pictures in one:
 
-- **From above:** the wall at the bottom. The awning where it is now
+- **From above:** the house wall at the bottom. The awning where it is now
   (filled), and how far the clear-sky extension would put it (dashed). The
   windows' glass in blue, the areas in green, with dots where the sun
   reaches them: orange while lit, grey in the awning's shade. In grey, the
@@ -147,6 +147,9 @@ can be missed.
   and areas at their heights, the awning now and at the clear-sky
   extension, and its shadow. Sun from the side is drawn by its profile
   angle, as in [Shading](shading.md).
+
+An awning that hangs in front of the house, on a facade of its own, is drawn
+on a post, with the house wall behind it where its windows and areas are.
 
 ![The preview of the example awning Terrace on 21 June at 12:00, out 60 %, clear sky 86 %. From above: the wall at the bottom with the glass of the living room window and the kitchen door in blue, the awning 60 % out as a filled rectangle, a dashed outline further out where the clear-sky extension of 86 % would put it, the table in green with orange dots where the sun reaches it, on its far side beyond the awning, and an arrow from the sun, high in the south. From the side: a cut through the middle, the wall, the glass, the table top, the awning sloping down from the cassette to its valance, the dashed outline at 86 %, and its shadow in grey reaching down to the terrace in front of the table's near edge.](awning-preview.svg)
 

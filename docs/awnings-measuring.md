@@ -57,6 +57,12 @@ point to the middle of the glass.
 - **valance height**: the fixed valance, from the front bar down to its
   lower edge.
 
+The cassette is on its facade's outer face. An awning that hangs in front of
+the house, from a balcony's posts or under a patio roof, gets a facade of its
+own along its cassette, parallel to the wall, and both facades an origin
+([Two facades](#two-facades)). The edge's `out` is then measured from the
+cassette.
+
 ### The lower edge of the valance
 
 The arms and the fabric sag under their own weight, more the further the
@@ -90,6 +96,10 @@ time: whatever position the cover shows, measure there.
 Some awnings have a valance with a motor of its own, which drops further
 below the front bar. Give its cover and how far its lower edge goes below
 the fixed one when fully down (*Motorised valance*).
+
+Its cover counts like a blind's: 100 % (open) is up, 0 % (closed) is fully
+down. If yours works the other way round, put a template cover in front of
+it that turns the position round.
 
 ## An area
 

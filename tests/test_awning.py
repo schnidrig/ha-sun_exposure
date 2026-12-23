@@ -505,3 +505,31 @@ def test_render_awning():
     assert "position unknown" in unknown
     assert "sun below the horizon" in unknown
     assert 'class="shadow' not in unknown
+
+
+def test_preview_draws_the_house_wall_behind_a_balcony_awning():
+    """An awning on a balcony's posts, 1.4 m in front of the wall with the
+    window: the house wall is drawn 1.4 m behind the cassette, which hangs
+    from a post; on its own facade the wall is at the cassette."""
+    from custom_components.sun_exposure.awning_preview import render_awning, wall_out
+
+    wall = Facade("South", 180, (0.0, 0.0))
+    balcony = Facade("Balcony", 180, (0.0, -1.4))  # south: out is -north
+    hung = awning(facade=balcony)
+    glass = window(facade=wall)
+    assert wall_out(hung, [glass]) == pytest.approx(-1.4)
+    assert wall_out(hung, []) == 0.0
+    assert wall_out(awning(), [window()]) == 0.0
+    # a target on another wall doesn't move it
+    east = Facade("East", 90, (5.0, 0.0))
+    assert wall_out(hung, [window(facade=east, orientation=90)]) == 0.0
+    calc = shade([hung], [glass], {"Awning": ["Window"]})
+    body = render_awning(
+        hung, list(calc.targets.values()), position=(100, 0), clear=None, sun=(180, 30)
+    )
+    assert 'class="post"' in body
+    assert 'class="shadow"' in body
+    plain = render_awning(
+        awning(), [window()], position=(100, 0), clear=None, sun=(180, 30)
+    )
+    assert 'class="post"' not in plain

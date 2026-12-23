@@ -360,7 +360,7 @@
           "level": "The ground below it, above (or below, negative) the ground floor's floor. The heights of the awning are measured from this ground.",
           "mount_height": "A rough value is enough: it only matters for sun from the side.",
           "valance_height": "The fixed valance, from the front bar down to its lower edge.",
-          "edge": "Measured at a few cover positions: `position` (%, 100 fully out, required), `out` (metres from the wall's outer face) and `height` (metres above the ground below the awning). More positions describe how the awning sags as it extends.",
+          "edge": "Measured at a few cover positions: `position` (%, 100 fully out, required), `out` (metres out from its facade, the cassette's) and `height` (metres above the ground below the awning). More positions describe how the awning sags as it extends.",
           "windows": "Only windows with a position (on a facade) are offered: give it in the window's options.",
           "cover": "Optional: the awning's cover entity, for the live entities (shade now, the windows' open limit with awning)."
         },
@@ -373,6 +373,7 @@
               "valance_drop": "Drop"
             },
             "data_description": {
+              "valance_cover": "Its position: 100 % (open) is up, 0 % (closed) is fully down.",
               "valance_drop": "How far its lower edge goes below the fixed edge when fully down."
             }
           }
@@ -642,7 +643,7 @@
           "level": "The ground below it, above (or below, negative) the ground floor's floor. The heights of the awning are measured from this ground.",
           "mount_height": "A rough value is enough: it only matters for sun from the side.",
           "valance_height": "The fixed valance, from the front bar down to its lower edge.",
-          "edge": "Measured at a few cover positions: `position` (%, 100 fully out, required), `out` (metres from the wall's outer face) and `height` (metres above the ground below the awning). More positions describe how the awning sags as it extends.",
+          "edge": "Measured at a few cover positions: `position` (%, 100 fully out, required), `out` (metres out from its facade, the cassette's) and `height` (metres above the ground below the awning). More positions describe how the awning sags as it extends.",
           "windows": "Only windows with a position (on a facade) are offered: give it in the window's options.",
           "cover": "Optional: the awning's cover entity, for the live entities (shade now, the windows' open limit with awning)."
         },
@@ -655,6 +656,7 @@
               "valance_drop": "Drop"
             },
             "data_description": {
+              "valance_cover": "Its position: 100 % (open) is up, 0 % (closed) is fully down.",
               "valance_drop": "How far its lower edge goes below the fixed edge when fully down."
             }
           }

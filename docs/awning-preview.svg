@@ -54,6 +54,7 @@
 .plit{fill:#e8590c}.pshade{fill:#59636e;fill-opacity:.6}
 .ray{stroke:#e8590c;stroke-width:1;stroke-dasharray:3 3;fill:none}
 .ground{stroke:#6e7781;stroke-width:2}
+.post{stroke:#6e7781;stroke-width:4;stroke-linecap:round}
 .arrow{stroke:#e8590c;stroke-width:2;fill:none}
 .arrowhead{fill:#e8590c}
 @media (prefers-color-scheme: dark){
@@ -64,7 +65,7 @@
   .area{fill:#2f5e2b;stroke:#6fa864}
   .plit{fill:#ff8c42}.pshade{fill:#9198a1}
   .ray,.arrow{stroke:#ff8c42}.arrowhead{fill:#ff8c42}
-  .ground{stroke:#9198a1}
+  .ground,.post{stroke:#9198a1}
 }
 </style>
 <rect class="bg" width="560" height="680"/>
