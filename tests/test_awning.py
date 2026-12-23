@@ -425,6 +425,17 @@ def test_open_limit_with_awning():
     assert out == 100  # fully out, the awning keeps the sun within the depth
 
 
+def test_open_limit_with_all_the_glass_shaded():
+    """Without a depth the sill is above the allowed height; if the awning
+    shades all the glass, no sun gets in, so the blind may stay open."""
+    target = window()
+    calc = shade([awning()], [target], {"Awning": ["Window"]})
+    top = calc.lit_top("Window", 180, 70, {"Awning": (100, 0)})
+    assert top == 0
+    assert target.exposure.open_limit(180, 70) == 0
+    assert target.exposure.open_limit(180, 70, lit_top=top) == 100
+
+
 def test_shade_on_an_area():
     calc = shade([awning()], [table()], {"Awning": ["Table"]})
     assert calc.shade("Table", 180, 70, {}) == 0

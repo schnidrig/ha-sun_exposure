@@ -418,7 +418,8 @@ class SunExposure:
         if lit_top is not None:
             lit = min(lit, max(lit_top, 0.0))
         allowed = self._allowed(tan_sun)
-        if heights.sill + lit <= allowed:
+        if lit <= 0 or heights.sill + lit <= allowed:
+            # No glass lit (something shades all of it), or none too high
             return 100.0
         return min(max((allowed - heights.sill) / heights.glass * 100, 0.0), 100.0)
 
