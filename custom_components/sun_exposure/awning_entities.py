@@ -12,7 +12,7 @@ An awning's device:
   default)
 - Clear-sky valance (sensor, %: how far down), with a motorised valance
 - Clear-sky awning needed (binary sensor): the clear-sky extension is
-  above 0
+  above 0, and fully out it shades at least 10 % of a target's sunlit part
 - Valance strategy (select), with a motorised valance
 
 An area's device:
@@ -153,6 +153,11 @@ class ExtensionSensor(_AwningEntity, SensorEntity):
             "targets": dict(sorted({**listed, **result.targets}.items())),
             "deciding": result.deciding,
             "insufficient": list(result.insufficient),
+            # What it could shade fully out (%), for those that need shade
+            "gains": {
+                name: round(gain * 100, 1)
+                for name, gain in sorted(result.gains.items())
+            },
         }
         # For blind controllers: which cover this is for
         if cover := self.manager.covers.get(self.awning):
@@ -226,7 +231,8 @@ class ValanceSensor(_AwningEntity, SensorEntity):
 
 
 class NeededSensor(_AwningEntity, BinarySensorEntity):
-    """Clear-sky awning needed: the clear-sky extension is above 0."""
+    """Clear-sky awning needed: the clear-sky extension is above 0, and
+    fully out the awning shades a meaningful part of one of its targets."""
 
     def __init__(self, entry: ConfigEntry) -> None:
         """Initialize for an awning's entry."""

@@ -242,8 +242,14 @@ the highest, the worst case) replaces the top of the lit glass. The open
 limit is computed as before. A strip narrower than a column may fall
 between two and not be seen at all.
 
-**The calendar.** *Clear-sky awning needed* holds while the clear-sky
-extension, with every area active, is above 0. It's sampled every 10
+**Needed.** *Clear-sky awning needed* holds while the clear-sky extension
+is above 0 and the awning helps: of some target's points that need shade,
+at least 10 % are ones it can shade at all (fully out, with the valance
+under its strategy; `MIN_GAIN`). Counted for the awning alone, also for
+points another awning shades more cheaply.
+
+**The calendar.** It holds while *Clear-sky awning needed* would, with
+every area active. It's sampled every 10
 minutes from sunrise to sunset, and each change found to the second by
 bisection on the time, as for a window's calendar. While none of the
 awning's targets has a point that needs shade, the extensions aren't

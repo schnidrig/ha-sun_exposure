@@ -130,6 +130,9 @@ async def test_entities_of_an_awning(hass: HomeAssistant) -> None:
     assert 0 < float(extension.state) <= 100
     assert extension.attributes["deciding"] in ("Terrace Door", "Table")
     assert set(extension.attributes["targets"]) == {"Terrace Door", "Table"}
+    gains = extension.attributes["gains"]  # what it could shade fully out, %
+    assert gains and all(0 <= gain <= 100 for gain in gains.values())
+    assert max(gains.values()) >= 10  # so it's needed (below)
     # For blind controllers: the awning's cover, and the window's awnings
     assert extension.attributes["cover"] == "cover.terrace"
     window = hass.states.get(WITH_AWNING).attributes

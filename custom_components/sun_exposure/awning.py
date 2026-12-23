@@ -30,6 +30,9 @@ awnings is shared between them:
   least extension that shades the point. The point goes to the awning that
   needs the least. Of a target's points, the cheapest `required` share is
   chosen; each awning extends to the largest need among its chosen points.
+- needed: the clear-sky extension is above 0, and fully out the awning
+  would shade at least MIN_GAIN of the sunlit part of one of its targets
+  (not for the few points it reaches of low sun from the side).
 - live: from the awnings' current positions, how much of each target is in
   shade, and for windows the top of the lit glass (for the open limit with
   awning).
@@ -76,6 +79,10 @@ AREA_POINTS = 200
 # Columns across the glass, as fractions of its width, for the top of the lit
 # glass (the edges a little inside); each stands for 1/12 of the width
 LIT_TOP_COLUMNS = tuple(0.02 + 0.96 * i / 11 for i in range(12))
+
+# An awning is needed only if, fully out, it would shade at least this share
+# of the sunlit part of one of its targets
+MIN_GAIN = 0.1
 
 # (extension %, valance drop %)
 type Need = tuple[float, float]
@@ -534,7 +541,8 @@ class AwningResult:
     extension: cover position %; valance: drop % (0 up); targets: the
     extension each of its targets needs from it; deciding: the target that
     needs the most; insufficient: its targets that even fully out it (with
-    the others) can't shade enough.
+    the others) can't shade enough; gains: for each target that needs
+    shade, the share of its sunlit part the awning could shade fully out.
     """
 
     extension: float = 0.0
@@ -542,11 +550,15 @@ class AwningResult:
     targets: dict[str, float] = field(default_factory=dict)
     deciding: str | None = None
     insufficient: list[str] = field(default_factory=list)
+    gains: dict[str, float] = field(default_factory=dict)
 
     @property
     def helps(self) -> bool:
-        """Whether it's needed at all."""
-        return self.extension > 0
+        """Whether it's needed: it extends, and fully out it shades a
+        meaningful part (MIN_GAIN) of one of its targets."""
+        return self.extension > 0 and any(
+            gain >= MIN_GAIN - _EPSILON for gain in self.gains.values()
+        )
 
 
 @dataclass
@@ -628,6 +640,7 @@ class AwningShade:
                 continue
             best: list[tuple[str, Need] | None] = []
             can_help: set[str] = set()
+            reach = dict.fromkeys(over, 0)  # points each awning can shade
             for index in needing:
                 point = target.points[index].world
                 cheapest: tuple[str, Need] | None = None
@@ -639,9 +652,12 @@ class AwningShade:
                     if need is None:
                         continue
                     can_help.add(awning_name)
+                    reach[awning_name] += 1
                     if cheapest is None or need < cheapest[1]:
                         cheapest = (awning_name, need)
                 best.append(cheapest)
+            for awning_name, points in reach.items():
+                result.awnings[awning_name].gains[name] = points / len(needing)
             count = math.ceil(target.required * len(needing) - 1e-9)
             chosen = sorted(
                 best, key=lambda item: (item is None, item[1] if item else (0.0, 0.0))
@@ -679,8 +695,9 @@ class AwningShade:
         elevation: float,
         strategies: Mapping[str, str] | None = None,
     ) -> bool:
-        """Whether the awning is needed under a clear sky (its clear-sky
-        extension is above 0), every area counted as active. Quick while
+        """Whether the awning is needed under a clear sky (AwningResult.helps:
+        it extends and shades a meaningful part of a target), every area
+        counted as active. Quick while
         none of its targets needs shade: then the extensions aren't
         computed at all."""
         if elevation <= 0:

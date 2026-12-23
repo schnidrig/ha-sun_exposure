@@ -50,8 +50,8 @@ how.
 
 | Entity | |
 |---|---|
-| *Clear-sky extension* | The cover position (%) that gives every window and area its shade under a clear sky. 0 while the sun reaches none of them, 100 when even fully out isn't enough. Its attributes say what each one needs, which one decides, which can't be shaded enough, and the awning's cover. |
-| *Clear-sky awning needed* | On while the clear-sky extension is above 0. For a controller that only knows in and out. |
+| *Clear-sky extension* | The cover position (%) that gives every window and area its shade under a clear sky. 0 while the sun reaches none of them, 100 when even fully out isn't enough. Its attributes say what each one needs, which one decides, which can't be shaded enough, how much of each one's sunlit part the awning could shade fully out (`gains`, %), and the awning's cover. |
+| *Clear-sky awning needed* | On while the clear-sky extension is above 0 and the awning helps: fully out, it would shade at least 10 % of the sunlit part of one of its windows or areas. Low winter sun from the side may reach under it, and it could shade only a few points; then it stays off, though the extension says 100. For a controller that only knows in and out. |
 | *Clear-sky extension for …* | One per window and area, disabled by default: for an automation that cares about one of them only. |
 | *Clear-sky valance* | With a motorised valance: how far down it should be (%): 0 up, 100 fully down. Its cover counts the other way round (100 % is up): set the cover to 100 minus this. |
 | *Valance strategy* | With a motorised valance: which goes first, see below. |

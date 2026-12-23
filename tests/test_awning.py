@@ -7,6 +7,7 @@ import math
 import pytest
 
 from custom_components.sun_exposure.awning import (
+    MIN_GAIN,
     STRATEGY_ARMS_FIRST,
     STRATEGY_VALANCE_FIRST,
     AreaTarget,
@@ -452,16 +453,45 @@ def test_shade_on_an_area():
 @pytest.mark.parametrize(
     ("azimuth", "elevation"), [(180, 45), (200, 30), (150, 15), (100, 20), (0, 30)]
 )
-def test_needed_is_the_clear_sky_extension_above_zero(azimuth, elevation):
-    """needed() (for the calendar) says what the clear-sky extension says,
+def test_needed_is_what_the_clear_sky_result_says(azimuth, elevation):
+    """needed() (for the calendar) says what the clear-sky result says,
     with every area counted as active."""
     calc = shade(
         [awning()], [window(), table(active=False)], {"Awning": ["Window", "Table"]}
     )
     expected = calc.clear_sky(azimuth, elevation, all_active=True)
     assert calc.needed("Awning", azimuth, elevation) == (
-        expected.awnings["Awning"].extension > 0
+        expected.awnings["Awning"].helps
     )
+
+
+def test_needed_ignores_tiny_gains():
+    """A table that sticks out beside the awning: fully out, it shades only
+    the strip under its end. The extension says 100, but under 10 % of the
+    sunlit table isn't worth it."""
+    beside = table(corners=((1.8, 1.0), (4.0, 1.0), (4.0, 2.5), (1.8, 2.5)))
+    calc = shade([awning()], [beside], {"Awning": ["Table"]})
+    result = calc.clear_sky(180, 60).awnings["Awning"]
+    assert result.extension == 100
+    assert 0 < result.gains["Table"] < MIN_GAIN
+    assert not result.helps
+    assert not calc.needed("Awning", 180, 60)
+    # A little further under the awning, it is worth it
+    under = table(corners=((1.5, 1.0), (4.0, 1.0), (4.0, 2.5), (1.5, 2.5)))
+    calc = shade([awning()], [under], {"Awning": ["Table"]})
+    result = calc.clear_sky(180, 60).awnings["Awning"]
+    assert result.gains["Table"] >= MIN_GAIN
+    assert calc.needed("Awning", 180, 60)
+
+
+def test_one_target_with_a_gain_is_enough():
+    """The awning shades the window well and the table beside it hardly:
+    needed, for the window."""
+    beside = table(corners=((1.8, 1.0), (4.0, 1.0), (4.0, 2.5), (1.8, 2.5)))
+    calc = shade([awning()], [window(), beside], {"Awning": ["Window", "Table"]})
+    result = calc.clear_sky(180, 40).awnings["Awning"]
+    assert result.gains["Window"] >= MIN_GAIN
+    assert result.helps
 
 
 def test_needed_counts_inactive_areas():
