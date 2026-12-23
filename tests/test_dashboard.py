@@ -29,7 +29,9 @@ async def test_serves_the_shared_part_and_the_cards(
     client = await hass_client()
     strategy = await (await client.get(STRATEGY_URL)).text()
     assert "./sun-exposure-common.js" in strategy
-    cards = '["window", "status", "house", "day", "views", "detector", "source"]'
+    cards = (
+        '["window", "status", "house", "day", "views", "awning", "detector", "source"]'
+    )
     assert cards in strategy
     for name, defines in (
         ("sun-exposure-common.js", "export function windowOf("),
@@ -38,6 +40,7 @@ async def test_serves_the_shared_part_and_the_cards(
         ("sun-exposure-house-card.js", '"sun-exposure-house-card"'),
         ("sun-exposure-day-card.js", '"sun-exposure-day-card"'),
         ("sun-exposure-views-card.js", '"sun-exposure-views-card"'),
+        ("sun-exposure-awning-card.js", '"sun-exposure-awning-card"'),
         ("sun-exposure-detector-card.js", '"sun-exposure-detector-card"'),
         ("sun-exposure-source-card.js", '"sun-exposure-source-card"'),
     ):

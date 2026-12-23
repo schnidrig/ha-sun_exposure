@@ -138,8 +138,15 @@ class ExtensionSensor(_AwningEntity, SensorEntity):
         result = self._result()
         if result is None:
             return {}
+        shade = self.manager.shade
+        # Every target of the awning, also those that need nothing now (0)
+        listed = {
+            name: 0.0
+            for name, over in (shade.under.items() if shade else [])
+            if self.awning in over
+        }
         attributes: dict[str, Any] = {
-            "targets": dict(sorted(result.targets.items())),
+            "targets": dict(sorted({**listed, **result.targets}.items())),
             "deciding": result.deciding,
             "insufficient": list(result.insufficient),
         }

@@ -9,6 +9,8 @@ and one per [sunshine detector](sunshine-detector.md#sunshine-detector):
   and the day at each window](#the-status-house-and-day-cards), then a
   [window card](#the-window-card) per window.
 - **Views:** [the view out of every window](#the-views-card), flat or wide.
+- **Awnings**, only if you have [awnings](awnings.md): an
+  [awning card](awnings.md#the-awning-card) each.
 - **One page per sunshine detector**, named after it: a
   [detector card, and a card per source](sunshine-detector.md#the-detector-and-source-cards).
 

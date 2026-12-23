@@ -5,6 +5,8 @@
  * from above and the day at each window at the top, then a window card
  * each: sun-exposure-*-card.js), and a gallery of the views out of them,
  * flat or wide.
+ * With awnings (the optional add-on), a page of awnings: a card each
+ * (sun-exposure-awning-card.js).
  * Then one page per sunshine detector: its card, and a card for each of its
  * sources (PV strings, light sensors): sun-exposure-detector-card.js and
  * sun-exposure-source-card.js. It reads the entity and device registries,
@@ -20,16 +22,18 @@
  *     group_by: floor   # optional: floor, area or none; by default floor if
  *                       # any window's area has one, else area if any has one
  *     order: sun        # optional: sun (by orientation, the default) or name
+ *     awnings: false    # optional: leave out the Awnings page (shade_control's
+ *                       # dashboard does: its own Awnings page shows the cards)
  */
 
 // The shared part and the cards, with this file's version (?v=…), so that
 // browsers fetch them again after an update
 const VERSION = new URL(import.meta.url).search;
-const { DOMAIN, detectors, settingsPath, texts, windowOf, windows } = await import(
+const { DOMAIN, addon, detectors, settingsPath, texts, windowOf, windows } = await import(
   `./sun-exposure-common.js${VERSION}`
 );
 await Promise.all(
-  ["window", "status", "house", "day", "views", "detector", "source"].map((card) =>
+  ["window", "status", "house", "day", "views", "awning", "detector", "source"].map((card) =>
     import(`./sun-exposure-${card}-card.js${VERSION}`)
   )
 );
@@ -211,6 +215,37 @@ function view(page, found, columns, by, order) {
 }
 
 // --------------------------------------------------------------------------
+// Awnings (optional add-on)
+
+const AWNINGS_PATH = "awnings";
+
+/** The awnings page, a card per awning, two columns wide; none without awnings. */
+function awningsViews(found, columns) {
+  const shown = found.filter((awning) => Object.keys(awning.entities).length);
+  if (!shown.length) return [];
+  return [
+    {
+      title: T.awnings,
+      path: AWNINGS_PATH,
+      icon: "mdi:awning-outline",
+      type: "sections",
+      max_columns: columns,
+      sections: shown.map((awning) => ({
+        type: "grid",
+        column_span: Math.min(2, columns),
+        cards: [
+          {
+            type: "custom:sun-exposure-awning-card",
+            awning: awning.entities.extension || Object.values(awning.entities)[0],
+            grid_options: { columns: "full" },
+          },
+        ],
+      })),
+    },
+  ];
+}
+
+// --------------------------------------------------------------------------
 // Sunshine detectors
 
 const addSource = (entryId) => T.noSources(settingsPath(entryId));
@@ -263,7 +298,7 @@ const slug = (name) =>
 
 /** One page per detector; paths stay unique if names don't. */
 function detectorViews(found, columns) {
-  const used = new Set(PAGES.map((page) => page.path));
+  const used = new Set([...PAGES.map((page) => page.path), AWNINGS_PATH]);
   return found.map((detector) => {
     let path = `sunshine-${slug(detector.name)}`;
     for (let i = 2; used.has(path); i++) {
@@ -301,11 +336,12 @@ class SunExposureDashboardStrategy extends HTMLElement {
    *   entities  the entity registry (config/entity_registry/list)
    *   hass      the frontend's hass object
    *
-   * Result: { entryId, name, area, floor: { name, level } | null,
-   * orientation (degrees from north, null if unknown), and the entity ID of
-   * each enabled, shown entity by role: sunshine, sunshineToday, clearSky,
-   * clearSkyToday, next, until, openLimit, view, wide }. Roles without one
-   * are left out.
+   * Result: { entryId, name, title (the device's own name), area,
+   * floor: { name, level } | null, orientation (degrees from north, null if
+   * unknown), and the entity ID of each enabled, shown entity by role:
+   * sunshine, sunshineToday, clearSky, clearSkyToday, next, until,
+   * openLimit, openLimitAwning (under an awning), view, wide }. Roles
+   * without one are left out.
    */
   static windowEntities(entityId, entities, hass) {
     return windowOf(entityId, entities, hass);
@@ -317,8 +353,9 @@ class SunExposureDashboardStrategy extends HTMLElement {
 
   /**
    * The pages. shade_control's dashboard appends them to its own (without
-   * their icons): an interface between the two repositories, like
-   * windowEntities.
+   * their icons, and with awnings: false, as it shows the awning cards
+   * itself): an interface between the two repositories, like
+   * windowEntities. So is the awning card's name and its option `awning`.
    */
   static async generate(config, hass) {
     T = texts(hass);
@@ -330,6 +367,9 @@ class SunExposureDashboardStrategy extends HTMLElement {
     return {
       views: [
         ...PAGES.map((page) => view(page, found, columns, by, order)),
+        ...(config.awnings === false
+          ? []
+          : awningsViews(addon(entities, hass).awnings, columns)),
         ...detectorViews(detectors(entities, hass), columns),
       ],
     };
@@ -347,8 +387,8 @@ window.customStrategies.push({
   strategyType: "dashboard",
   name: "Sun Exposure",
   description:
-    "All your windows: today's sun, and the views out of them; and a page " +
-    "per sunshine detector.",
+    "All your windows: today's sun, and the views out of them; your " +
+    "awnings; and a page per sunshine detector.",
   documentationURL:
     "https://github.com/schnidrig/ha-sun_exposure#overview-dashboard",
 });

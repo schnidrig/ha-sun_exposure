@@ -20,6 +20,41 @@ export const TEXT = {
     noSources: (link) =>
       `No sources yet. Add a PV string or a light sensor on the [detector's page](${link}).`,
     windows: "Windows",
+    awnings: "Awnings",
+    // The awning card (awnings add-on)
+    awningCard: {
+      needed: "Needed",
+      notNeeded: "Not needed",
+      unknown: "Unknown",
+      neededUntil: (time) => `Needed until ${time}`,
+      neededNext: (time) => `Needed next ${time}`,
+      neededNone: "Not needed today or tomorrow",
+      extension: "Clear-sky extension",
+      forTarget: (name) => `for ${name}`,
+      now: "Out now",
+      valance: "Valance down",
+      strategy: { arms_first: "Arms first", valance_first: "Valance first" },
+      needs: (value) => `needs ${value}`,
+      nothing: "needs nothing",
+      notEnough: "not enough",
+      mayStayOpen: (value) => `blind may stay open ${value}`,
+      inShade: (value) => `${value} in shade`,
+      active: "Active",
+      inactive: "Off",
+      required: (value) => `required ${value}`,
+      preview: "Preview",
+      enlarge: "Enlarge the preview",
+      close: "Close",
+      notAnAwning: "Not a Sun Exposure awning. Pick one of its entities.",
+      awning: "Awning (any of its entities)",
+      name: "Name",
+      picture: "Picture",
+      pictures: { preview: "Preview", none: "None" },
+      pickerName: "Sun Exposure awning",
+      pickerDescription:
+        "One awning: whether it's needed, how far out under a clear sky and " +
+        "now, what each window and area needs, and its preview.",
+    },
     // The day card
     dayCard: {
       title: "The day at each window",
@@ -197,6 +232,41 @@ export const TEXT = {
     noSources: (link) =>
       `Noch keine Quellen. Füge einen PV-String oder einen Lichtsensor auf der [Seite des Detektors](${link}) hinzu.`,
     windows: "Fenster",
+    awnings: "Markisen",
+    // The awning card (awnings add-on)
+    awningCard: {
+      needed: "Nötig",
+      notNeeded: "Nicht nötig",
+      unknown: "Unbekannt",
+      neededUntil: (time) => `Nötig bis ${time}`,
+      neededNext: (time) => `Wieder nötig ${time}`,
+      neededNone: "Heute und morgen nicht nötig",
+      extension: "Ausfahren bei Sonne",
+      forTarget: (name) => `für ${name}`,
+      now: "Jetzt draussen",
+      valance: "Volant unten",
+      strategy: { arms_first: "Arme zuerst", valance_first: "Volant zuerst" },
+      needs: (value) => `braucht ${value}`,
+      nothing: "braucht nichts",
+      notEnough: "reicht nicht",
+      mayStayOpen: (value) => `Store darf offen bleiben ${value}`,
+      inShade: (value) => `${value} im Schatten`,
+      active: "Aktiv",
+      inactive: "Aus",
+      required: (value) => `verlangt ${value}`,
+      preview: "Vorschau",
+      enlarge: "Vorschau vergrössern",
+      close: "Schliessen",
+      notAnAwning: "Keine Sun-Exposure-Markise. Wähle eine ihrer Entitäten.",
+      awning: "Markise (eine ihrer Entitäten)",
+      name: "Name",
+      picture: "Bild",
+      pictures: { preview: "Vorschau", none: "Keines" },
+      pickerName: "Sun-Exposure-Markise",
+      pickerDescription:
+        "Eine Markise: ob sie nötig ist, wie weit bei Sonne und jetzt, was " +
+        "jedes Fenster und jeder Bereich braucht, und ihre Vorschau.",
+    },
     // The day card
     dayCard: {
       title: "Der Tag an jedem Fenster",
@@ -378,6 +448,7 @@ export const ROLES = {
   "sensor.clear_sky_sun_until": "until",
   "sensor.clear_sky_open_limit": "openLimit",
   "sensor.sunshine_today": "sunshineToday",
+  "sensor.open_limit_with_awning": "openLimitAwning",
 };
 
 /**
@@ -440,6 +511,8 @@ export function windows(entities, hass, order) {
         entryId: key,
         name:
           device?.name_by_user || device?.name || entity.original_name || "",
+        // Its own name, as the awnings' attributes use it
+        title: device?.name || entity.original_name || "",
         area: area?.name || null,
         floor: floor ? { name: floor.name, level: floor.level ?? null } : null,
       });
@@ -614,6 +687,79 @@ export function detectors(entities, hass) {
       sources: [...detector.sources.values()].sort(bySource),
     }))
     .sort(byOwnName);
+}
+
+// --------------------------------------------------------------------------
+// Awnings add-on
+
+/** The roles of an awning's and an area's entities, by domain and translation key. */
+const ADDON_ROLES = {
+  "sensor.clear_sky_extension": "extension",
+  "binary_sensor.clear_sky_awning_needed": "needed",
+  "calendar.clear_sky_awning_needed": "calendar",
+  "sensor.clear_sky_valance": "valance",
+  "select.valance_strategy": "strategy",
+  "image.awning_preview": "preview",
+  "binary_sensor.clear_sky_sun_on_area": "sun",
+  "calendar.clear_sky_sun_on_area": "calendar",
+  "sensor.shade_on_area": "shade",
+  "number.required_shade": "required",
+  "switch.active": "active",
+  "image.view": "view",
+};
+
+/**
+ * The awnings and the areas (unique IDs "awning_<entry>_<key>" and
+ * "area_<entry>_<key>"), each with its config entry, its name as its
+ * entities' attributes use it (the device's own name), the name to show
+ * (the user's, if renamed) and its entities by role. Only enabled, shown
+ * entities. Awnings by name.
+ */
+export function addon(entities, hass) {
+  const found = { awning: new Map(), area: new Map() };
+  for (const entity of entities) {
+    if (entity.platform !== DOMAIN) continue;
+    const kind = ["awning", "area"].find((k) => entity.unique_id.startsWith(`${k}_`));
+    if (!kind) continue;
+    const key = entity.config_entry_id;
+    const device = hass.devices?.[entity.device_id];
+    if (!found[kind].has(key)) {
+      found[kind].set(key, {
+        entryId: key,
+        title: device?.name || entity.original_name || "",
+        name: device?.name_by_user || device?.name || entity.original_name || "",
+        entities: {},
+      });
+    }
+    if (entity.disabled_by || entity.hidden_by) continue;
+    const [domain] = entity.entity_id.split(".");
+    const which = ADDON_ROLES[`${domain}.${entity.translation_key}`];
+    if (which) found[kind].get(key).entities[which] = entity.entity_id;
+  }
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  return {
+    awnings: [...found.awning.values()].sort(byName),
+    areas: [...found.area.values()].sort(byName),
+  };
+}
+
+/**
+ * The awning of an entity (any of its own), with its targets: each window
+ * and area it lists (from Clear-sky extension's attributes), as
+ * { name, title, kind: "window" | "area", entities } with the window's
+ * roles (windows()) or the area's (addon()). null if it isn't an awning's.
+ */
+export async function findAwning(hass, entityId) {
+  const entities = await registry(hass);
+  const { awnings, areas } = addon(entities, hass);
+  const awning = awnings.find((a) =>
+    Object.values(a.entities).includes(entityId) ||
+    entities.some(
+      (e) => e.entity_id === entityId && e.config_entry_id === a.entryId
+    )
+  );
+  if (!awning) return null;
+  return { ...awning, windows: windows(entities, hass, "name"), areas };
 }
 
 /** The detector of an entity (its binary sensor, or any other of its own), or null. */

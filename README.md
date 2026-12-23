@@ -224,6 +224,7 @@ Requires Home Assistant 2026.10 or later.
   [areas](docs/awnings.md#an-areas-entities),
   [valance strategy](docs/awnings.md#valance-strategy),
   [calendars and pictures](docs/awnings.md#calendars-and-pictures),
+  [the awning card](docs/awnings.md#the-awning-card),
   [several awnings](docs/awnings.md#several-awnings),
   [in YAML](docs/awnings.md#in-yaml)
 - **[Measuring for awnings](docs/awnings-measuring.md)**:

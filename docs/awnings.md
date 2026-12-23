@@ -136,6 +136,38 @@ minutes, and also when the awning moves. To keep it out of your history,
 add `image.*_preview` to the recorder's exclusions
 ([Preview images](previews.md)).
 
+## The awning card
+
+The [overview dashboard](dashboard.md) gets a page *Awnings*, with a card
+for each awning:
+
+- **The name**, and whether the awning is needed under a clear sky
+  (*Needed*, *Not needed*).
+- **Its preview.** Tap it to see it large.
+- **Until when it's needed**, or when next, if its calendar is enabled.
+- **How far out:** the clear-sky extension and for which window or area,
+  and where the awning is now. With a motorised valance, how far down it
+  should be, and the valance strategy to switch.
+- **Each window and area** it shades: what it needs from the awning. For a
+  window, how far its blind may stay open with the awning where it is. For
+  an area, how much of it is in shade now, its required shade if below
+  100 %, and *Active* to switch it on or off.
+
+Tap a name or a figure for its details. On your own dashboards: **Add card
+> Sun Exposure awning**, or in YAML:
+
+```yaml
+type: custom:sun-exposure-awning-card
+awning: sensor.terrace_clear_sky_extension   # any entity of the awning
+name: Terrace       # optional: instead of the awning's name
+picture: none       # optional: preview (the default) or none
+```
+
+To leave the *Awnings* page out of the overview dashboard, add
+`awnings: false` to its options (raw configuration editor, under
+`strategy:`). Shade Control's dashboard does this: there, each awning's card
+is on its own *Awnings* page, below the awning's controls.
+
 ## Several awnings
 
 A window or an area under two awnings is shared: each part of it goes to the

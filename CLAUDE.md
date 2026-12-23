@@ -15,7 +15,7 @@ The docs are the spec. Where docs and code disagree, ask which one is meant.
 | `docs/sunshine-detector.md`: the window's sunshine sensor, setting up a detector, its sources, its cards | `sunshine.py`, `config_flow.py`, `frontend/sun-exposure-detector-card.js`, `frontend/sun-exposure-source-card.js` |
 | `docs/how-the-detector-decides.md`: combining, limitations, calibration, thresholds, test results | `sunshine.py`, `detection.py`, `button.py` |
 | `docs/math.md`: profile angle, inclined lines, great circles, awnings | `exposure.py`, `awning.py` |
-| `docs/awnings.md` (optional add-on): facades, areas, awnings, their entities, valance strategy, calendars and pictures | `awning.py`, `awning_manager.py`, `awning_entities.py`, `awning_forecast.py`, `awning_preview.py`, `config_flow_awnings.py`, `switch.py`, `select.py`, `calendar.py`, `image.py` |
+| `docs/awnings.md` (optional add-on): facades, areas, awnings, their entities, valance strategy, calendars and pictures | `awning.py`, `awning_manager.py`, `awning_entities.py`, `awning_forecast.py`, `awning_preview.py`, `config_flow_awnings.py`, `switch.py`, `select.py`, `calendar.py`, `image.py`, `frontend/sun-exposure-awning-card.js` |
 | `docs/awnings-measuring.md`: the height zero, positions, the valance's edge, areas | `placement.py`, `schema.py`, `tools/window_from_map.py` |
 | `docs/development.md` | tests, `docs/make_figures.py` |
 
