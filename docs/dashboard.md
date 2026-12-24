@@ -142,6 +142,11 @@ once (your browser remembers the choice). Each has the window's name, where
 it faces, whether the sun shines in, and until when the clear-sky sun shines
 in or when it comes next. Tap a picture to see it large.
 
+With [awnings](awnings.md), an [area](awnings.md#an-areas-entities) that has a
+**View** image gets a tile too, in its area's group: its name, a chip
+that says *In the sun* or *No sun*, its view, and until when the clear-sky
+sun stays on it or when it comes next (without any awning).
+
 ![The Views page: View and Wide view at the top, View chosen. Under the heading Ground floor, tiles two to a row: Kitchen and Office facing E 110°, Living Room and Terrace Door facing S 200°, and Dining Room facing W 290°. Each has its name, the facing, a chip that says Sun in or No sun, the flat view out of the window with today's sun path and the sun on it, and until when the clear-sky sun stays or when it comes next.](dashboard-views.png)
 
 On your own dashboards (**Add card > Sun Exposure views**):
@@ -153,4 +158,5 @@ windows:                      # optional: by default all windows
 picture: wide                 # optional: view (the default) or wide
 group_by: none                # optional: floor, area or none
 order: name                   # optional: sun (the default) or name
+areas: false                  # optional: leave out the areas (with awnings)
 ```

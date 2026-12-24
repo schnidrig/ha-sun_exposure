@@ -112,6 +112,7 @@ export const TEXT = {
       noImages: "No pictures: enable a window's preview images.",
       groupBy: "Group by",
       groups: { floor: "Floor", area: "Area", none: "None" },
+      sunOn: "In the sun",
       pickerName: "Sun Exposure views",
       pickerDescription:
         "The view out of every window, larger, with the view or the wide view " +
@@ -327,6 +328,7 @@ export const TEXT = {
       noImages: "Keine Bilder: aktiviere die Vorschaubilder eines Fensters.",
       groupBy: "Gruppieren nach",
       groups: { floor: "Etage", area: "Bereich", none: "Keine" },
+      sunOn: "In der Sonne",
       pickerName: "Sun-Exposure-Aussicht",
       pickerDescription:
         "Die Aussicht aus jedem Fenster, grösser, mit Aussicht oder weiter " +
@@ -613,6 +615,29 @@ export function registry(hass) {
 
 /** All windows, in the order the sun goes round (as windows gives them). */
 let windowsCache = null;
+/**
+ * The areas of the awnings add-on that have a view, as the window tiles of
+ * the Views page take them: name, area, floor, the view (as `view`), and
+ * Clear-sky sun on area (as `clearSky`, for the chip and until when).
+ * Marked `kind: "area"`; by name.
+ */
+export async function viewAreas(hass) {
+  const entities = await registry(hass);
+  return addon(entities, hass)
+    .areas.filter((a) => a.entities.view)
+    .map((a) => ({
+      kind: "area",
+      entryId: a.entryId,
+      name: a.name,
+      title: a.title,
+      area: a.area,
+      floor: a.floor,
+      orientation: null,
+      view: a.entities.view,
+      clearSky: a.entities.sun,
+    }));
+}
+
 export async function allWindows(hass) {
   const list = registry(hass);
   if (!windowsCache || windowsCache.list !== list) {
@@ -745,7 +770,8 @@ const ADDON_ROLES = {
  * The awnings and the areas (unique IDs "awning_<entry>_<key>" and
  * "area_<entry>_<key>"), each with its config entry, its name as its
  * entities' attributes use it (the device's own name), the name to show
- * (the user's, if renamed) and its entities by role. Only enabled, shown
+ * (the user's, if renamed), its device's area and floor, and its entities
+ * by role. Only enabled, shown
  * entities. Awnings by name.
  */
 export function addon(entities, hass) {
@@ -757,10 +783,15 @@ export function addon(entities, hass) {
     const key = entity.config_entry_id;
     const device = hass.devices?.[entity.device_id];
     if (!found[kind].has(key)) {
+      const area = hass.areas?.[device?.area_id || entity.area_id];
+      const floor = area?.floor_id ? hass.floors?.[area.floor_id] : null;
       found[kind].set(key, {
         entryId: key,
         title: device?.name || entity.original_name || "",
         name: device?.name_by_user || device?.name || entity.original_name || "",
+        // Its device's area and floor in Home Assistant
+        area: area?.name || null,
+        floor: floor ? { name: floor.name, level: floor.level ?? null } : null,
         entities: {},
       });
     }

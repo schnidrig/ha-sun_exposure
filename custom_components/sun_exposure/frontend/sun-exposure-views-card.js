@@ -10,11 +10,17 @@
  *                                  # area if any has one
  *   order: sun                     # optional: sun (the way the sun goes round,
  *                                  # the default) or name
+ *   areas: true                    # optional: false leaves out the areas
  *
  * Each window has a tile: its name, where it faces, whether the sun shines
  * in, its picture, and until when the clear-sky sun shines in or when it
  * comes next. A switch at the top shows the view or the wide view of all
  * windows at once (remembered in this browser). Tap a picture to enlarge it.
+ *
+ * With the awnings add-on, each area with a view gets a tile too, after the
+ * windows of its group (unless windows are listed, or areas: false): its
+ * view (an area has only the one), whether the sun is on it, and until
+ * when. Areas have no sunshine sensor: clear-sky only.
  */
 
 const VERSION = new URL(import.meta.url).search;
@@ -27,6 +33,7 @@ const {
   imageUrl,
   sunNow,
   texts,
+  viewAreas,
   whenText,
 } = await import(`./sun-exposure-common.js${VERSION}`);
 
@@ -121,6 +128,7 @@ class SunExposureViewsCard extends HTMLElement {
     }
     this._config = config ?? {};
     this._windows = undefined;
+    this._areas = [];
     this._render();
   }
 
@@ -153,9 +161,13 @@ class SunExposureViewsCard extends HTMLElement {
     this._finding = true;
     try {
       this._windows = await cardWindows(this._hass, this._config.windows);
+      const listed = Array.isArray(this._config.windows) && this._config.windows.length;
+      this._areas =
+        listed || this._config.areas === false ? [] : await viewAreas(this._hass);
     } catch (err) {
       console.error(`${CARD}: finding the windows failed`, err);
-      this._windows = [];
+      this._windows = this._windows ?? [];
+      this._areas = [];
     }
     this._finding = false;
     this._seen = null;
@@ -173,9 +185,14 @@ class SunExposureViewsCard extends HTMLElement {
     return PICTURES.includes(stored) ? stored : this._config.picture ?? "view";
   }
 
-  /** The windows with a picture, grouped by floor or area (or not), each group with its heading. */
+  /** The windows and the areas, as the tiles take them. */
+  _all() {
+    return [...(this._windows ?? []), ...(this._areas ?? [])];
+  }
+
+  /** The windows with a picture, then the areas, grouped by floor or area (or not), each group with its heading. */
   _groups(t) {
-    const shown = (this._windows ?? []).filter((w) => w.view || w.wide);
+    const shown = this._all().filter((w) => w.view || w.wide);
     if (this._config.order === "name") shown.sort((a, b) => a.name.localeCompare(b.name));
     let by = this._config.group_by;
     if (!by) {
@@ -199,7 +216,7 @@ class SunExposureViewsCard extends HTMLElement {
 
   /** The states this card shows: it renders again only when one changes. */
   _states() {
-    return (this._windows ?? []).flatMap((w) =>
+    return this._all().flatMap((w) =>
       [w.sunshine, w.clearSky, w.view, w.wide].map((e) => (e ? this._hass.states[e] : null))
     );
   }
@@ -215,7 +232,7 @@ class SunExposureViewsCard extends HTMLElement {
       });
     }
     const states = this._states();
-    const key = [this._hass.language, this._windows, this._which, this._dialog?.window, this._dialog?.which];
+    const key = [this._hass.language, this._windows, this._areas, this._which, this._dialog?.window, this._dialog?.which];
     if (
       this._seen &&
       this._seen.key.every((k, i) => k === key[i]) &&
@@ -263,7 +280,12 @@ class SunExposureViewsCard extends HTMLElement {
 
   _head(t, w, title) {
     const now = sunNow(this._hass, w);
-    const label = { sun: t.card.sunIn, clouds: t.card.clouds, none: t.card.noSun, unknown: t.card.unknown }[now];
+    const label = {
+      sun: w.kind === "area" ? t.viewsCard.sunOn : t.card.sunIn,
+      clouds: t.card.clouds,
+      none: t.card.noSun,
+      unknown: t.card.unknown,
+    }[now];
     const faces = facing(t, w.orientation);
     const name = title
       ? `<span class="title">${escape(w.name)}</span>`
@@ -295,7 +317,7 @@ class SunExposureViewsCard extends HTMLElement {
 
   _renderDialog(t) {
     const dialog = this.shadowRoot.querySelector("dialog");
-    const w = (this._windows ?? []).find((x) => x.entryId === this._dialog.window);
+    const w = this._all().find((x) => x.entryId === this._dialog.window);
     const entity = w && pictureOf(w, this._dialog.which);
     const image = entity ? this._hass.states[entity] : null;
     if (!image) {

@@ -117,3 +117,8 @@ AREA_PREFIX = "area_"
 ATTR_FACADE = "facade"
 ATTR_FACADE_ORIENTATION = "facade_orientation"
 ATTR_ALONG = "along"
+
+# The clear-sky periods of today and tomorrow, as attributes (a window's
+# Clear-sky sun, an area's Clear-sky sun on area)
+ATTR_PERIODS_TODAY = "periods_today"
+ATTR_PERIODS_TOMORROW = "periods_tomorrow"

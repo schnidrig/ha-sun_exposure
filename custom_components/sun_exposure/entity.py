@@ -19,8 +19,10 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .forecast import Period
 
 
 def window_device(name: str) -> DeviceInfo:
@@ -83,3 +85,16 @@ def awning_device(entry_id: str, name: str) -> DeviceInfo:
         entry_type=DeviceEntryType.SERVICE,
         model="Awning",
     )
+
+
+def periods_attribute(periods: list[Period]) -> list[dict[str, str]]:
+    """Periods as a list of {start, end}, in local time (ISO format), for
+    an attribute (a window's or an area's periods_today and
+    periods_tomorrow)."""
+    return [
+        {
+            "start": dt_util.as_local(start).isoformat(),
+            "end": dt_util.as_local(end).isoformat(),
+        }
+        for start, end in periods
+    ]

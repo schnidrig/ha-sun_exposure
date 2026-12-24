@@ -103,12 +103,12 @@ out one of them.
 
 | Entity | |
 |---|---|
-| *Clear-sky sun on area* | On while the sun reaches the area, no awning counted. Useful without an awning too: is the table in the sun? |
+| *Clear-sky sun on area* | On while the sun reaches the area, no awning counted. Useful without an awning too: is the table in the sun? Attributes `periods_today` and `periods_tomorrow`: when the sun is on it, as for a window. |
 | *Shade on area* | How much of the area is in shade now (%), with its awnings where they are. |
 | *Required shade* | How much of the area the awnings should shade (%). Default 100. |
 | *Active* | Off, the area doesn't count for any awning, for example while nobody is outside. |
 | *Clear-sky sun on area* (calendar) | When the sun will reach the area, no awning counted. Disabled by default. |
-| *View* (image) | What the area sees of the sky, with today's sun, as a window's [wide view](previews.md). |
+| *View* (image) | What the area sees of the sky, with today's sun, as a window's [wide view](previews.md). On the dashboard's [Views page](dashboard.md#the-views-card). |
 
 ## Valance strategy
 

@@ -61,7 +61,6 @@ from homeassistant.helpers.entity_platform import (
 )
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
-import homeassistant.util.dt as dt_util
 
 from .awning_entities import AreaSunSensor, BeyondDepthWithAwningSensor, NeededSensor
 from .awning_manager import window_place
@@ -69,6 +68,8 @@ from .const import (
     ATTR_ALONG,
     ATTR_FACADE,
     ATTR_FACADE_ORIENTATION,
+    ATTR_PERIODS_TODAY,
+    ATTR_PERIODS_TOMORROW,
     CONF_DESCRIPTION,
     CONF_ORIENTATION,
     CONF_SUNSHINE,
@@ -77,26 +78,16 @@ from .const import (
     KIND_AWNING,
 )
 from .coordinator import SunExposureForecast
-from .entity import source_device, sunshine_device, window_device
-from .forecast import Period
+from .entity import (
+    periods_attribute,
+    source_device,
+    sunshine_device,
+    window_device,
+)
 from .schema import WINDOW_FIELDS, is_kind, is_sunshine, validate_geometry
 from .sunshine import Source, SunshineMonitor
 
 _LOGGER = logging.getLogger(__name__)
-
-ATTR_PERIODS_TODAY = "periods_today"
-ATTR_PERIODS_TOMORROW = "periods_tomorrow"
-
-
-def _periods(periods: list[Period]) -> list[dict[str, str]]:
-    """Periods as a list of {start, end}, in local time (ISO format)."""
-    return [
-        {
-            "start": dt_util.as_local(start).isoformat(),
-            "end": dt_util.as_local(end).isoformat(),
-        }
-        for start, end in periods
-    ]
 
 
 # YAML: the binary_sensor platform schema with the window's fields, validated
@@ -282,8 +273,8 @@ class ClearSkySunSensor(BinarySensorEntity):
         snapshot = self.forecast.snapshot
         attributes: dict[str, Any] = {
             CONF_ORIENTATION: self._orientation,
-            ATTR_PERIODS_TODAY: _periods(snapshot.today),
-            ATTR_PERIODS_TOMORROW: _periods(snapshot.tomorrow),
+            ATTR_PERIODS_TODAY: periods_attribute(snapshot.today),
+            ATTR_PERIODS_TOMORROW: periods_attribute(snapshot.tomorrow),
         }
         if self._description:
             attributes[CONF_DESCRIPTION] = self._description

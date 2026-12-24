@@ -48,9 +48,12 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import Entity
 
 from .awning import STRATEGIES, STRATEGY_ARMS_FIRST
+from .awning_forecast import PeriodForecast, area_test
 from .awning_manager import AwningManager, entry_config, get_manager
 from .const import (
     AREA_PREFIX,
+    ATTR_PERIODS_TODAY,
+    ATTR_PERIODS_TOMORROW,
     AWNING_PREFIX,
     CONF_AREAS,
     CONF_VALANCE_COVER,
@@ -65,7 +68,7 @@ from .const import (
     SETTING_VALANCE_STRATEGY,
 )
 from .coordinator import SunExposureForecast
-from .entity import area_device, awning_device, window_device
+from .entity import area_device, awning_device, periods_attribute, window_device
 
 
 def motorised(config: dict[str, Any]) -> bool:
@@ -366,11 +369,40 @@ class _AreaEntity(_Follows):
 
 
 class AreaSunSensor(_AreaEntity, BinarySensorEntity):
-    """Clear-sky sun on area: the sun reaches the area (no awning counted)."""
+    """Clear-sky sun on area: the sun reaches the area (no awning counted).
+
+    Like a window's Clear-sky sun, its attributes periods_today and
+    periods_tomorrow list the area's clear-sky periods (the dashboard's
+    Views page shows until when, or when next). Not recorded.
+    """
+
+    _unrecorded_attributes = frozenset({ATTR_PERIODS_TODAY, ATTR_PERIODS_TOMORROW})
 
     def __init__(self, entry: ConfigEntry) -> None:
         """Initialize for an area's entry."""
         super().__init__(entry, "clear_sky_sun_on_area")
+        manager: AwningManager = entry.runtime_data
+        self.forecast = PeriodForecast(
+            manager.hass, manager, self.area, lambda: area_test(manager, self.area)
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Today's and tomorrow's clear-sky periods."""
+        snapshot = self.forecast.snapshot
+        return {
+            ATTR_PERIODS_TODAY: periods_attribute(snapshot.today),
+            ATTR_PERIODS_TOMORROW: periods_attribute(snapshot.tomorrow),
+        }
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the manager, and start the forecast of the periods."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self.forecast.async_add_listener(self.async_write_ha_state)
+        )
+        self.async_on_remove(self.forecast.async_stop)
+        await self.forecast.async_start()
 
     def _snapshot(self) -> Any:
         return (self.available, self.is_on)

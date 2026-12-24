@@ -255,6 +255,24 @@ async def test_no_select_without_a_motorised_valance(hass: HomeAssistant) -> Non
     assert hass.states.get("sensor.terrace_clear_sky_valance") is None
 
 
+async def test_an_area_lists_its_periods(hass: HomeAssistant) -> None:
+    """Clear-sky sun on area lists today's and tomorrow's clear-sky periods,
+    as a window's Clear-sky sun does: the winter morning sun is on the
+    table, in one of today's periods."""
+    from homeassistant.util import dt as dt_util
+
+    await _setup(hass, FACADE, TABLE)
+    state = hass.states.get(AREA_SUN)
+    assert state.state == "on"
+    today = state.attributes["periods_today"]
+    assert today and state.attributes["periods_tomorrow"]
+    now = dt_util.now()
+    assert any(
+        dt_util.parse_datetime(p["start"]) <= now < dt_util.parse_datetime(p["end"])
+        for p in today
+    )
+
+
 async def test_a_window_on_a_facade_says_where_it_is(hass: HomeAssistant) -> None:
     """Clear-sky sun of a window with a position names its facade, the
     facade's orientation and how far along it the window is (to the right
