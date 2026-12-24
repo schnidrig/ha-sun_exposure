@@ -451,9 +451,10 @@ class AwningManager:
                 continue
             drop = 0.0
             if valance := self.valance_covers.get(name):
-                # A valance's cover: 100 = open = up
+                # A valance's cover counts like an awning's: 0 = in (up),
+                # 100 = fully out (down)
                 valance_position = _cover_position(self.hass, valance)
-                drop = 0.0 if valance_position is None else 100 - valance_position
+                drop = 0.0 if valance_position is None else valance_position
             positions[name] = (position, drop)
         return positions
 

@@ -99,7 +99,7 @@ the fixed one when fully down (*Motorised valance*). It's assumed to work
 with the awning in too: then it hangs in front of the cassette, from the
 cassette's height down by the fixed valance and its drop.
 
-Its cover counts like a blind's: 100 % (open) is up, 0 % (closed) is fully
+Its cover counts like an awning's: 0 % (closed, in) is up, 100 % is fully
 down. If yours works the other way round, put a template cover in front of
 it that turns the position round.
 

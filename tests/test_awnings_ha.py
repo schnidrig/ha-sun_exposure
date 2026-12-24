@@ -255,6 +255,24 @@ async def test_no_select_without_a_motorised_valance(hass: HomeAssistant) -> Non
     assert hass.states.get("sensor.terrace_clear_sky_valance") is None
 
 
+async def test_a_valance_cover_counts_like_an_awning(hass: HomeAssistant) -> None:
+    """A valance's cover counts like an awning's: 0 % up (in), 100 % fully
+    down."""
+    motorised = {
+        **AWNING,
+        "valance_cover": "cover.terrace_valance",
+        "valance_drop": 0.8,
+    }
+    hass.states.async_set("cover.terrace", "closed", {"current_position": 0})
+    hass.states.async_set("cover.terrace_valance", "closed", {"current_position": 0})
+    await _setup(hass, FACADE, DOOR, TABLE, motorised)
+    manager = hass.data[DOMAIN][MANAGER]
+    name = motorised["name"]
+    assert manager._positions()[name] == (0, 0)
+    hass.states.async_set("cover.terrace_valance", "open", {"current_position": 100})
+    assert manager._positions()[name] == (0, 100)
+
+
 async def test_an_area_lists_its_periods(hass: HomeAssistant) -> None:
     """Clear-sky sun on area lists today's and tomorrow's clear-sky periods,
     as a window's Clear-sky sun does: the winter morning sun is on the
