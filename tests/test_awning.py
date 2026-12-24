@@ -693,6 +693,37 @@ def test_preview_widens_on_the_shadows_side():
     )
 
 
+def test_side_view_says_when_the_shadow_falls_beside_the_awning():
+    """Low sun from the side: the shadow of the middle falls beyond the
+    awning's end, and the side view's title says so; with the sun
+    straight out, or a little to the side, it doesn't."""
+    from custom_components.sun_exposure.awning_preview import render_awning
+
+    calc = shade([awning()], [window(), table()], {"Awning": ["Window", "Table"]})
+    targets = list(calc.targets.values())
+
+    def title(sun, position=(100, 0)):
+        body = render_awning(awning(), targets, position=position, clear=None, sun=sun)
+        return "the shadow falls beside it" in body
+
+    assert title((110, 20))
+    assert title((250, 20), position=None)
+    assert not title((180, 60))
+    assert not title((200, 50))
+    assert not title((110, -5))
+    # A lowered valance hangs lower: its shadow shifts less
+    motorised = awning(valance_drop=1.0)
+
+    def lowered(drop):
+        body = render_awning(
+            motorised, targets, position=(100, drop), clear=None, sun=(110, 35)
+        )
+        return "the shadow falls beside it" in body
+
+    assert lowered(0)
+    assert not lowered(100)
+
+
 def test_preview_does_not_widen_for_a_shadow_on_the_wall():
     """Low sun in front, a little from the side: the shadow is thrown back
     behind the wall's face, onto the wall, and cut off; the view doesn't

@@ -16,7 +16,9 @@ looking out), out from it, and heights above ±0.00.
   where it is now and at the clear-sky extension (dashed), and its shadow
   (the sun's rays past the cassette and the valance's lower edge, at the
   profile angle). Sun from the side is drawn by its profile angle, as for a
-  window's open limit (docs/shading.md).
+  window's open limit (docs/shading.md). When the sun is so far to the
+  side that the shadow of the middle falls beyond the awning's end, the
+  title says so: the shade drawn there isn't on the cut.
 
 The house wall is where the windows and areas are given from: the nearest
 of their facades behind the cassette that runs parallel to the awning's. An
@@ -407,16 +409,28 @@ def _section(
     parts.append(tag("polyline", "awline", points=pts(p(*c) for c in surface(shown))))
     cx, cy = p(0.0, cassette)
     parts.append(tag("rect", "aw", x=cx - 4, y=cy - 6, width=10, height=12))
-    parts.append(
-        text(
-            p.left,
-            top - 6,
-            "From the side, through the middle",
-            "muted",
-            font_size="12",
-        )
-    )
+    title = "From the side, through the middle"
+    if _beside(awning, position, sun):
+        title += ": the shadow falls beside it, see from above"
+    parts.append(text(p.left, top - 6, title, "muted", font_size="12"))
     return parts, top + p.height
+
+
+def _beside(awning: Awning, position: Position | None, sun: Sun) -> bool:
+    """Sun from the side: the shadow of the awning's middle falls beyond its
+    end, so the cut through the middle (drawn by the profile angle) shows
+    shade there is not. Judged at the valance's lower edge, where the
+    shadow shifts least."""
+    if sun[1] <= 0:
+        return False
+    vector = sun_vector(*sun)
+    along = awning.facade.local(vector)[0] - awning.facade.local((0.0, 0.0, 0.0))[0]
+    at = position if position is not None and awning.quads(*position) else None
+    if at is None:
+        at = (100.0, 0.0)  # in, or not known: as fully out
+    drop = awning.valance_drop * at[1] / 100 if awning.motorised else 0.0
+    height = awning.edge_at(at[0])[1] - drop
+    return abs(height * along / vector[2]) > awning.width / 2
 
 
 def _valance(awning: Awning, at: Position) -> str:

@@ -158,7 +158,10 @@ can be missed.
 - **From the side:** a cut through the awning's middle, with the windows
   and areas at their heights, the awning now and at the clear-sky
   extension, and its shadow. Sun from the side is drawn by its profile
-  angle, as in [Shading](shading.md).
+  angle, as in [Shading](shading.md). When it's so far to the side that
+  the shadow of the awning's middle falls beyond its end, the shade drawn
+  here isn't on the cut: the title then says "the shadow falls beside it,
+  see from above".
 
 An awning that hangs in front of the house, on a facade of its own, is drawn
 on a post, with the house wall behind it where its windows and areas are.
