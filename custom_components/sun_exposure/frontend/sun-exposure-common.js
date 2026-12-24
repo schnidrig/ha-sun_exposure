@@ -81,6 +81,9 @@ export const TEXT = {
       clouds: "Clear sky would, clouds now",
       noSun: "No sun",
       note: "The line is the sun's path today. Each window is a dot in the way it faces.",
+      noteFloors:
+        "The line is the sun's path today. Each window is a dot in the way it faces, " +
+        "a row per floor, the lowest nearest the house.",
       pickerName: "Sun Exposure house",
       pickerDescription:
         "The sun's path today and where it is now, with each window as a dot " +
@@ -293,6 +296,9 @@ export const TEXT = {
       clouds: "Bei klarem Himmel ja, jetzt Wolken",
       noSun: "Keine Sonne",
       note: "Die Linie ist der Weg der Sonne heute. Jedes Fenster ist ein Punkt in seiner Blickrichtung.",
+      noteFloors:
+        "Die Linie ist der Weg der Sonne heute. Jedes Fenster ist ein Punkt in seiner Blickrichtung, " +
+        "eine Reihe pro Geschoss, das unterste am nächsten beim Haus.",
       pickerName: "Sun-Exposure-Haus",
       pickerDescription:
         "Der Weg der Sonne heute und wo sie jetzt steht, mit jedem Fenster als " +
@@ -485,12 +491,17 @@ export function sunOrder(orientation, latitude) {
  * and not hidden.
  *
  * - sun: by orientation, the way the sun goes round (see sunOrder); windows
- *   without one (their sensor disabled) last
+ *   placed on a facade (for awnings) by the facade's orientation, and those
+ *   facing the same way along the house in the same direction (left to
+ *   right looking out, in the southern hemisphere right to left), before
+ *   those not placed; windows without an orientation (their sensor
+ *   disabled) last
  * - name: by name
  */
 export function windows(entities, hass, order) {
   const found = new Map();
   const orientations = new Map();
+  const places = new Map();
   for (const entity of entities) {
     if (entity.platform !== DOMAIN) continue;
     // Sunshine detectors, areas and awnings aren't windows
@@ -502,6 +513,16 @@ export function windows(entities, hass, order) {
         ? hass.states?.[entity.entity_id]?.attributes?.orientation
         : undefined;
     if (orientation !== undefined) orientations.set(key, orientation);
+    // With a position on a facade: the facade's orientation, and how far
+    // along it
+    const attributes =
+      role(entity) === "clearSky" ? hass.states?.[entity.entity_id]?.attributes : undefined;
+    if (
+      typeof attributes?.facade_orientation === "number" &&
+      typeof attributes?.along === "number"
+    ) {
+      places.set(key, { facing: attributes.facade_orientation, along: attributes.along });
+    }
     if (entity.disabled_by || entity.hidden_by) continue;
     if (!found.has(key)) {
       const device = hass.devices?.[entity.device_id];
@@ -522,19 +543,31 @@ export function windows(entities, hass, order) {
   }
   const latitude = hass.config?.latitude ?? 0;
   const position = (key) =>
-    orientations.has(key)
-      ? sunOrder(orientations.get(key), latitude)
-      : Infinity;
+    places.has(key)
+      ? sunOrder(places.get(key).facing, latitude)
+      : orientations.has(key)
+        ? sunOrder(orientations.get(key), latitude)
+        : Infinity;
+  // Facing the same way: those placed on a facade first, along the house the
+  // way the sun goes (to the right looking out), then the others
+  const along = (keyA, keyB) => {
+    if (places.has(keyA) !== places.has(keyB)) return places.has(keyA) ? -1 : 1;
+    if (!places.has(keyA)) return 0;
+    return (places.get(keyA).along - places.get(keyB).along) * (latitude < 0 ? -1 : 1);
+  };
   const byName = (a, b) => a.name.localeCompare(b.name);
   return [...found.entries()]
     .sort(([keyA, a], [keyB, b]) =>
       order === "name"
         ? byName(a, b)
-        : position(keyA) - position(keyB) || byName(a, b)
+        : position(keyA) - position(keyB) || along(keyA, keyB) || byName(a, b)
     )
     .map(([key, window]) => ({
       ...window,
       orientation: orientations.get(key) ?? null,
+      // Placed on a facade: how far along the house (metres to the right
+      // looking out), else null
+      along: places.get(key)?.along ?? null,
     }));
 }
 

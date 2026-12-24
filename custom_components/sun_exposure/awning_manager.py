@@ -63,6 +63,9 @@ from .awning import (
     check_layout,
 )
 from .const import (
+    ATTR_ALONG,
+    ATTR_FACADE,
+    ATTR_FACADE_ORIENTATION,
     CONF_AREAS,
     CONF_CORNERS,
     CONF_COVER,
@@ -97,7 +100,7 @@ from .const import (
     SETTING_VALANCE_STRATEGY,
 )
 from .coordinator import SunExposureForecast, sun_position
-from .placement import Facade
+from .placement import Facade, right
 from .schema import edge_points, is_kind, is_window
 
 _LOGGER = logging.getLogger(__name__)
@@ -167,6 +170,33 @@ def async_sync_windows(hass: HomeAssistant, exclude: str | None = None) -> None:
         forecast = entry.runtime_data
         if getattr(forecast, "under_awning", False) != (config[CONF_NAME] in listed):
             hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
+def window_place(
+    hass: HomeAssistant, config: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    """Where a window with a position is on its facade, for sorting the
+    windows along the house: the facade's name and orientation, and how far
+    along it to the right looking out (metres; from the house's reference
+    point if the facade has an origin, else from the facade's own). None
+    without a position or if the facade doesn't exist."""
+    position = config.get(CONF_POSITION)
+    if not position:
+        return None
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        facade_config = entry_config(entry)
+        if is_kind(facade_config, KIND_FACADE) and facade_config.get(
+            CONF_NAME
+        ) == position.get(CONF_FACADE):
+            facade = facade_of(facade_config)
+            east, north, _ = facade.point(float(position[CONF_OFFSET]), 0.0, 0.0)
+            r = right(facade.orientation)
+            return {
+                ATTR_FACADE: facade.name,
+                ATTR_FACADE_ORIENTATION: facade.orientation,
+                ATTR_ALONG: round(east * r[0] + north * r[1], 2) + 0.0,  # not -0.0
+            }
+    return None
 
 
 def facade_of(config: Mapping[str, Any]) -> Facade:

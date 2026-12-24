@@ -78,7 +78,9 @@ triggers:
 ```
 
 *Clear-sky sun* (`binary_sensor.<name>_clear_sky_sun`) also has the window's
-`orientation` as an attribute, and lists today's and tomorrow's
+`orientation` as an attribute (for a window placed on a facade, for
+[awnings](awnings.md), also `facade`, `facade_orientation` and `along`: how
+far along the house it is, in metres to the right looking out), and lists today's and tomorrow's
 periods in its attributes `periods_today` and `periods_tomorrow`, as a list of
 `start` and `end` times, for templates:
 

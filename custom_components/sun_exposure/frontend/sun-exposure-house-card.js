@@ -48,6 +48,8 @@ const FIRST = 46;
 const STEP = 15;
 // Windows this close (degrees) share a line
 const SAME = 8;
+// At most this many windows side by side in a row
+const ROW = 6;
 
 /**
  * Where the house's walls face, 0 to 90°: as configured, else the mean of
@@ -90,6 +92,8 @@ const STYLE = `
   .window.clouds circle { fill: var(--card-background-color, #fff); stroke: #d97706; stroke-dasharray: 3 2; }
   .window.none circle { fill: var(--card-background-color, #fff); stroke: var(--secondary-text-color); opacity: 0.8; }
   .window:focus-visible circle { stroke: var(--primary-color); stroke-width: 3; }
+  .label { font-size: 12px; font-weight: 600; fill: var(--primary-text-color); pointer-events: none;
+    stroke: var(--card-background-color, #fff); stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--secondary-text-color); }
   .legend span { display: flex; align-items: center; gap: 6px; }
   .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid; box-sizing: border-box; }
@@ -174,6 +178,12 @@ class SunExposureHouseCard extends HTMLElement {
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => this._open(ev));
+      // A window's name next to its dot, while pointed at or focused
+      const show = (ev) => this._label(ev.target.closest?.(".window"));
+      this.shadowRoot.addEventListener("pointerover", show);
+      this.shadowRoot.addEventListener("focusin", show);
+      this.shadowRoot.addEventListener("pointerout", () => this._label(null));
+      this.shadowRoot.addEventListener("focusout", () => this._label(null));
       this.shadowRoot.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") {
           ev.preventDefault();
@@ -202,7 +212,9 @@ class SunExposureHouseCard extends HTMLElement {
           <span><span class="dot clouds"></span>${escape(h.clouds)}</span>
           <span><span class="dot none"></span>${escape(h.noSun)}</span>
         </div>
-        <p class="note">${escape(h.note)}</p>
+        <p class="note">${escape(
+          this._windows?.some((w) => w.floor) ? h.noteFloors : h.note
+        )}</p>
       </ha-card>`;
   }
 
@@ -257,9 +269,12 @@ class SunExposureHouseCard extends HTMLElement {
       const a = ((azimuth - turn) * Math.PI) / 180;
       return HOUSE / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
     };
+    // Sorted by the way they face; on a line, in the windows' order (along
+    // the house, for windows placed on a facade)
     const facing = this._windows
-      .filter((w) => typeof w.orientation === "number")
-      .map((w) => ({ w, azimuth: ((w.orientation % 360) + 360) % 360 }))
+      .map((w, index) => ({ w, index }))
+      .filter(({ w }) => typeof w.orientation === "number")
+      .map(({ w, index }) => ({ w, index, azimuth: ((w.orientation % 360) + 360) % 360 }))
       .sort((a, b) => a.azimuth - b.azimuth);
     const lines = [];
     for (const item of facing) {
@@ -271,21 +286,86 @@ class SunExposureHouseCard extends HTMLElement {
     if (lines.length > 1 && lines[0].azimuth + 360 - lines[lines.length - 1].azimuth <= SAME) {
       lines[lines.length - 1].items.push(...lines.shift().items);
     }
+    // A row per floor, the lowest nearest the house, the same all round;
+    // windows without a floor after them
+    const floors = [
+      ...new Map(
+        this._windows.filter((w) => w.floor).map((w) => [w.floor.name, w.floor])
+      ).values(),
+    ].sort(
+      (a, b) =>
+        (a.level ?? Infinity) - (b.level ?? Infinity) || a.name.localeCompare(b.name)
+    );
+    const floorRow = (w) => {
+      const index = floors.findIndex((f) => f.name === w.floor?.name);
+      return index < 0 ? floors.length : index;
+    };
     const dots = [];
-    for (const line of lines) {
-      const azimuth = line.items.reduce((sum, i) => sum + i.azimuth, 0) / line.items.length;
-      const states = line.items.map((i) => this._state(i.w));
+    for (const [n, line] of lines.entries()) {
+      // The mean way they face, round north too (355° and 3° make 359°)
+      const first = line.items[0].azimuth;
+      const azimuth =
+        (first +
+          line.items.reduce((sum, i) => sum + (((i.azimuth - first + 540) % 360) - 180), 0) /
+            line.items.length +
+          360) %
+        360;
+      // Side by side in front of the wall, left to right looking out: the
+      // windows placed on a facade by where they are along it, then the
+      // others in the windows' order. A row takes as many as fit before
+      // the next line's; the rest go in rows further out.
+      const items = [...line.items].sort((a, b) => {
+        const placedA = typeof a.w.along === "number";
+        const placedB = typeof b.w.along === "number";
+        if (placedA !== placedB) return placedA ? -1 : 1;
+        return (placedA ? a.w.along - b.w.along : 0) || a.index - b.index;
+      });
+      let gap = 360;
+      for (const [m, other] of lines.entries()) {
+        if (m === n) continue;
+        const d = Math.abs(((other.azimuth - azimuth + 540) % 360) - 180);
+        gap = Math.min(gap, d);
+      }
+      // Each floor in its row; one with more than fit takes more rows, and
+      // the floors above it move out
+      const rows = [];
+      let pushed = 0;
+      const byFloor = new Map();
+      for (const item of items) {
+        const row = floorRow(item.w);
+        if (!byFloor.has(row)) byFloor.set(row, []);
+        byFloor.get(row).push(item);
+      }
+      for (const row of [...byFloor.keys()].sort((a, b) => a - b)) {
+        const group = byFloor.get(row);
+        for (let k = 0, at = row + pushed; k < group.length; at++) {
+          const r = FIRST + STEP * at;
+          const fits = Math.floor((gap * Math.PI * r) / 180 / STEP);
+          const count = Math.max(1, Math.min(ROW, fits));
+          rows[at] = group.slice(k, k + count);
+          k += count;
+          if (k < group.length) pushed++;
+        }
+      }
+      const states = items.map((i) => this._state(i.w));
       const [x1, y1] = point(azimuth, wall(azimuth) + 2);
-      const [x2, y2] = point(azimuth, FIRST + STEP * (line.items.length - 1));
+      const [x2, y2] = point(azimuth, FIRST + STEP * (rows.length - 1));
       parts.push(`<line class="ray ${states.includes("sun") ? "sun" : ""}"
         x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"></line>`);
-      line.items.forEach((item, k) => {
-        const [x, y] = point(azimuth, FIRST + STEP * k);
-        const name = item.w.name;
-        dots.push(`<g class="window ${states[k]}" tabindex="0" role="button" data-window="${escape(
-          item.w.sunshine || item.w.clearSky
-        )}" aria-label="${escape(name)}"><title>${escape(name)}</title>
-          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5"></circle></g>`);
+      // To the right looking out
+      const [rx, ry] = [Math.cos((azimuth * Math.PI) / 180), Math.sin((azimuth * Math.PI) / 180)];
+      rows.forEach((row = [], r) => {
+        const [cx, cy] = point(azimuth, FIRST + STEP * r);
+        row.forEach((item, j) => {
+          const shift = (j - (row.length - 1) / 2) * STEP;
+          const x = cx + shift * rx;
+          const y = cy + shift * ry;
+          const name = item.w.name;
+          dots.push(`<g class="window ${this._state(item.w)}" tabindex="0" role="button" data-window="${escape(
+            item.w.sunshine || item.w.clearSky
+          )}" data-name="${escape(name)}" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}"
+            aria-label="${escape(name)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5"></circle></g>`);
+        });
       });
     }
     parts.push(...dots);
@@ -304,9 +384,29 @@ class SunExposureHouseCard extends HTMLElement {
         position.elevation
       )}°`;
     }
+    parts.push(`<text class="label" display="none"></text>`);
     return `<svg viewBox="-12 -12 344 344" role="img" aria-label="${escape(`${t.houseCard.title}${
       label ? ` (${label})` : ""
     }`)}">${parts.join("")}</svg>`;
+  }
+
+  /** Show a window's name above its dot (dot: its .window group), or hide it. */
+  _label(dot) {
+    const label = this.shadowRoot?.querySelector(".label");
+    if (!label) return;
+    if (!dot?.dataset?.name) {
+      label.setAttribute("display", "none");
+      return;
+    }
+    const x = Number(dot.dataset.x);
+    const y = Number(dot.dataset.y);
+    label.textContent = dot.dataset.name;
+    // Kept inside the drawing: from the left or right edge near them
+    const anchor = x < 70 ? "start" : x > 250 ? "end" : "middle";
+    label.setAttribute("text-anchor", anchor);
+    label.setAttribute("x", (anchor === "start" ? x - 6 : anchor === "end" ? x + 6 : x).toFixed(1));
+    label.setAttribute("y", (y - 11).toFixed(1));
+    label.removeAttribute("display");
   }
 
   /** A window's dot: scroll to its card on the page, else open its details. */

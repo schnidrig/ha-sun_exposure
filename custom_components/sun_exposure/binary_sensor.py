@@ -64,7 +64,11 @@ from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 import homeassistant.util.dt as dt_util
 
 from .awning_entities import AreaSunSensor, BeyondDepthWithAwningSensor, NeededSensor
+from .awning_manager import window_place
 from .const import (
+    ATTR_ALONG,
+    ATTR_FACADE,
+    ATTR_FACADE_ORIENTATION,
     CONF_DESCRIPTION,
     CONF_ORIENTATION,
     CONF_SUNSHINE,
@@ -230,6 +234,9 @@ class ClearSkySunSensor(BinarySensorEntity):
     - description: the window's description, if any
     - orientation: the azimuth straight out of the window, e.g. for sorting
       the windows the way the sun goes round (the overview dashboard does)
+    - facade, facade_orientation, along: with a position (awnings), the
+      window's facade and how far along it, to the right looking out: the
+      dashboard sorts the windows of a facade by it
     - periods_today, periods_tomorrow: the sunlit periods from the forecast,
       as a list of {start, end} (local times), e.g. for templates
     """
@@ -243,6 +250,9 @@ class ClearSkySunSensor(BinarySensorEntity):
             CONF_ORIENTATION,
             ATTR_PERIODS_TODAY,
             ATTR_PERIODS_TOMORROW,
+            ATTR_FACADE,
+            ATTR_FACADE_ORIENTATION,
+            ATTR_ALONG,
         }
     )
 
@@ -259,6 +269,7 @@ class ClearSkySunSensor(BinarySensorEntity):
         self.forecast = forecast
         self._description = config.get(CONF_DESCRIPTION)
         self._orientation = config[CONF_ORIENTATION]
+        self._config = config
 
     @property
     def is_on(self) -> bool:
@@ -276,6 +287,8 @@ class ClearSkySunSensor(BinarySensorEntity):
         }
         if self._description:
             attributes[CONF_DESCRIPTION] = self._description
+        if self.hass is not None and (place := window_place(self.hass, self._config)):
+            attributes.update(place)
         return attributes
 
     async def async_added_to_hass(self) -> None:

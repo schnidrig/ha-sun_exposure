@@ -255,6 +255,36 @@ async def test_no_select_without_a_motorised_valance(hass: HomeAssistant) -> Non
     assert hass.states.get("sensor.terrace_clear_sky_valance") is None
 
 
+async def test_a_window_on_a_facade_says_where_it_is(hass: HomeAssistant) -> None:
+    """Clear-sky sun of a window with a position names its facade, the
+    facade's orientation and how far along it the window is (to the right
+    looking out; from the house's reference point with an origin), for the
+    dashboard's order. A window without a position has none of these."""
+    facade = {**FACADE, "origin": {"east": 10.0, "north": -4.0}}
+    left = {
+        **DOOR,
+        "name": "Left Window",
+        "position": {**DOOR["position"], "offset": -2.0},
+    }
+    plain = {
+        "name": "Plain",
+        "orientation": 90,
+        "glass_height": 1.5,
+        "sill_height": 0.8,
+        "openings": [{"azimuth": 0}, {"azimuth": 180}],
+    }
+    await _setup(hass, facade, DOOR, left, plain)
+    door = hass.states.get("binary_sensor.terrace_door_clear_sky_sun").attributes
+    other = hass.states.get("binary_sensor.left_window_clear_sky_sun").attributes
+    assert door["facade"] == "South"
+    assert door["facade_orientation"] == 180
+    # Looking out of a south wall, right is west: along = -east
+    assert door["along"] == -10.0
+    assert other["along"] == -12.0  # 2 m to the left: further east, less along
+    attributes = hass.states.get("binary_sensor.plain_clear_sky_sun").attributes
+    assert not {"facade", "facade_orientation", "along"} & set(attributes)
+
+
 async def test_problems_become_a_repair(hass: HomeAssistant) -> None:
     """A window without a position and a missing area: a repair issue, and
     the awning goes on with what it has."""

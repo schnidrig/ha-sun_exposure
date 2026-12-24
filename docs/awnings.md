@@ -36,6 +36,8 @@ Each step works without the later ones.
 2. **Place the windows under the awning.** In each window's options, open
    *Position*: which facade, where the glass is along it, how deep it sits
    in the wall, and its width. The section appears once a facade exists.
+   Placed windows also go along the house in the [dashboard](dashboard.md)'s
+   lists, in the order they sit on the facade.
 3. **The awning.** *Add entry* > *Awnings* > *Awning*: where it hangs, its
    width, and the lower edge of its valance measured at a few positions.
    Pick the windows it shades.

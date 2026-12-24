@@ -111,3 +111,9 @@ DEFAULT_MIN_GAIN = 10
 # Unique ID prefixes of their entities (the dashboard skips them)
 AWNING_PREFIX = "awning_"
 AREA_PREFIX = "area_"
+
+# A window's place on its facade (attributes of Clear-sky sun, with a
+# position): for sorting the windows along the house
+ATTR_FACADE = "facade"
+ATTR_FACADE_ORIENTATION = "facade_orientation"
+ATTR_ALONG = "along"

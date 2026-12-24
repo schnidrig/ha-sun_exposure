@@ -29,8 +29,11 @@ Windows without an area or floor come last, under *Other*.
 
 Within each group, the windows follow the sun round the house, by their
 `orientation`: north, east, south, then west (in the southern hemisphere
-south, east, north, then west). Windows facing the same way are sorted by
-name. After changing a window's orientation, reload the dashboard.
+south, east, north, then west). Windows placed on a facade (for
+[awnings](awnings.md)) go by their facade's orientation, and those facing
+the same way along the house, the way the sun goes: from left to right
+looking out (right to left in the southern hemisphere). Other windows
+facing the same way come after them, sorted by name. After changing a window's orientation, reload the dashboard.
 
 The dashboard is generated from your windows: when you add, rename or delete one, change its area or floor,
 or enable or disable its entities, it follows. Entities that you disable or
@@ -65,7 +68,12 @@ The top of the *Today* page:
   solid where the sun has been, dashed ahead) and the sun now. Each window is a dot in the direction
   it faces: amber while the sun shines in, dashed while the clear sky would
   bring sun but clouds don't, grey otherwise. Windows that face the same way
-  line up. The house is a square, turned so that its walls face the way the
+  sit side by side in front of their wall, from left to right looking out
+  (those placed on a facade where they are along it). Each floor has its
+  row, the lowest nearest the house, by the floors' levels; windows without
+  a floor go in the row after them. A floor with more windows than fit
+  takes another row, and the floors above it move out. Point at a dot to
+  see its name. The house is a square, turned so that its walls face the way the
   windows do. Tap a dot to jump to that window's card.
 - **The day at each window:** a lane per window, in the order the sun goes
   round, from the hour before sunrise to the hour after sunset. A lane per
