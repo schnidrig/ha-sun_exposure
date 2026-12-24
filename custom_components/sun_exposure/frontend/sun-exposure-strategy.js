@@ -29,7 +29,7 @@
 // The shared part and the cards, with this file's version (?v=…), so that
 // browsers fetch them again after an update
 const VERSION = new URL(import.meta.url).search;
-const { DOMAIN, addon, detectors, settingsPath, texts, windowOf, windows } = await import(
+const { DOMAIN, addon, awningOf, detectors, settingsPath, texts, windowOf, windows } = await import(
   `./sun-exposure-common.js${VERSION}`
 );
 await Promise.all(
@@ -345,6 +345,24 @@ class SunExposureDashboardStrategy extends HTMLElement {
    */
   static windowEntities(entityId, entities, hass) {
     return windowOf(entityId, entities, hass);
+  }
+
+  /**
+   * For other dashboards (shade_control's): the awning an entity belongs
+   * to, or null. An interface between the two repositories, like
+   * windowEntities.
+   *
+   *   entityId  any entity of an awning, e.g. its Clear-sky extension
+   *   entities  the entity registry (config/entity_registry/list)
+   *   hass      the frontend's hass object
+   *
+   * Result: { entryId, name, title (the device's own name), preview (its
+   * image entity, or null), clearSky: the Clear-sky sun sensors of the
+   * windows and areas it shades, each with periods_today and
+   * periods_tomorrow }.
+   */
+  static awningEntities(entityId, entities, hass) {
+    return awningOf(entityId, entities, hass);
   }
 
   static getCreateSuggestions() {

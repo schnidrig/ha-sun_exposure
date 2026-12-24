@@ -826,6 +826,43 @@ export async function findAwning(hass, entityId) {
   return { ...awning, windows: windows(entities, hass, "name"), areas };
 }
 
+/**
+ * The awning an entity belongs to (any of its own), with the clear-sky sun
+ * sensors of its targets: of each window and area its Clear-sky extension
+ * lists. { entryId, name, title, preview, clearSky: [entity IDs] }, or null
+ * if the entity isn't an awning's. Synchronous, for other dashboards
+ * (awningEntities in the strategy).
+ */
+export function awningOf(entityId, entities, hass) {
+  const entity = entities.find((e) => e.entity_id === entityId);
+  if (!entity || entity.platform !== DOMAIN || !entity.unique_id?.startsWith("awning_")) {
+    return null;
+  }
+  const key = entity.config_entry_id;
+  const { awnings, areas } = addon(entities, hass);
+  const awning = awnings.find((a) => a.entryId === key);
+  if (!awning) return null;
+  const extension = awning.entities.extension
+    ? hass.states?.[awning.entities.extension]
+    : null;
+  const titles = Object.keys(extension?.attributes?.targets ?? {});
+  const all = windows(entities, hass, "name");
+  const clearSky = titles
+    .map(
+      (title) =>
+        all.find((w) => w.title === title)?.clearSky ??
+        areas.find((a) => a.title === title)?.entities.sun
+    )
+    .filter(Boolean);
+  return {
+    entryId: awning.entryId,
+    name: awning.name,
+    title: awning.title,
+    preview: awning.entities.preview ?? null,
+    clearSky,
+  };
+}
+
 /** The detector of an entity (its binary sensor, or any other of its own), or null. */
 export async function findDetector(hass, entityId) {
   const found = detectors(await registry(hass), hass);
