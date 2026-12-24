@@ -15,7 +15,8 @@ and editing the window keeps them. async_setup_entry reads them
 sun never show a state computed without them. Changing one doesn't reload
 the window: the open limit is recomputed at once.
 
-A window under an awning has a third, *Sun allowed on the glass*
+A window under an awning has a third, *Sun allowed on the glass*; an area
+has *Required shade*, an awning *Least shade worth extending*
 (awning_entities.py).
 """
 
@@ -35,9 +36,9 @@ from homeassistant.const import EntityCategory, UnitOfLength
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .awning_entities import RequiredShadeNumber, SunAllowedNumber
+from .awning_entities import MinGainNumber, RequiredShadeNumber, SunAllowedNumber
 from .awning_manager import existing_manager
-from .const import KIND_AREA, SETTING_DEPTH, SETTING_MEASURING_HEIGHT
+from .const import KIND_AREA, KIND_AWNING, SETTING_DEPTH, SETTING_MEASURING_HEIGHT
 from .coordinator import SunExposureForecast
 from .entity import window_device
 from .schema import is_kind
@@ -74,9 +75,13 @@ async def async_setup_entry(
     entry: ConfigEntry[SunExposureForecast],
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add a window's settings, or an area's."""
-    if is_kind({**entry.data, **entry.options}, KIND_AREA):
+    """Add a window's settings, an area's or an awning's."""
+    config = {**entry.data, **entry.options}
+    if is_kind(config, KIND_AREA):
         async_add_entities([RequiredShadeNumber(entry)])
+        return
+    if is_kind(config, KIND_AWNING):
+        async_add_entities([MinGainNumber(entry)])
         return
     async_add_entities(RoomNumber(entry, description) for description in DESCRIPTIONS)
     if entry.runtime_data.under_awning:

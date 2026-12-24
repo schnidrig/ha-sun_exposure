@@ -66,6 +66,7 @@ from .const import (
     KIND_AWNING,
     KIND_FACADE,
     SETTING_ACTIVE,
+    SETTING_MIN_GAIN,
     SETTING_REQUIRED_SHADE,
     SETTING_VALANCE_STRATEGY,
 )
@@ -82,7 +83,12 @@ CONF_RECT_WIDTH = "rect_width"
 CONF_RECT_DEPTH = "rect_depth"
 
 # Settings kept in an entry's options beside the description
-SETTINGS = (SETTING_REQUIRED_SHADE, SETTING_ACTIVE, SETTING_VALANCE_STRATEGY)
+SETTINGS = (
+    SETTING_REQUIRED_SHADE,
+    SETTING_ACTIVE,
+    SETTING_VALANCE_STRATEGY,
+    SETTING_MIN_GAIN,
+)
 
 
 def _metres(minimum: float, maximum: float) -> NumberSelector:

@@ -88,6 +88,7 @@ AWNING_PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.CALENDAR,
     Platform.IMAGE,
+    Platform.NUMBER,  # Least shade worth extending
     Platform.SELECT,  # only with a motorised valance
     Platform.SENSOR,
 ]

@@ -106,6 +106,8 @@ CONF_AREAS = "areas"
 SETTING_REQUIRED_SHADE = "required_shade"  # %, area
 SETTING_ACTIVE = "active"  # area
 SETTING_VALANCE_STRATEGY = "valance_strategy"  # awning with a motorised valance
+SETTING_MIN_GAIN = "min_gain"  # %, awning: least shade worth extending
+DEFAULT_MIN_GAIN = 10
 # Unique ID prefixes of their entities (the dashboard skips them)
 AWNING_PREFIX = "awning_"
 AREA_PREFIX = "area_"

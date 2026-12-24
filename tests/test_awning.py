@@ -484,6 +484,17 @@ def test_needed_ignores_tiny_gains():
     assert calc.needed("Awning", 180, 60)
 
 
+def test_least_shade_worth_extending_is_the_awnings():
+    """min_gain per awning: 0 makes it needed whenever it extends."""
+    beside = table(corners=((1.8, 1.0), (4.0, 1.0), (4.0, 2.5), (1.8, 2.5)))
+    eager = awning()
+    eager.min_gain = 0.0
+    calc = shade([eager], [beside], {"Awning": ["Table"]})
+    assert calc.needed("Awning", 180, 60)
+    eager.min_gain = 0.5
+    assert not calc.needed("Awning", 180, 60)
+
+
 def test_one_target_with_a_gain_is_enough():
     """The awning shades the window well and the table beside it hardly:
     needed, for the window."""

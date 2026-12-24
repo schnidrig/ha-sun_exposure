@@ -12,7 +12,9 @@ An awning's device:
   default)
 - Clear-sky valance (sensor, %: how far down), with a motorised valance
 - Clear-sky awning needed (binary sensor): the clear-sky extension is
-  above 0, and fully out it shades at least 10 % of a target's sunlit part
+  above 0, and fully out it shades at least Least shade worth extending
+  (default 10 %) of a target's sunlit part
+- Least shade worth extending (number, %, configuration)
 - Valance strategy (select), with a motorised valance
 
 An area's device:
@@ -54,8 +56,10 @@ from .const import (
     CONF_VALANCE_COVER,
     CONF_VALANCE_DROP,
     CONF_WINDOWS,
+    DEFAULT_MIN_GAIN,
     DOMAIN,
     SETTING_ACTIVE,
+    SETTING_MIN_GAIN,
     SETTING_REQUIRED_SHADE,
     SETTING_SUN_ALLOWED,
     SETTING_VALANCE_STRATEGY,
@@ -278,6 +282,45 @@ class StrategySelect(_AwningEntity, SelectEntity):
         self.hass.config_entries.async_update_entry(
             self.entry, options={**self.entry.options, SETTING_VALANCE_STRATEGY: option}
         )
+        self.async_write_ha_state()
+
+
+class MinGainNumber(_AwningEntity, NumberEntity):
+    """Least shade worth extending: Clear-sky awning needed stays off unless,
+    fully out, the awning would shade at least this share (%) of the sunlit
+    part of one of its targets. Kept in the entry's options."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_min_value = 0
+    _attr_native_max_value = 100
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        """Initialize for an awning's entry."""
+        super().__init__(entry, SETTING_MIN_GAIN)
+        self.entry = entry
+
+    def _snapshot(self) -> Any:
+        return self.native_value
+
+    @property
+    def available(self) -> bool:
+        """Always: it's a setting."""
+        return True
+
+    @property
+    def native_value(self) -> float:
+        """The setting, from the entry's options."""
+        return float(self.entry.options.get(SETTING_MIN_GAIN, DEFAULT_MIN_GAIN))
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Change it; the needed sensor and the calendar follow at once."""
+        self.hass.config_entries.async_update_entry(
+            self.entry, options={**self.entry.options, SETTING_MIN_GAIN: value}
+        )
+        self.manager.set_min_gain(self.awning, value)
         self.async_write_ha_state()
 
 

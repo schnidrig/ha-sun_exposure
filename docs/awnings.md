@@ -51,9 +51,10 @@ how.
 | Entity | |
 |---|---|
 | *Clear-sky extension* | The cover position (%) that gives every window and area its shade under a clear sky. 0 while the sun reaches none of them, 100 when even fully out isn't enough. Its attributes say what each one needs, which one decides, which can't be shaded enough, how much of each one's sunlit part the awning could shade fully out (`gains`, %), and the awning's cover. |
-| *Clear-sky awning needed* | On while the clear-sky extension is above 0 and the awning helps: fully out, it would shade at least 10 % of the sunlit part of one of its windows or areas. Low winter sun from the side may reach under it, and it could shade only a few points; then it stays off, though the extension says 100. For a controller that only knows in and out. |
+| *Clear-sky awning needed* | On while the clear-sky extension is above 0 and the awning helps: fully out, it would shade at least *Least shade worth extending* of the sunlit part of one of its windows or areas. Low winter sun from the side may reach under it, and it could shade only a few points; then it stays off, though the extension says 100. For a controller that only knows in and out. |
 | *Clear-sky extension for …* | One per window and area, disabled by default: for an automation that cares about one of them only. |
 | *Clear-sky valance* | With a motorised valance: how far down it should be (%): 0 up, 100 fully down. Its cover counts the other way round (100 % is up): set the cover to 100 minus this. |
+| *Least shade worth extending* | A setting (%, default 10, under Configuration): how much of a window's or area's sunlit part the awning must be able to shade, fully out, to count as needed. 0: needed whenever it extends. Raise it if the awning goes out for little; it changes only *Clear-sky awning needed* and its calendar, not the extension. |
 | *Valance strategy* | With a motorised valance: which goes first, see below. |
 | *Clear-sky awning needed* (calendar) | When the awning will be needed, today and ahead. Disabled by default; see [Calendars and pictures](#calendars-and-pictures). |
 | *Preview* (image) | The awning from above and from the side, with its shadow. |

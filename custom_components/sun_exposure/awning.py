@@ -31,8 +31,9 @@ awnings is shared between them:
   needs the least. Of a target's points, the cheapest `required` share is
   chosen; each awning extends to the largest need among its chosen points.
 - needed: the clear-sky extension is above 0, and fully out the awning
-  would shade at least MIN_GAIN of the sunlit part of one of its targets
-  (not for the few points it reaches of low sun from the side).
+  would shade at least its min_gain (Least shade worth extending, default
+  MIN_GAIN) of the sunlit part of one of its targets (not for the few
+  points it reaches of low sun from the side).
 - live: from the awnings' current positions, how much of each target is in
   shade, and for windows the top of the lit glass (for the open limit with
   awning).
@@ -81,7 +82,7 @@ AREA_POINTS = 200
 LIT_TOP_COLUMNS = tuple(0.02 + 0.96 * i / 11 for i in range(12))
 
 # An awning is needed only if, fully out, it would shade at least this share
-# of the sunlit part of one of its targets
+# of the sunlit part of one of its targets (by default; a setting per awning)
 MIN_GAIN = 0.1
 
 # (extension %, valance drop %)
@@ -186,10 +187,13 @@ class Awning:
         valance_height: float,
         edge: Sequence[EdgePoint],
         valance_drop: float = 0.0,
+        min_gain: float = MIN_GAIN,
     ) -> None:
         """Check the description and keep it. Raises ValueError if the edge
-        can't be an awning's (see check_edge)."""
+        can't be an awning's (see check_edge). min_gain: the least share of
+        a target's sunlit part it must be able to shade to be needed."""
         self.name = name
+        self.min_gain = min_gain
         self.facade = facade
         self.offset = offset
         self.level = level
@@ -542,7 +546,8 @@ class AwningResult:
     extension each of its targets needs from it; deciding: the target that
     needs the most; insufficient: its targets that even fully out it (with
     the others) can't shade enough; gains: for each target that needs
-    shade, the share of its sunlit part the awning could shade fully out.
+    shade, the share of its sunlit part the awning could shade fully out;
+    min_gain: the awning's, for helps.
     """
 
     extension: float = 0.0
@@ -551,13 +556,14 @@ class AwningResult:
     deciding: str | None = None
     insufficient: list[str] = field(default_factory=list)
     gains: dict[str, float] = field(default_factory=dict)
+    min_gain: float = MIN_GAIN
 
     @property
     def helps(self) -> bool:
         """Whether it's needed: it extends, and fully out it shades a
-        meaningful part (MIN_GAIN) of one of its targets."""
+        meaningful part (min_gain) of one of its targets."""
         return self.extension > 0 and any(
-            gain >= MIN_GAIN - _EPSILON for gain in self.gains.values()
+            gain >= self.min_gain - _EPSILON for gain in self.gains.values()
         )
 
 
@@ -621,7 +627,10 @@ class AwningShade:
         are switched off too (for the calendar: geometry ahead of time)."""
         strategies = strategies or {}
         result = ClearSky(
-            awnings={name: AwningResult() for name in self.awnings},
+            awnings={
+                name: AwningResult(min_gain=awning.min_gain)
+                for name, awning in self.awnings.items()
+            },
         )
         if elevation <= 0:
             return result

@@ -860,6 +860,9 @@
       "measuring_height": {
         "name": "Measuring height"
       },
+      "min_gain": {
+        "name": "Least shade worth extending"
+      },
       "required_shade": {
         "name": "Required shade"
       },

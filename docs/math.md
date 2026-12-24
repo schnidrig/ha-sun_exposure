@@ -244,8 +244,8 @@ between two and not be seen at all.
 
 **Needed.** *Clear-sky awning needed* holds while the clear-sky extension
 is above 0 and the awning helps: of some target's points that need shade,
-at least 10 % are ones it can shade at all (fully out, with the valance
-under its strategy; `MIN_GAIN`). Counted for the awning alone, also for
+at least *Least shade worth extending* (default 10 %) are ones it can
+shade at all (fully out, with the valance under its strategy). Counted for the awning alone, also for
 points another awning shades more cheaply.
 
 **The calendar.** It holds while *Clear-sky awning needed* would, with

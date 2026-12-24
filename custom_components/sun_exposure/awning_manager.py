@@ -85,11 +85,13 @@ from .const import (
     CONF_VALANCE_HEIGHT,
     CONF_WIDTH,
     CONF_WINDOWS,
+    DEFAULT_MIN_GAIN,
     DOMAIN,
     KIND_AREA,
     KIND_AWNING,
     KIND_FACADE,
     SETTING_ACTIVE,
+    SETTING_MIN_GAIN,
     SETTING_REQUIRED_SHADE,
     SETTING_SUN_ALLOWED,
     SETTING_VALANCE_STRATEGY,
@@ -189,6 +191,7 @@ def awning_of(config: Mapping[str, Any], facade: Facade) -> Awning:
         valance_height=float(config.get(CONF_VALANCE_HEIGHT) or 0.0),
         edge=edge_points(config),
         valance_drop=float(config.get(CONF_VALANCE_DROP) or 0.0),
+        min_gain=float(config.get(SETTING_MIN_GAIN, DEFAULT_MIN_GAIN)) / 100,
     )
 
 
@@ -320,6 +323,14 @@ class AwningManager:
     def set_strategy(self, name: str, strategy: str) -> None:
         """Change an awning's valance strategy; recompute."""
         self.strategies[name] = strategy
+        self.version += 1
+        self.request()
+
+    @callback
+    def set_min_gain(self, name: str, value: float) -> None:
+        """Change an awning's Least shade worth extending (%); recompute."""
+        if awning := self.awnings.get(name):
+            awning.min_gain = value / 100
         self.version += 1
         self.request()
 

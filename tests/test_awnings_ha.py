@@ -7,6 +7,7 @@ high: low winter sun from the south-east.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import pytest
@@ -75,6 +76,9 @@ OPEN_LIMIT = "sensor.terrace_door_clear_sky_open_limit"
 AREA_SUN = "binary_sensor.table_clear_sky_sun_on_area"
 AREA_SHADE = "sensor.table_shade_on_area"
 REQUIRED = "number.table_required_shade"
+
+
+MIN_GAIN = "number.terrace_least_shade_worth_extending"
 ACTIVE = "switch.table_active"
 
 
@@ -404,12 +408,40 @@ async def test_window_position_only_with_facades(hass: HomeAssistant) -> None:
     assert window.options["glass_width"] == 1.0
 
 
+async def test_least_shade_worth_extending(hass: HomeAssistant) -> None:
+    """The awning's setting: needed only if, fully out, it shades at least
+    that much of a target's sunlit part; the extension stays. Kept."""
+    _cover(hass, 0)
+    # A table mostly beside the awning: fully out, it reaches only a strip
+    beside = {
+        **TABLE,
+        "corners": [{**c, "offset": c["offset"] + 3.3} for c in TABLE["corners"]],
+    }
+    entries = await _setup(hass, FACADE, beside, {**AWNING, "windows": []})
+    assert hass.states.get(MIN_GAIN).state == "10.0"
+    extension = hass.states.get(EXTENSION)
+    assert extension.state == "100.0"
+    gain = extension.attributes["gains"]["Table"]
+    assert 0 < gain < 10
+    assert hass.states.get(NEEDED).state == "off"  # a strip isn't worth it
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": MIN_GAIN, "value": math.floor(gain)},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(NEEDED).state == "on"
+    assert hass.states.get(EXTENSION).state == extension.state
+    assert entries[2].options["min_gain"] == math.floor(gain)
+
+
 async def test_edit_an_awning(hass: HomeAssistant) -> None:
     """The options flow edits an awning and keeps its settings."""
     entries = await _setup(hass, FACADE, DOOR, TABLE, AWNING)
     awning = entries[3]
     hass.config_entries.async_update_entry(
-        awning, options={"valance_strategy": "valance_first"}
+        awning, options={"valance_strategy": "valance_first", "min_gain": 25}
     )
     result = await hass.config_entries.options.async_init(awning.entry_id)
     assert result["step_id"] == "awning_options"
@@ -433,6 +465,7 @@ async def test_edit_an_awning(hass: HomeAssistant) -> None:
     assert awning.options["offset"] == 0.5
     assert awning.options["areas"] == []
     assert awning.options["valance_strategy"] == "valance_first"
+    assert awning.options["min_gain"] == 25
     assert set(hass.states.get(EXTENSION).attributes["targets"]) <= {"Terrace Door"}
 
 
