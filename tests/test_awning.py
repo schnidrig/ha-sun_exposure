@@ -559,6 +559,87 @@ def test_render_awning():
     assert 'class="shadow' not in unknown
 
 
+def _plan_frame_and_shadow(body: str):
+    """The top view's frame (its clip rectangle) and its shadow's points."""
+    from xml.etree import ElementTree
+
+    ns = {"s": "http://www.w3.org/2000/svg"}
+    root = ElementTree.fromstring(body)
+    rect = root.find(".//s:clipPath[@id='plan']/s:rect", ns)
+    frame = [float(rect.get(k)) for k in ("x", "y", "width", "height")]
+    points = [
+        tuple(float(v) for v in pair.split(","))
+        for polygon in root.iterfind(".//s:polygon[@class='shadowpart']", ns)
+        for pair in polygon.get("points").split()
+    ]
+    return frame, points
+
+
+def _beside_the_awning(body: str) -> tuple[float, float]:
+    """The space in the top view left and right of the awning, in pixels."""
+    from xml.etree import ElementTree
+
+    ns = {"s": "http://www.w3.org/2000/svg"}
+    (x, _, width, _), _ = _plan_frame_and_shadow(body)
+    rect = ElementTree.fromstring(body).find(".//s:rect[@class='awtop']", ns)
+    left = float(rect.get("x"))
+    return left - x, x + width - left - float(rect.get("width"))
+
+
+def test_preview_widens_on_the_shadows_side():
+    """Morning sun from the left looking out: the shadow falls to the
+    right, and the view widens to the right only. Evening sun the other way
+    round. Straight out, there is nothing to widen."""
+    from custom_components.sun_exposure.awning_preview import render_awning
+
+    calc = shade([awning()], [window(), table()], {"Awning": ["Window", "Table"]})
+    targets = list(calc.targets.values())
+
+    def render(sun, position=(100, 0)):
+        return render_awning(awning(), targets, position=position, clear=None, sun=sun)
+
+    # The facade faces south (180°): sun at 120° is on the left looking out
+    left, right = _beside_the_awning(render((120, 20)))
+    assert right > 3 * left
+    left, right = _beside_the_awning(render((240, 20)))
+    assert left > 3 * right
+    assert (
+        _plan_frame_and_shadow(render((180, 60)))[0]
+        == _plan_frame_and_shadow(render((180, 60), position=None))[0]
+    )
+
+
+def test_preview_does_not_widen_for_a_shadow_on_the_wall():
+    """Low sun in front, a little from the side: the shadow is thrown back
+    behind the wall's face, onto the wall, and cut off; the view doesn't
+    widen for it."""
+    from custom_components.sun_exposure.awning_preview import render_awning
+
+    calc = shade([awning()], [window(), table()], {"Awning": ["Window", "Table"]})
+    targets = list(calc.targets.values())
+    for sun in ((210, 8), (150, 8)):
+        body = render_awning(awning(), targets, position=(100, 0), clear=None, sun=sun)
+        none = render_awning(awning(), targets, position=None, clear=None, sun=sun)
+        assert _plan_frame_and_shadow(body)[0] == _plan_frame_and_shadow(none)[0]
+
+
+def test_preview_widens_only_so_far():
+    """Sun just above the horizon: the shadow is tens of metres long; the
+    view stops two widths beyond each end, so the awning stays readable:
+    at least a fifth of the view (4 m of 4 + 2 x 8 m)."""
+    from xml.etree import ElementTree
+
+    from custom_components.sun_exposure.awning_preview import render_awning
+
+    ns = {"s": "http://www.w3.org/2000/svg"}
+    body = render_awning(awning(), [], position=(100, 0), clear=None, sun=(110, 2))
+    root = ElementTree.fromstring(body)
+    (x, _, width, _), points = _plan_frame_and_shadow(body)
+    assert max(px for px, _ in points) > x + width or min(px for px, _ in points) < x
+    drawn = float(root.find(".//s:rect[@class='awtop']", ns).get("width"))
+    assert drawn >= width / 5 - 0.5
+
+
 def test_preview_draws_the_house_wall_behind_a_balcony_awning():
     """An awning on a balcony's posts, 1.4 m in front of the wall with the
     window: the house wall is drawn 1.4 m behind the cassette, which hangs

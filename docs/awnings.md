@@ -143,7 +143,10 @@ can be missed.
   (filled), and how far the clear-sky extension would put it (dashed). The
   windows' glass in blue, the areas in green, with dots where the sun
   reaches them: orange while lit, grey in the awning's shade. In grey, the
-  awning's shadow on the ground, and an arrow from the sun.
+  awning's shadow on the ground, and an arrow from the sun. With the sun
+  low or from the side, the shadow falls beside the awning or far out; the
+  picture widens on that side to show it, up to two awning widths beyond
+  the end. A shadow that falls on the house wall isn't drawn.
 - **From the side:** a cut through the awning's middle, with the windows
   and areas at their heights, the awning now and at the clear-sky
   extension, and its shadow. Sun from the side is drawn by its profile

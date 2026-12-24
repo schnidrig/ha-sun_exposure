@@ -8,7 +8,9 @@ looking out), out from it, and heights above ±0.00.
 - From above: the house wall at the bottom, out going up. The awning where it is
   now (filled), the clear-sky extension (dashed outline), the windows'
   glass, the areas with their sample points (lit or in the awning's shade),
-  the awning's shadow on the ground below it, and an arrow from the sun.
+  the awning's shadow on the ground, and an arrow from the sun. The view
+  widens to the side where the shadow falls in front of the wall (sun from
+  the side), up to two widths beyond that end and three reaches out.
 - From the side: a section through the awning's middle. The house wall, the
   ground, the windows' glass and the areas at their heights, the awning
   where it is now and at the clear-sky extension (dashed), and its shadow
@@ -173,6 +175,19 @@ def _arrow(start: XY, end: XY) -> list[str]:
     ]
 
 
+def _in_front(shape: Sequence[XY], wall: float) -> list[XY]:
+    """The part of a polygon in front of the wall (y >= wall)."""
+    kept: list[XY] = []
+    for i, (x1, y1) in enumerate(shape):
+        x0, y0 = shape[i - 1]
+        if (y0 >= wall) != (y1 >= wall):
+            t = (wall - y0) / (y1 - y0)
+            kept.append((x0 + t * (x1 - x0), wall))
+        if y1 >= wall:
+            kept.append((x1, y1))
+    return kept
+
+
 def _plan(
     awning: Awning,
     targets: Sequence[Target],
@@ -197,6 +212,25 @@ def _plan(
         corners, _ = _corners(awning, area)
         xs += [c[0] for c in corners]
         ys += [c[1] + 0.3 for c in corners]
+    up = sun[1] > 0
+    shapes = (
+        shadow(awning, position, sun, awning.level)
+        if position is not None and up
+        else []
+    )
+    # Sun from the side, or low: the shadow falls beside the awning or far
+    # out. The view takes in the part in front of the wall (behind it, it's
+    # on the wall and cut off), on whichever side it falls, up to two widths
+    # beyond each end and three reaches out (a sun just above the horizon
+    # would shrink the rest to nothing); beyond that it's cut off.
+    side = 2 * awning.width
+    for shape in shapes:
+        seen = _in_front(shape, wall)
+        xs += [
+            min(max(x, awning.offset - half - side), awning.offset + half + side)
+            for x, _ in seen
+        ]
+        ys += [min(y, 3 * reach) for _, y in seen]
     scale = _Scale(xs, ys, MARGIN, top, WIDTH - 2 * MARGIN, PLAN_HEIGHT)
     p = scale
     x0, x1 = scale.x0, scale.x0 + scale.width / scale.k
@@ -206,19 +240,16 @@ def _plan(
         f'height="{scale.height:.1f}"/></clipPath>',
         '<g clip-path="url(#plan)">',
     ]
-    up = sun[1] > 0
     vector = sun_vector(*sun)
-    if position is not None and up:
+    if shapes:
         # Drawn opaque in a translucent group: where the two overlap, the
         # shadow isn't darker
-        shapes = shadow(awning, position, sun, awning.level)
-        if shapes:
-            parts.append('<g class="shadowg">')
-            parts += [
-                tag("polygon", "shadowpart", points=pts(p(*c) for c in shape))
-                for shape in shapes
-            ]
-            parts.append("</g>")
+        parts.append('<g class="shadowg">')
+        parts += [
+            tag("polygon", "shadowpart", points=pts(p(*c) for c in shape))
+            for shape in shapes
+        ]
+        parts.append("</g>")
     for area in areas:
         corners, _ = _corners(awning, area)
         parts.append(tag("polygon", "area", points=pts(p(*c) for c in corners)))
