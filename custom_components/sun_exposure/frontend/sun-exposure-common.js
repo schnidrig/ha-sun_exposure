@@ -568,8 +568,9 @@ export function windows(entities, hass, order) {
       ...window,
       orientation: orientations.get(key) ?? null,
       // Placed on a facade: how far along the house (metres to the right
-      // looking out), else null
+      // looking out) and the facade's orientation, else null
       along: places.get(key)?.along ?? null,
+      facing: places.get(key)?.facing ?? null,
     }));
 }
 

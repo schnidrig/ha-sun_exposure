@@ -338,7 +338,10 @@ class SunExposureDashboardStrategy extends HTMLElement {
    *
    * Result: { entryId, name, title (the device's own name), area,
    * floor: { name, level } | null, orientation (degrees from north, null if
-   * unknown), and the entity ID of each enabled, shown entity by role:
+   * unknown), along and facing (placed on a facade, for awnings: metres
+   * along the house to the right looking out, and the facade's
+   * orientation; else null), and the entity ID of each enabled, shown
+   * entity by role:
    * sunshine, sunshineToday, clearSky, clearSkyToday, next, until,
    * openLimit, openLimitAwning (under an awning), view, wide }. Roles
    * without one are left out.
