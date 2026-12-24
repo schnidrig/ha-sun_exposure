@@ -420,16 +420,14 @@ def _beside(awning: Awning, position: Position | None, sun: Sun) -> bool:
     """Sun from the side: the shadow of the awning's middle falls beyond its
     end, so the cut through the middle (drawn by the profile angle) shows
     shade there is not. Judged at the valance's lower edge, where the
-    shadow shifts least."""
-    if sun[1] <= 0:
+    shadow shifts least; only while the side view draws a shadow (the
+    position known, the awning out or its valance down)."""
+    if sun[1] <= 0 or position is None or not awning.quads(*position):
         return False
     vector = sun_vector(*sun)
     along = awning.facade.local(vector)[0] - awning.facade.local((0.0, 0.0, 0.0))[0]
-    at = position if position is not None and awning.quads(*position) else None
-    if at is None:
-        at = (100.0, 0.0)  # in, or not known: as fully out
-    drop = awning.valance_drop * at[1] / 100 if awning.motorised else 0.0
-    height = awning.edge_at(at[0])[1] - drop
+    drop = awning.valance_drop * position[1] / 100 if awning.motorised else 0.0
+    height = awning.edge_at(position[0])[1] - drop
     return abs(height * along / vector[2]) > awning.width / 2
 
 

@@ -696,7 +696,8 @@ def test_preview_widens_on_the_shadows_side():
 def test_side_view_says_when_the_shadow_falls_beside_the_awning():
     """Low sun from the side: the shadow of the middle falls beyond the
     awning's end, and the side view's title says so; with the sun
-    straight out, or a little to the side, it doesn't."""
+    straight out, or a little to the side, or no shadow drawn (the awning
+    in, or where it is not known), it doesn't."""
     from custom_components.sun_exposure.awning_preview import render_awning
 
     calc = shade([awning()], [window(), table()], {"Awning": ["Window", "Table"]})
@@ -707,7 +708,10 @@ def test_side_view_says_when_the_shadow_falls_beside_the_awning():
         return "the shadow falls beside it" in body
 
     assert title((110, 20))
-    assert title((250, 20), position=None)
+    assert title((250, 20))
+    # No shadow drawn: nothing to say
+    assert not title((110, 20), position=None)
+    assert not title((110, 20), position=(0, 0))
     assert not title((180, 60))
     assert not title((200, 50))
     assert not title((110, -5))
