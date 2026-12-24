@@ -83,7 +83,7 @@ def shadow(awning: Awning, position: Position, sun: Sun, z: float) -> list[list[
     """The awning's shadow on the plane at height z: the shadow of each of
     its rectangles, as (offset, out) on its facade; none while it's in or
     the sun is down."""
-    if sun[1] <= 0 or position[0] <= 0:
+    if sun[1] <= 0:
         return []
     vector = sun_vector(*sun)
     shapes: list[list[XY]] = []
@@ -365,7 +365,7 @@ def _section(
             return (point[0] - s_out * t_ground, awning.level), False
         return (wall, point[1] - s_z * t_wall), True
 
-    if position is not None and position[0] > 0 and sun[1] > 0 and s_out > 1e-6:
+    if position is not None and awning.quads(*position) and sun[1] > 0 and s_out > 1e-6:
         top_point, bar, edge = surface(position)
         # Between the rays past the lower edge and past the cassette
         hit, edge_on_wall = land(edge)
@@ -399,7 +399,7 @@ def _section(
         parts.append(
             tag("rect", "area", x=a[0], y=a[1] - 3, width=b[0] - a[0], height=6)
         )
-    if clear is not None and clear[0] > 0:
+    if clear is not None and (clear[0] > 0 or clear[1] > 0):
         parts.append(
             tag("polyline", "awclear", points=pts(p(*c) for c in surface(clear)))
         )
@@ -417,6 +417,13 @@ def _section(
         )
     )
     return parts, top + p.height
+
+
+def _valance(awning: Awning, at: Position) -> str:
+    """A motorised valance's drop, for the caption."""
+    if not awning.motorised:
+        return ""
+    return f", valance {at[1]:.0f} % down"
 
 
 def render_awning(
@@ -439,9 +446,9 @@ def render_awning(
     if position is None:
         status.append("position unknown")
     else:
-        status.append(f"out {position[0]:.0f} %")
+        status.append(f"out {position[0]:.0f} %" + _valance(awning, position))
     if clear is not None:
-        status.append(f"clear sky {clear[0]:.0f} %")
+        status.append(f"clear sky {clear[0]:.0f} %" + _valance(awning, clear))
     if sun[1] <= 0:
         status.append("sun below the horizon")
     parts.append(

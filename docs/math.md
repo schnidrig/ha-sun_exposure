@@ -217,21 +217,42 @@ the lit glass ([above](#clear-sky-open-limit)). So a window that its balcony
 already keeps within its depth asks nothing of the awning. An area's point
 counts if the sun is in the area's openings.
 
-**The least extension for a point** is found by bisection on p from 0 to
-100 %, 9 steps, rounded up to 0.1 %: shading only grows as the awning
-extends, which is why the measured edge must never rise. With a motorised
-valance, *Arms first* bisects on p with the valance up, and if 100 % isn't
-enough, on the drop at 100 %; *Valance first* bisects on p with the valance
-down.
+**The settings tried.** Further out doesn't always shade more: with low sun
+from the side, the sun gets past the end of a valance far out that the same
+valance in front of the cassette would have caught. So each point is tried
+against a list of settings (position p, valance drop d), cheapest first,
+every 5 % of p:
 
-**Shared targets.** Each point goes to the awning that shades it with the
-least extension (none: the point can't be shaded). Of a target's n points,
-the $\lceil \text{required} \cdot n \rceil$ cheapest are chosen (for an
-area its *Required shade*, for a window 100 % less its *Sun allowed on the
-glass*; points no awning can shade come last), and each
-awning extends to the largest need among its chosen points. If a chosen point
-can't be shaded at all, the awnings that can help go fully out and the
-target is marked as not enough.
+- without a motorised valance: p = 5, 10, …, 100;
+- *Arms first*: p = 5 … 100 with the valance up, then 100 with it down,
+  then p = 0 … 95 with it down (for sun that gets past the valance further
+  out);
+- *Valance first*: p = 0 … 100 with the valance down.
+
+At p = 0 a lowered valance hangs in front of the cassette, from
+`mount_height` down; with it up, the awning in shades nothing.
+
+**The cheapest setting for a point** is the first in the list that shades
+it, refined towards the one before by bisection, 6 steps, rounded to 0.1 %
+(on p, or on d between fully out with the valance up and down). The last
+group of *Arms first* stays on the 5 % grid: a few % less out isn't worth
+a move. None if no setting shades it.
+
+**Shared targets.** Each point goes to the awning for which its cheapest
+setting comes first in the list (none: the point can't be shaded). Of a
+target's n points, the $\lceil \text{required} \cdot n \rceil$ cheapest
+are chosen (for an area its *Required shade*, for a window 100 % less its
+*Sun allowed on the glass*; points no awning can shade come last). Each
+awning takes the first setting in its list that shades all its chosen
+points at once (over all its targets), refined as for a point.
+
+**Not enough.** If a chosen point can't be shaded at all, or no setting
+shades all of an awning's points at once, the target is marked as not
+enough, and each of its awnings does the most it can for it: of its points
+the awning can shade, the setting that shades the most. Fully out stays
+unless another setting shades at least 5 % of the points more (a point or
+two either way is the sampling's); otherwise the first in the list that
+does.
 
 **The open limit with an awning.** At 12 columns across the glass, each
 standing for a twelfth of its width, bisection on the height finds the
@@ -243,9 +264,9 @@ limit is computed as before. A strip narrower than a column may fall
 between two and not be seen at all.
 
 **Needed.** *Clear-sky awning needed* holds while the clear-sky extension
-is above 0 and the awning helps: of some target's points that need shade,
-at least *Least shade worth extending* (default 10 %) are ones it can
-shade at all (fully out, with the valance under its strategy). Counted for the awning alone, also for
+or valance is above 0 and the awning helps: of some target's points that
+need shade, at least *Least shade worth extending* (default 10 %) are ones
+it can shade at once, at the setting of its list that shades the most. Counted for the awning alone, also for
 points another awning shades more cheaply.
 
 **The calendar.** It holds while *Clear-sky awning needed* would, with

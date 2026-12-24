@@ -26,22 +26,31 @@ points.
 AwningShade computes all awnings together, so that a target under several
 awnings is shared between them:
 
-- clear-sky: for each point that needs shade and each awning over it, the
-  least extension that shades the point. The point goes to the awning that
-  needs the least. Of a target's points, the cheapest `required` share is
-  chosen; each awning extends to the largest need among its chosen points.
-- needed: the clear-sky extension is above 0, and fully out the awning
-  would shade at least its min_gain (Least shade worth extending, default
-  MIN_GAIN) of the sunlit part of one of its targets (not for the few
-  points it reaches of low sun from the side).
+- clear-sky: an awning's settings (cover position and valance drop) are
+  tried on a grid (Awning.settings), cheapest first. More extension
+  doesn't always shade more: with low sun from the side, the valance in
+  front of the cassette can shade what gets past it further out. For each
+  point that needs shade and each awning over it, the cheapest setting
+  that shades the point; the point goes to the awning for which it's
+  cheapest. Of a target's points, the cheapest `required` share is chosen;
+  each awning takes the cheapest setting that shades all its chosen points
+  together, between the grid's settings to 0.1 %. If none does
+  (insufficient), fully out, unless another setting shades clearly more of
+  what it can reach (CLEARLY_MORE): then that one.
+- needed: the clear-sky extension or valance is above 0, and at its best
+  setting the awning would shade at least its min_gain (Least shade worth
+  extending, default MIN_GAIN) of the sunlit part of one of its targets
+  (not for the few points it reaches of low sun from the side).
 - live: from the awnings' current positions, how much of each target is in
   shade, and for windows the top of the lit glass (for the open limit with
   awning).
 
-With a motorised valance, the strategy says which goes first: the arms
-(STRATEGY_ARMS_FIRST: extend as far as needed, lower the valance only when
-fully out) or the valance (STRATEGY_VALANCE_FIRST: lower it fully, then
-extend as far as still needed).
+With a motorised valance, the strategy says which settings are cheaper:
+the arms first (STRATEGY_ARMS_FIRST: extend as far as needed, lower the
+valance only when fully out, and only then bring the arms back in with the
+valance down) or the valance (STRATEGY_VALANCE_FIRST: lower it fully, then
+extend as far as still needed). A motorised valance can be lowered with
+the awning in (position 0): it hangs in front of the cassette.
 """
 
 from __future__ import annotations
@@ -59,9 +68,11 @@ STRATEGY_ARMS_FIRST = "arms_first"
 STRATEGY_VALANCE_FIRST = "valance_first"
 STRATEGIES = (STRATEGY_ARMS_FIRST, STRATEGY_VALANCE_FIRST)
 
-# Bisection steps for an extension or a drop (100 % / 2^9: about 0.2 %), and
-# for a height on the glass (2 m / 2^8: under 1 cm)
-_STEPS = 9
+# The grid of cover positions tried (%), and the bisection steps between two
+# of its settings (5 % / 2^6: under 0.1 %), and for a height on the glass
+# (2 m / 2^8: under 1 cm)
+GRID_STEP = 5
+_STEPS = 6
 _HEIGHT_STEPS = 8
 _EPSILON = 1e-9
 
@@ -85,20 +96,16 @@ LIT_TOP_COLUMNS = tuple(0.02 + 0.96 * i / 11 for i in range(12))
 # of the sunlit part of one of its targets (by default; a setting per awning)
 MIN_GAIN = 0.1
 
+# When even the best setting isn't enough, fully out stays unless another
+# setting shades at least this share of the points more
+CLEARLY_MORE = 0.05
+
 # (extension %, valance drop %)
 type Need = tuple[float, float]
 
 
-def _add(a: Vector, b: Vector) -> Vector:
-    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
-
-
 def _sub(a: Vector, b: Vector) -> Vector:
     return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
-
-
-def _scale(a: Vector, k: float) -> Vector:
-    return (a[0] * k, a[1] * k, a[2] * k)
 
 
 def _dot(a: Vector, b: Vector) -> float:
@@ -125,23 +132,38 @@ class Quad:
     corner: Vector
     u: Vector
     v: Vector
+    _normal: Vector = field(init=False, repr=False, compare=False)
+    _uu: float = field(init=False, repr=False, compare=False)
+    _vv: float = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Keep what hit needs for every ray."""
+        object.__setattr__(self, "_normal", _cross(self.u, self.v))
+        object.__setattr__(self, "_uu", _dot(self.u, self.u))
+        object.__setattr__(self, "_vv", _dot(self.v, self.v))
 
     def hit(self, point: Vector, sun: Vector) -> bool:
         """Does the ray from the point towards the sun cross the rectangle?
 
         A ray that only touches an edge counts as crossing.
         """
-        normal = _cross(self.u, self.v)
-        facing = _dot(sun, normal)
+        nx, ny, nz = self._normal
+        facing = sun[0] * nx + sun[1] * ny + sun[2] * nz
         if abs(facing) < _EPSILON:
             return False
-        t = _dot(_sub(self.corner, point), normal) / facing
+        cx, cy, cz = self.corner
+        dx, dy, dz = cx - point[0], cy - point[1], cz - point[2]
+        t = (dx * nx + dy * ny + dz * nz) / facing
         if t <= 1e-6:
             return False
-        on_plane = _sub(_add(point, _scale(sun, t)), self.corner)
-        a = _dot(on_plane, self.u) / _dot(self.u, self.u)
-        b = _dot(on_plane, self.v) / _dot(self.v, self.v)
-        return -1e-6 <= a <= 1 + 1e-6 and -1e-6 <= b <= 1 + 1e-6
+        # The crossing, from the corner
+        ox, oy, oz = sun[0] * t - dx, sun[1] * t - dy, sun[2] * t - dz
+        u, v = self.u, self.v
+        a = (ox * u[0] + oy * u[1] + oz * u[2]) / self._uu
+        if not -1e-6 <= a <= 1 + 1e-6:
+            return False
+        b = (ox * v[0] + oy * v[1] + oz * v[2]) / self._vv
+        return -1e-6 <= b <= 1 + 1e-6
 
 
 @dataclass(frozen=True)
@@ -155,21 +177,6 @@ class EdgePoint:
     position: float
     out: float
     height: float
-
-
-def _bisect(test: Callable[[float], bool], high: float = 100.0) -> float:
-    """The smallest x in 0..high for which test(x) holds, rounded up to
-    0.1; test(high) must hold, and test must stay true above that x."""
-    low = 0.0
-    if test(low):
-        return 0.0
-    for _ in range(_STEPS):
-        middle = (low + high) / 2
-        if test(middle):
-            high = middle
-        else:
-            low = middle
-    return min(math.ceil(high * 10 - 1e-6) / 10, 100.0)
 
 
 class Awning:
@@ -209,6 +216,7 @@ class Awning:
         ]
         r = right(facade.orientation)
         self._along: Vector = (r[0] * width, r[1] * width, 0.0)
+        self._grid: dict[Need, list[Quad]] = {}
 
     @property
     def orientation(self) -> float:
@@ -235,19 +243,21 @@ class Awning:
 
     def quads(self, position: float, drop: float = 0.0) -> list[Quad]:
         """The awning's shading rectangles at a cover position (%) and a
-        valance drop (% of valance_drop). None while it's in."""
-        if position <= 0:
+        valance drop (% of valance_drop). None while it's in, unless the
+        motorised valance is down: then it hangs in front of the cassette."""
+        drop = min(max(drop, 0.0), 100.0) if self.motorised else 0.0
+        if position <= 0 and drop <= 0:
             return []
         out, height = self.edge_at(position)
-        edge = (
-            self.level + height - self.valance_drop * min(max(drop, 0.0), 100.0) / 100
-        )
+        edge = self.level + height - self.valance_drop * drop / 100
         bar = self.level + height + self.valance_height
         cassette = self.level + self.mount_height
         left = self.offset - self.width / 2
         valance = Quad(
             self.facade.point(left, out, edge), self._along, (0.0, 0.0, bar - edge)
         )
+        if position <= 0:
+            return [valance]
         start = self.facade.point(left, 0.0, cassette)
         fabric = Quad(
             start, self._along, _sub(self.facade.point(left, out, bar), start)
@@ -260,26 +270,65 @@ class Awning:
         """Is the point in the awning's shade at this position and drop?"""
         return any(quad.hit(point, sun) for quad in self.quads(position, drop))
 
-    def need(self, point: Vector, sun: Vector, strategy: str) -> Need | None:
-        """The least (extension, drop) that shades the point; None if the
-        awning can't shade it at all."""
-        if not self.motorised:
-            if not self.shades(point, sun, 100):
-                return None
-            return (_bisect(lambda p: self.shades(point, sun, p)), 0.0)
-        if strategy == STRATEGY_VALANCE_FIRST:
-            if not self.shades(point, sun, 100, 100):
-                return None
-            return (_bisect(lambda p: self.shades(point, sun, p, 100)), 100.0)
-        if self.shades(point, sun, 100):
-            return (_bisect(lambda p: self.shades(point, sun, p)), 0.0)
-        if self.shades(point, sun, 100, 100):
-            return (100.0, _bisect(lambda d: self.shades(point, sun, 100, d)))
-        return None
-
     def full(self, strategy: str) -> Need:
         """Fully out, the valance down if it can drop: the most it can do."""
         return (100.0, 100.0 if self.motorised else 0.0)
+
+    def settings(self, strategy: str) -> list[tuple[Need, Need | None]]:
+        """The settings tried, cheapest first, on a grid of GRID_STEP %, each
+        with the setting to refine from towards it (None: as it is).
+
+        Without a motorised valance: further out is dearer. Arms first: out
+        with the valance up, then the valance down fully out, then (for sun
+        that gets past the valance further out) the valance down from in
+        to fully out, on the grid (a few % less out isn't worth a move).
+        Valance first: the valance down, from in to fully out. (With the
+        valance down, the awning shades at least as much as with it up at
+        the same position, so valance first needs no more.)
+        """
+        out = [float(p) for p in range(GRID_STEP, 101, GRID_STEP)]
+        arms = [((p, 0.0), (p - GRID_STEP, 0.0)) for p in out]
+        if not self.motorised:
+            return arms
+        down = [((p, 100.0), (p - GRID_STEP, 100.0)) for p in out]
+        if strategy == STRATEGY_VALANCE_FIRST:
+            return [((0.0, 100.0), None), *down]
+        back = [((p, 100.0), None) for p in (0.0, *out[:-1])]
+        return [*arms, ((100.0, 100.0), (100.0, 0.0)), *back]
+
+    def grid_quads(self, setting: Need) -> list[Quad]:
+        """quads() of a grid setting, kept."""
+        quads = self._grid.get(setting)
+        if quads is None:
+            quads = self._grid[setting] = self.quads(*setting)
+        return quads
+
+
+def _between(start: Need, end: Need, test: Callable[[Need], bool]) -> Need:
+    """The setting nearest start on the way to end for which test holds,
+    rounded towards end to 0.1 %; test(end) must hold."""
+    low, high = 0.0, 1.0
+    for _ in range(_STEPS):
+        middle = (low + high) / 2
+        if test(_along_the_way(start, end, middle)):
+            high = middle
+        else:
+            low = middle
+    found = _along_the_way(start, end, high)
+
+    def rounded(a: float, b: float, value: float) -> float:
+        if b >= a:
+            return min(math.ceil(value * 10 - 1e-6) / 10, b)
+        return max(math.floor(value * 10 + 1e-6) / 10, b)
+
+    return (
+        rounded(start[0], end[0], found[0]),
+        rounded(start[1], end[1], found[1]),
+    )
+
+
+def _along_the_way(start: Need, end: Need, k: float) -> Need:
+    return (start[0] + k * (end[0] - start[0]), start[1] + k * (end[1] - start[1]))
 
 
 def check_edge(
@@ -291,8 +340,8 @@ def check_edge(
     """Refuse an edge that can't be an awning's (ValueError).
 
     The positions increase up to 100 (fully out, required); the edge goes
-    further out with each, and never rises again (more extension must never
-    shade less); it stays below the cassette and, with the valance down,
+    further out with each, and never rises again (the arms and the fabric
+    only sag); it stays below the cassette and, with the valance down,
     above the ground.
     """
     if not edge:
@@ -543,11 +592,11 @@ class AwningResult:
     """What one awning should do under a clear sky.
 
     extension: cover position %; valance: drop % (0 up); targets: the
-    extension each of its targets needs from it; deciding: the target that
-    needs the most; insufficient: its targets that even fully out it (with
-    the others) can't shade enough; gains: for each target that needs
-    shade, the share of its sunlit part the awning could shade fully out;
-    min_gain: the awning's, for helps.
+    extension each of its targets needs from it (needs: with the drop);
+    deciding: the target that needs the most; insufficient: its targets
+    that it (with the others) can't shade enough at any setting; gains: for
+    each target that needs shade, the share of its sunlit part the awning
+    could shade at its best setting; min_gain: the awning's, for helps.
     """
 
     extension: float = 0.0
@@ -557,12 +606,17 @@ class AwningResult:
     insufficient: list[str] = field(default_factory=list)
     gains: dict[str, float] = field(default_factory=dict)
     min_gain: float = MIN_GAIN
+    needs: dict[str, Need] = field(default_factory=dict)
+
+    def need_of(self, target: str) -> Need:
+        """The (extension, drop) a target needs from the awning."""
+        return self.needs.get(target, (0.0, 0.0))
 
     @property
     def helps(self) -> bool:
-        """Whether it's needed: it extends, and fully out it shades a
-        meaningful part (min_gain) of one of its targets."""
-        return self.extension > 0 and any(
+        """Whether it's needed: it extends or lowers its valance, and at its
+        best it shades a meaningful part (min_gain) of one of its targets."""
+        return (self.extension > 0 or self.valance > 0) and any(
             gain >= self.min_gain - _EPSILON for gain in self.gains.values()
         )
 
@@ -588,6 +642,22 @@ class ClearSky:
 
 # Where an awning is now: (cover position %, valance drop %)
 type Position = tuple[float, float]
+
+
+@dataclass
+class _Point:
+    """A point that needs shade, and for each awning over it which of the
+    awning's settings shade it."""
+
+    world: Vector
+    rows: dict[str, list[bool]]
+
+
+def _share(start: Need, end: Need, found: Need) -> float:
+    """How far found lies on the way from start to end, 0..1."""
+    span = max(abs(end[0] - start[0]), abs(end[1] - start[1]))
+    gone = max(abs(found[0] - start[0]), abs(found[1] - start[1]))
+    return gone / span if span else 1.0
 
 
 class AwningShade:
@@ -635,6 +705,10 @@ class AwningShade:
         if elevation <= 0:
             return result
         sun = sun_vector(azimuth, elevation)
+        # Each awning's points to shade over all its targets, and whether
+        # any of them is insufficient
+        pooled: dict[str, list[_Point]] = {}
+        short: set[str] = set()
         for name, target in self.targets.items():
             over = self.under.get(name)
             if not over:
@@ -647,55 +721,162 @@ class AwningShade:
             outcome.needing = len(needing)
             if not needing:
                 continue
-            best: list[tuple[str, Need] | None] = []
-            can_help: set[str] = set()
-            reach = dict.fromkeys(over, 0)  # points each awning can shade
-            for index in needing:
-                point = target.points[index].world
-                cheapest: tuple[str, Need] | None = None
+            points = [_Point(target.points[index].world, {}) for index in needing]
+            for awning_name in over:
+                awning = self.awnings[awning_name]
+                order = awning.settings(
+                    strategies.get(awning_name, STRATEGY_ARMS_FIRST)
+                )
+                quads = [awning.grid_quads(setting) for setting, _ in order]
+                for point in points:
+                    point.rows[awning_name] = [
+                        any(quad.hit(point.world, sun) for quad in setting)
+                        for setting in quads
+                    ]
+                best = max(
+                    sum(point.rows[awning_name][i] for point in points)
+                    for i in range(len(order))
+                )
+                result.awnings[awning_name].gains[name] = best / len(needing)
+            # The cheapest awning for each point, then the cheapest share
+            best_for: list[tuple[float, str] | None] = []
+            for point in points:
+                cheapest: tuple[float, str] | None = None
                 for awning_name in over:
-                    awning = self.awnings[awning_name]
-                    need = awning.need(
-                        point, sun, strategies.get(awning_name, STRATEGY_ARMS_FIRST)
-                    )
-                    if need is None:
-                        continue
-                    can_help.add(awning_name)
-                    reach[awning_name] += 1
-                    if cheapest is None or need < cheapest[1]:
-                        cheapest = (awning_name, need)
-                best.append(cheapest)
-            for awning_name, points in reach.items():
-                result.awnings[awning_name].gains[name] = points / len(needing)
+                    cost = self._cost(awning_name, point, sun, strategies)
+                    if cost is not None and (cheapest is None or cost < cheapest[0]):
+                        cheapest = (cost, awning_name)
+                best_for.append(cheapest)
             count = math.ceil(target.required * len(needing) - 1e-9)
             chosen = sorted(
-                best, key=lambda item: (item is None, item[1] if item else (0.0, 0.0))
+                range(len(points)),
+                key=lambda i: (best_for[i] is None, best_for[i] or (0.0, "")),
             )[:count]
-            needs: dict[str, Need] = {}
-            for item in chosen:
-                if item is None:
-                    continue
-                awning_name, (extension, drop) = item
-                old = needs.get(awning_name, (0.0, 0.0))
-                needs[awning_name] = (max(old[0], extension), max(old[1], drop))
-            if any(item is None for item in chosen):
+            outcome.insufficient = any(best_for[i] is None for i in chosen)
+            mine: dict[str, list[_Point]] = {}
+            for i in chosen:
+                item = best_for[i]
+                if item is not None:
+                    mine.setdefault(item[1], []).append(points[i])
+            settled = {
+                awning_name: self._settle(awning_name, own, sun, strategies)
+                for awning_name, own in mine.items()
+            }
+            if not outcome.insufficient and all(
+                shaded == len(mine[awning_name])
+                for awning_name, (_, shaded) in settled.items()
+            ):
+                pooled_now = mine
+            else:
+                # Not enough: each awning does the most it can for the target
                 outcome.insufficient = True
-                for awning_name in can_help:
-                    awning = self.awnings[awning_name]
-                    needs[awning_name] = awning.full(
-                        strategies.get(awning_name, STRATEGY_ARMS_FIRST)
+                pooled_now = {
+                    awning_name: reach
+                    for awning_name in over
+                    if (
+                        reach := [
+                            point for point in points if any(point.rows[awning_name])
+                        ]
                     )
-            for awning_name, (extension, drop) in needs.items():
+                }
+                settled = {
+                    awning_name: self._settle(
+                        awning_name, own, sun, strategies, insufficient=True
+                    )
+                    for awning_name, own in pooled_now.items()
+                }
+            for awning_name, own in pooled_now.items():
+                pooled.setdefault(awning_name, []).extend(own)
+                if outcome.insufficient:
+                    short.add(awning_name)
+                    result.awnings[awning_name].insufficient.append(name)
+                (extension, drop), _ = settled[awning_name]
                 outcome.by[awning_name] = extension
                 awning_result = result.awnings[awning_name]
                 awning_result.targets[name] = extension
-                if outcome.insufficient:
-                    awning_result.insufficient.append(name)
-                if extension > awning_result.extension:
-                    awning_result.extension = extension
+                deciding = awning_result.deciding
+                if deciding is None or (extension, drop) > awning_result.need_of(
+                    deciding
+                ):
                     awning_result.deciding = name
-                awning_result.valance = max(awning_result.valance, drop)
+                awning_result.needs[name] = (extension, drop)
+        for awning_name, own in pooled.items():
+            (extension, drop), _ = self._settle(
+                awning_name, own, sun, strategies, insufficient=awning_name in short
+            )
+            awning_result = result.awnings[awning_name]
+            awning_result.extension, awning_result.valance = extension, drop
         return result
+
+    def _order(
+        self, awning: str, strategies: Mapping[str, str]
+    ) -> list[tuple[Need, Need | None]]:
+        return self.awnings[awning].settings(
+            strategies.get(awning, STRATEGY_ARMS_FIRST)
+        )
+
+    def _cost(
+        self,
+        awning: str,
+        point: _Point,
+        sun: Vector,
+        strategies: Mapping[str, str],
+    ) -> float | None:
+        """How dear the cheapest setting that shades the point is: its
+        place in the awning's order, refined between the grid's settings;
+        None if no setting shades it."""
+        row = point.rows[awning]
+        if not any(row):
+            return None
+        index = row.index(True)
+        setting, before = self._order(awning, strategies)[index]
+        if before is None:
+            return float(index)
+        item = self.awnings[awning]
+        found = _between(before, setting, lambda at: item.shades(point.world, sun, *at))
+        return index - 1 + _share(before, setting, found)
+
+    def _settle(
+        self,
+        awning: str,
+        points: Sequence[_Point],
+        sun: Vector,
+        strategies: Mapping[str, str],
+        *,
+        insufficient: bool = False,
+    ) -> tuple[Need, int]:
+        """The cheapest setting that shades the most of the points, and how
+        many it shades. insufficient: fully out unless another setting
+        shades clearly more (CLEARLY_MORE of the points: a point or two
+        either way is the sampling's)."""
+        item = self.awnings[awning]
+        order = self._order(awning, strategies)
+        counts = [
+            sum(point.rows[awning][i] for point in points) for i in range(len(order))
+        ]
+        most = max(counts, default=0)
+        if most == 0:
+            return (0.0, 0.0), 0
+        strategy = strategies.get(awning, STRATEGY_ARMS_FIRST)
+        full = item.full(strategy)
+        if insufficient:
+            margin = max(1, math.ceil(CLEARLY_MORE * len(points) - 1e-9))
+            at_full = counts[[setting for setting, _ in order].index(full)]
+            if at_full > most - margin:
+                return full, at_full
+        setting, before = order[counts.index(most)]
+        if before is None:
+            return setting, most
+        return (
+            _between(
+                before,
+                setting,
+                lambda at: (
+                    sum(item.shades(point.world, sun, *at) for point in points) >= most
+                ),
+            ),
+            most,
+        )
 
     def needed(
         self,

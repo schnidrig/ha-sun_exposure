@@ -12,6 +12,7 @@ from custom_components.sun_exposure.awning import (
     STRATEGY_VALANCE_FIRST,
     AreaTarget,
     Awning,
+    AwningResult,
     AwningShade,
     EdgePoint,
     WindowTarget,
@@ -196,6 +197,89 @@ def test_valance_first_never_extends_further():
         valance = calc.clear_sky(180, elevation, {"Awning": STRATEGY_VALANCE_FIRST})
         assert valance.awnings["Awning"].extension <= arms.awnings["Awning"].extension
         assert valance.awnings["Awning"].valance == 100
+
+
+def test_a_lowered_valance_hangs_in_front_of_the_cassette_with_the_awning_in():
+    """In, the awning shades nothing, unless its motorised valance is down:
+    then the valance hangs from the cassette, down by the fixed valance and
+    the drop. A fixed valance has no drop to give."""
+    motorised = awning(valance_drop=1.0)
+    assert motorised.quads(0, 0) == []
+    (valance,) = motorised.quads(0, 100)
+    assert valance.corner[2] == pytest.approx(2.6 - 0.2 - 1.0)
+    assert valance.v[2] == pytest.approx(1.2)
+    assert awning().quads(0, 100) == []
+
+
+def _under_a_roof(az, el, corners):
+    """The awning with a 1 m motorised valance and a table under a roof
+    behind it (the awning hangs from the roof's front), sun from the side."""
+    item = awning(valance_drop=1.0)
+    table_under = AreaTarget("Table", SOUTH, level=0.0, height=0.75, corners=corners)
+    calc = shade([item], [table_under], {"Awning": ["Table"]})
+    needing = table_under.needing(az, el)
+    assert needing
+    sun = _sun(az, el)
+
+    def shaded(setting):
+        """The share of the table's sunlit part in shade at a setting."""
+        hits = sum(
+            item.shades(table_under.points[i].world, sun, *setting) for i in needing
+        )
+        return hits / len(needing)
+
+    return calc, shaded
+
+
+def test_the_valance_alone_when_further_out_the_sun_gets_past():
+    """Low sun from the side, the table close behind the awning: fully out,
+    the sun gets past the valance's end; in, with the valance down, it
+    keeps it all off. Both strategies take that."""
+    corners = ((-0.4, -1.5), (0.4, -1.5), (0.4, -1.1), (-0.4, -1.1))
+    calc, shaded = _under_a_roof(225, 30, corners)
+    assert shaded((100, 100)) < 0.5
+    for strategy in (STRATEGY_ARMS_FIRST, STRATEGY_VALANCE_FIRST):
+        result = calc.clear_sky(225, 30, {"Awning": strategy}).awnings["Awning"]
+        assert (result.extension, result.valance) == (0, 100)
+        assert not result.insufficient
+        assert result.helps
+        assert shaded((0, 100)) == 1
+
+
+def test_arms_first_brings_the_arms_back_in_on_the_grid():
+    """Fully out isn't enough, a little out with the valance down is: arms
+    first takes the least of the grid's positions that does, not a few %
+    less."""
+    corners = ((-0.4, -2.0), (0.4, -2.0), (0.4, -1.6), (-0.4, -1.6))
+    calc, shaded = _under_a_roof(215, 15, corners)
+    assert shaded((100, 100)) < 0.5
+    result = calc.clear_sky(215, 15).awnings["Awning"]
+    assert not result.insufficient
+    assert result.valance == 100
+    assert 0 < result.extension < 100
+    assert result.extension % 5 == 0
+    assert shaded((result.extension, 100)) == 1
+    assert shaded((result.extension - 5, 100)) < 1
+
+
+def test_not_enough_takes_the_setting_that_shades_the_most():
+    """No setting keeps the sun off the whole table: the awning takes the
+    one that shades the most, here part way out with the valance down,
+    clearly more than fully out."""
+    corners = ((-1.5, -2.5), (1.5, -2.5), (1.5, -0.5), (-1.5, -0.5))
+    calc, shaded = _under_a_roof(230, 25, corners)
+    result = calc.clear_sky(230, 25).awnings["Awning"]
+    assert result.insufficient == ["Table"]
+    setting = (result.extension, result.valance)
+    assert setting != (100, 100)
+    assert shaded(setting) >= shaded((100, 100)) + 0.05
+    assert shaded(setting) >= shaded((0, 100))
+
+
+def test_needed_with_the_valance_alone():
+    """Extension 0 with the valance down is still the awning at work."""
+    assert AwningResult(extension=0, valance=100, gains={"Table": 1.0}).helps
+    assert not AwningResult(extension=0, valance=0, gains={"Table": 1.0}).helps
 
 
 def test_both_strategies_shade_the_window_fully():

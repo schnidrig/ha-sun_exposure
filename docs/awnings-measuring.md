@@ -95,7 +95,9 @@ time: whatever position the cover shows, measure there.
 
 Some awnings have a valance with a motor of its own, which drops further
 below the front bar. Give its cover and how far its lower edge goes below
-the fixed one when fully down (*Motorised valance*).
+the fixed one when fully down (*Motorised valance*). It's assumed to work
+with the awning in too: then it hangs in front of the cassette, from the
+cassette's height down by the fixed valance and its drop.
 
 Its cover counts like a blind's: 100 % (open) is up, 0 % (closed) is fully
 down. If yours works the other way round, put a template cover in front of
