@@ -452,6 +452,8 @@ AREA_SCHEMA = vol.All(
             vol.Optional(CONF_OPENINGS): vol.Any(
                 None, vol.All(cv.ensure_list, [OPENING_SCHEMA], vol.Length(min=2))
             ),
+            # Its Sunshine follows this binary sensor (as a window's)
+            vol.Optional(CONF_SUNSHINE): vol.Any(None, "", cv.entity_id),
             vol.Optional(CONF_DESCRIPTION): TEXT,
         }
     ),
@@ -519,6 +521,8 @@ AWNING_SCHEMA = vol.All(
                 cv.ensure_list, [EDGE_POINT_SCHEMA], vol.Length(min=1)
             ),
             vol.Optional(CONF_COVER): vol.Any(None, "", cv.entity_id),
+            # Its Sunshine follows this binary sensor (as a window's)
+            vol.Optional(CONF_SUNSHINE): vol.Any(None, "", cv.entity_id),
             vol.Optional(CONF_VALANCE_COVER): vol.Any(None, "", cv.entity_id),
             vol.Optional(CONF_VALANCE_DROP): vol.Any(
                 None, vol.All(vol.Coerce(float), vol.Range(0, 5))

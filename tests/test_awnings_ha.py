@@ -321,6 +321,87 @@ async def test_a_window_on_a_facade_says_where_it_is(hass: HomeAssistant) -> Non
     assert not {"facade", "facade_orientation", "along"} & set(attributes)
 
 
+AWNING_SUNSHINE = "binary_sensor.terrace_sunshine"
+AREA_SUNSHINE = "binary_sensor.table_sunshine"
+DETECTOR = "binary_sensor.roof_sunshine"
+
+
+async def test_sunshine_of_an_awning_and_an_area(hass: HomeAssistant) -> None:
+    """An awning's Sunshine: needed and the sunshine sensor on; an area's:
+    the sun on it and the sensor on. Unknown while the sensor is; off
+    whatever the sensor while the clear sky says off."""
+    hass.states.async_set(DETECTOR, "on")
+    _cover(hass, 0)
+    await _setup(
+        hass,
+        FACADE,
+        DOOR,
+        {**TABLE, "sunshine": DETECTOR},
+        {**AWNING, "sunshine": DETECTOR},
+    )
+    assert hass.states.get(NEEDED).state == "on"
+    assert hass.states.get(AREA_SUN).state == "on"
+    for entity_id in (AWNING_SUNSHINE, AREA_SUNSHINE):
+        state = hass.states.get(entity_id)
+        assert state.state == "on"
+        assert state.attributes["sunshine"] == DETECTOR
+        assert state.attributes["device_class"] == "light"
+    hass.states.async_set(DETECTOR, "off")
+    await hass.async_block_till_done()
+    assert hass.states.get(AWNING_SUNSHINE).state == "off"
+    assert hass.states.get(AREA_SUNSHINE).state == "off"
+    hass.states.async_set(DETECTOR, "unknown")
+    await hass.async_block_till_done()
+    assert hass.states.get(AWNING_SUNSHINE).state == "unknown"
+    assert hass.states.get(AREA_SUNSHINE).state == "unknown"
+
+
+async def test_sunshine_is_off_without_clear_sky_sun(hass: HomeAssistant) -> None:
+    """The sun can't reach the area (it sees only the west), so the awning
+    isn't needed: both Sunshine are off, though the sunshine sensor is on."""
+    hass.states.async_set(DETECTOR, "on")
+    table = {
+        **TABLE,
+        "openings": [{"azimuth": 200}, {"azimuth": 300}],
+        "sunshine": DETECTOR,
+    }
+    awning = {**AWNING, "windows": [], "sunshine": DETECTOR}
+    await _setup(hass, FACADE, table, awning)
+    assert hass.states.get(AREA_SUN).state == "off"
+    assert hass.states.get(NEEDED).state == "off"
+    assert hass.states.get(AREA_SUNSHINE).state == "off"
+    assert hass.states.get(AWNING_SUNSHINE).state == "off"
+
+
+async def test_sunshine_without_a_sensor_assumes_a_clear_sky(
+    hass: HomeAssistant,
+) -> None:
+    """Without a sunshine sensor, Sunshine is the clear-sky state."""
+    _cover(hass, 0)
+    await _setup(hass, FACADE, DOOR, TABLE, AWNING)
+    assert hass.states.get(AWNING_SUNSHINE).state == hass.states.get(NEEDED).state
+    assert hass.states.get(AREA_SUNSHINE).state == hass.states.get(AREA_SUN).state
+    assert hass.states.get(AWNING_SUNSHINE).attributes["sunshine"] is None
+
+
+async def test_awnings_and_areas_say_where_they_are(hass: HomeAssistant) -> None:
+    """Like a window's Clear-sky sun, an awning's Clear-sky extension and an
+    area's Clear-sky sun on area name the facade, its orientation and how far
+    along it (an awning's offset, an area's middle), for the dashboard's
+    order."""
+    facade = {**FACADE, "origin": {"east": 10.0, "north": -4.0}}
+    table = {
+        **TABLE,
+        "corners": [{**c, "offset": c["offset"] + 3.0} for c in TABLE["corners"]],
+    }
+    await _setup(hass, facade, DOOR, table, {**AWNING, "offset": 1.0})
+    awning = hass.states.get(EXTENSION).attributes
+    area = hass.states.get(AREA_SUN).attributes
+    assert (awning["facade"], awning["facade_orientation"]) == ("South", 180)
+    assert awning["along"] == -9.0  # the door (offset 0) is at -10
+    assert (area["facade"], area["along"]) == ("South", -7.0)
+
+
 async def test_problems_become_a_repair(hass: HomeAssistant) -> None:
     """A window without a position and a missing area: a repair issue, and
     the awning goes on with what it has."""
@@ -524,10 +605,13 @@ async def test_edit_an_awning(hass: HomeAssistant) -> None:
             "windows": ["Terrace Door"],
             "areas": [],
             "cover": "cover.terrace",
+            "sunshine": DETECTOR,
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
+    assert awning.options["sunshine"] == DETECTOR
+    assert hass.states.get(AWNING_SUNSHINE).attributes["sunshine"] == DETECTOR
     assert awning.options["offset"] == 0.5
     assert awning.options["areas"] == []
     assert awning.options["valance_strategy"] == "valance_first"

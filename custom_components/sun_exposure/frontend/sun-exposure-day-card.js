@@ -1,10 +1,12 @@
 /**
- * The day card: a day at all windows, one lane each.
+ * The day card: a day at all windows, one lane each, and at the areas of
+ * the awnings add-on among them.
  *
  *   type: custom:sun-exposure-day-card
- *   windows:                 # optional: the windows shown (any entity of
- *     - binary_sensor.living_room_sunshine   # each), in this order; by
- *                            # default all, the way the sun goes round
+ *   windows:                 # optional: the windows and areas shown (any
+ *     - binary_sensor.living_room_sunshine   # entity of each), in this
+ *                            # order; by default all, the way the sun goes
+ *                            # round
  *
  * From the hour before sunrise to the hour after sunset. A lane per
  * sunshine detector first, amber while it saw sunshine. Then a lane per
@@ -21,7 +23,7 @@
 
 const VERSION = new URL(import.meta.url).search;
 const {
-  cardWindows,
+  cardItems,
   dayLabel,
   daylight,
   detectorSensors,
@@ -146,7 +148,7 @@ class SunExposureDayCard extends HTMLElement {
     this._finding = true;
     try {
       const [windows, detectors] = await Promise.all([
-        cardWindows(this._hass, this._config.windows),
+        cardItems(this._hass, this._config.windows),
         detectorSensors(this._hass),
       ]);
       this._found = { windows, detectors };

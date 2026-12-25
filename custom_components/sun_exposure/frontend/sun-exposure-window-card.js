@@ -17,6 +17,9 @@
  * On a phone (a screen narrower than 600 px) the picture folds away behind
  * a row that unfolds it. By the screen, not the card's width, so all cards
  * on a page do the same (a window alone on its floor has a narrower card).
+ * An area of the awnings add-on can be shown too (window: any entity of
+ * the area): its Sunshine and Clear-sky sun on area, its view, and the
+ * facade's orientation; it has no open limit.
  * The card finds the window's other entities itself, from the
  * registry, as the dashboard strategy does (sun-exposure-common.js). Times
  * come from Clear-sky sun's periods_today and periods_tomorrow, so the
@@ -309,7 +312,9 @@ class SunExposureWindowCard extends HTMLElement {
     let html = "";
     if (image && this._narrow && !this._unfolded) {
       html = `<button class="unfold" data-action="unfold" aria-expanded="false">
-        <ha-icon icon="mdi:image-outline"></ha-icon><span>${escape(t.card.showView)}</span>
+        <ha-icon icon="mdi:image-outline"></ha-icon><span>${escape(
+          this._window.kind === "area" ? t.card.showAreaView : t.card.showView
+        )}</span>
         <span class="more">›</span></button>`;
     } else if (image) {
       html = `<button class="picture" data-action="enlarge" aria-label="${escape(t.card.enlarge)}"
@@ -336,7 +341,8 @@ class SunExposureWindowCard extends HTMLElement {
     const w = this._window;
     const name = this._config.name || w.name;
     const now = this._now();
-    const label = { sun: t.card.sunIn, clouds: t.card.clouds, none: t.card.noSun, unknown: t.card.unknown }[now];
+    const sunIn = w.kind === "area" ? t.card.sunOn : t.card.sunIn;
+    const label = { sun: sunIn, clouds: t.card.clouds, none: t.card.noSun, unknown: t.card.unknown }[now];
     const faces = facing(t, w.orientation);
     const facingChip = faces ? `<span class="facing">${escape(faces)}</span>` : "";
     const chip = `<span class="chip ${now}">${escape(label)}</span>`;

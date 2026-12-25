@@ -40,7 +40,8 @@ Each step works without the later ones.
    lists, in the order they sit on the facade.
 3. **The awning.** *Add entry* > *Awnings* > *Awning*: where it hangs, its
    width, and the lower edge of its valance measured at a few positions.
-   Pick the windows it shades.
+   Pick the windows it shades. Give it the *Sunshine sensor* your windows
+   use, such as a [sunshine detector](sunshine-detector.md).
 4. **Areas, if you like.** *Add entry* > *Awnings* > *Area*: the table, the
    seats. Then add them to the awning in its options.
 5. **Use the entities**, below.
@@ -52,8 +53,9 @@ how.
 
 | Entity | |
 |---|---|
-| *Clear-sky extension* | The cover position (%) that gives every window and area its shade under a clear sky. 0 while the sun reaches none of them (or the valance alone does it, see [below](#valance-strategy)). When no position is enough, 100, unless less extension clearly shades more. Its attributes say what each one needs, which one decides, which can't be shaded enough, how much of each one's sunlit part the awning could shade at its best (`gains`, %), and the awning's cover. |
+| *Clear-sky extension* | The cover position (%) that gives every window and area its shade under a clear sky. 0 while the sun reaches none of them (or the valance alone does it, see [below](#valance-strategy)). When no position is enough, 100, unless less extension clearly shades more. Its attributes say what each one needs, which one decides, which can't be shaded enough, how much of each one's sunlit part the awning could shade at its best (`gains`, %), the awning's cover, and where it is along the house (`facade`, `facade_orientation`, `along`, as a window's *Clear-sky sun*). |
 | *Clear-sky awning needed* | On while the clear-sky extension (or valance) is above 0 and the awning helps: at its best, it would shade at least *Least shade worth extending* of the sunlit part of one of its windows or areas. Low winter sun from the side may reach under it, and it could shade only a few points; then it stays off, though the extension says 100. For a controller that only knows in and out. |
+| *Sunshine* | On while the awning is needed (*Clear-sky awning needed*) and the sun actually shines, by its *Sunshine sensor*, as a window's [*Sunshine*](sunshine-detector.md#combining-with-real-sunshine). Off while it isn't needed, whatever the sky; unknown while it is, but the sunshine sensor doesn't know. Without a sunshine sensor, the same as *Clear-sky awning needed*. The sun sensor for a blind controller. |
 | *Clear-sky extension for …* | One per window and area, disabled by default: for an automation that cares about one of them only. |
 | *Clear-sky valance* | With a motorised valance: how far down it should be (%): 0 up, 100 fully down, the position to give its cover. |
 | *Least shade worth extending* | A setting (%, default 10, under Configuration): how much of a window's or area's sunlit part the awning must be able to shade, at its best, to count as needed. 0: needed whenever it extends. Raise it if the awning goes out for little; it changes only *Clear-sky awning needed* and its calendar, not the extension. |
@@ -104,11 +106,15 @@ out one of them.
 | Entity | |
 |---|---|
 | *Clear-sky sun on area* | On while the sun reaches the area, no awning counted. Useful without an awning too: is the table in the sun? Attributes `periods_today` and `periods_tomorrow`: when the sun is on it, as for a window. |
+| *Sunshine* | On while the sun reaches the area and actually shines, by the area's *Sunshine sensor*, as a window's *Sunshine*. Without a sunshine sensor, the same as *Clear-sky sun on area*. |
 | *Shade on area* | How much of the area is in shade now (%), with its awnings where they are. |
 | *Required shade* | How much of the area the awnings should shade (%). Default 100. |
 | *Active* | Off, the area doesn't count for any awning, for example while nobody is outside. |
 | *Clear-sky sun on area* (calendar) | When the sun will reach the area, no awning counted. Disabled by default. |
 | *View* (image) | What the area sees of the sky, with today's sun, as a window's [wide view](previews.md). On the dashboard's [Views page](dashboard.md#the-views-card). |
+
+An area has a card of its own on the dashboard's Today page, as a window
+does, in the order of the windows along the house.
 
 ## Valance strategy
 
@@ -285,3 +291,6 @@ cover: cover.terrace_awning
 windows: [Living Room, Kitchen]
 areas: [Table]
 ```
+
+An area and an awning can also name a `sunshine:` sensor, as a window
+does, for their *Sunshine*.

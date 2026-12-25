@@ -7,10 +7,12 @@ and one per [sunshine detector](sunshine-detector.md#sunshine-detector):
 
 - **Today** (the first page): at the top [the sun now, the house from above
   and the day at each window](#the-status-house-and-day-cards), then a
-  [window card](#the-window-card) per window.
+  [window card](#the-window-card) per window, and with
+  [awnings](awnings.md) per [area](awnings.md#an-areas-entities).
 - **Views:** [the view out of every window](#the-views-card), flat or wide.
 - **Awnings**, only if you have [awnings](awnings.md): an
-  [awning card](awnings.md#the-awning-card) each.
+  [awning card](awnings.md#the-awning-card) each, in the order of the
+  windows along the house.
 - **One page per sunshine detector**, named after it: a
   [detector card, and a card per source](sunshine-detector.md#the-detector-and-source-cards).
 
@@ -33,7 +35,9 @@ south, east, north, then west). Windows placed on a facade (for
 [awnings](awnings.md)) go by their facade's orientation, and those facing
 the same way along the house, the way the sun goes: from left to right
 looking out (right to left in the southern hemisphere). Other windows
-facing the same way come after them, sorted by name. After changing a window's orientation, reload the dashboard.
+facing the same way come after them, sorted by name. Areas and awnings
+go along the house the same way, by their facade and where they are on it
+(an area by its middle). After changing a window's orientation, reload the dashboard.
 
 The dashboard is generated from your windows: when you add, rename or delete one, change its area or floor,
 or enable or disable its entities, it follows. Entities that you disable or
@@ -76,7 +80,8 @@ The top of the *Today* page:
   see its name. The house is a square, turned so that its walls face the way the
   windows do. Tap a dot to jump to that window's card.
 - **The day at each window:** a lane per window, in the order the sun goes
-  round, from the hour before sunrise to the hour after sunset. A lane per
+  round, from the hour before sunrise to the hour after sunset, and with
+  awnings a lane per area among them. A lane per
   detector first. Amber where the sun shone in, pale where clouds kept it
   out, hatched where the clear-sky sun is still ahead, and a line for now.
   ‹ and › go back to earlier days (as far as Home Assistant keeps the
@@ -123,8 +128,12 @@ One window in one card, on the *Today* page:
 The times come from *Clear-sky sun*, so the *Clear-sky sun next* and *until*
 sensors needn't be enabled. Tap the name or a figure for its details.
 
+An [area](awnings.md#an-areas-entities) has the same card, with its
+*Sunshine*, its *Clear-sky sun on area* and its view: *In the sun* instead
+of *Sun in*, and no open limit.
+
 You can put the card on your own dashboards too: **Add card > Sun Exposure
-window**, and pick any entity of the window. In YAML:
+window**, and pick any entity of the window (or area). In YAML:
 
 ```yaml
 type: custom:sun-exposure-window-card

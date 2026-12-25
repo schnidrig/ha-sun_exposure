@@ -14,12 +14,16 @@ An awning's device:
 - Clear-sky awning needed (binary sensor): the clear-sky extension is
   above 0, and fully out it shades at least Least shade worth extending
   (default 10 %) of a target's sunlit part
+- Sunshine (binary sensor): needed, and its sunshine sensor (CONF_SUNSHINE,
+  as a window's) says the sun shines; without one, the same as needed
 - Least shade worth extending (number, %, configuration)
 - Valance strategy (select), with a motorised valance
 
 An area's device:
 - Clear-sky sun on area (binary sensor): the sun reaches it, without any
   awning
+- Sunshine (binary sensor): the sun reaches it and its sunshine sensor says
+  the sun shines; without one, the same as Clear-sky sun on area
 - Shade on area (sensor, %, live): how much of it is in shade now
 - Required shade (number, %), Active (switch): its settings
 
@@ -36,26 +40,44 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+)
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.components.select import SelectEntity
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_NAME, PERCENTAGE, EntityCategory
-from homeassistant.core import callback
+from homeassistant.const import (
+    CONF_NAME,
+    PERCENTAGE,
+    STATE_OFF,
+    STATE_ON,
+    EntityCategory,
+)
+from homeassistant.core import Event, EventStateChangedData, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.event import async_track_state_change_event
 
 from .awning import STRATEGIES, STRATEGY_ARMS_FIRST
 from .awning_forecast import PeriodForecast, area_test
-from .awning_manager import AwningManager, entry_config, get_manager
+from .awning_manager import AwningManager, entry_config, get_manager, window_place
 from .const import (
     AREA_PREFIX,
+    ATTR_ALONG,
+    ATTR_FACADE,
+    ATTR_FACADE_ORIENTATION,
     ATTR_PERIODS_TODAY,
     ATTR_PERIODS_TOMORROW,
     AWNING_PREFIX,
     CONF_AREAS,
+    CONF_CORNERS,
+    CONF_FACADE,
+    CONF_OFFSET,
+    CONF_POSITION,
+    CONF_SUNSHINE,
     CONF_VALANCE_COVER,
     CONF_VALANCE_DROP,
     CONF_WINDOWS,
@@ -74,6 +96,80 @@ from .entity import area_device, awning_device, periods_attribute, window_device
 def motorised(config: dict[str, Any]) -> bool:
     """Whether an awning's valance can drop (has a cover and a drop)."""
     return bool(config.get(CONF_VALANCE_COVER) and config.get(CONF_VALANCE_DROP))
+
+
+# Where an awning or area is along the house (as a window's Clear-sky sun
+# says it): not recorded, they don't change with the state
+PLACE_ATTRIBUTES = frozenset({ATTR_FACADE, ATTR_FACADE_ORIENTATION, ATTR_ALONG})
+
+
+def place(hass, config: dict[str, Any]) -> dict[str, Any]:
+    """An awning's or area's place along the house, as window_place gives a
+    window's: its facade, the facade's orientation, and how far along (an
+    awning's offset, an area's middle). Empty if the facade doesn't exist."""
+    if hass is None or not config.get(CONF_FACADE):
+        return {}
+    offset = config.get(CONF_OFFSET)
+    if offset is None and config.get(CONF_CORNERS):
+        offsets = [float(c[CONF_OFFSET]) for c in config[CONF_CORNERS]]
+        offset = (min(offsets) + max(offsets)) / 2
+    if offset is None:
+        return {}
+    position = {CONF_FACADE: config[CONF_FACADE], CONF_OFFSET: offset}
+    return window_place(hass, {CONF_POSITION: position}) or {}
+
+
+class _Sunshine:
+    """Sunshine of an awning or area: its clear-sky state (_clear_sky) and
+    its sunshine sensor, as a window's Sunshine: off while the clear sky
+    says off, else the sensor's state, unknown while that's unknown. Without
+    a sunshine sensor the sky counts as clear. Attribute `sunshine`: the
+    sensor it follows, or None."""
+
+    _attr_device_class = BinarySensorDeviceClass.LIGHT
+
+    sunshine: str | None
+    hass: Any
+
+    def _clear_sky(self) -> bool | None:
+        raise NotImplementedError
+
+    def _snapshot(self) -> Any:
+        return (self.available, self.is_on)  # type: ignore[attr-defined]
+
+    @property
+    def is_on(self) -> bool | None:
+        """Whether the sun actually shines on it; None if nobody knows."""
+        clear = self._clear_sky()
+        if not clear:
+            return clear
+        if self.sunshine is None:
+            return True
+        state = self.hass.states.get(self.sunshine)
+        if state is None or state.state not in (STATE_ON, STATE_OFF):
+            return None
+        return state.state == STATE_ON
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The sunshine sensor it follows."""
+        return {CONF_SUNSHINE: self.sunshine}
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the manager and the sunshine sensor."""
+        await super().async_added_to_hass()  # type: ignore[misc]
+        if self.sunshine is None:
+            return
+
+        @callback
+        def _sunshine_changed(event: Event[EventStateChangedData]) -> None:
+            self._changed()  # type: ignore[attr-defined]
+
+        self.async_on_remove(  # type: ignore[attr-defined]
+            async_track_state_change_event(
+                self.hass, [self.sunshine], _sunshine_changed
+            )
+        )
 
 
 class _Follows(Entity):
@@ -125,8 +221,13 @@ class _AwningEntity(_Follows):
 
 
 class ExtensionSensor(_AwningEntity, SensorEntity):
-    """Clear-sky extension: the cover position that shades every target."""
+    """Clear-sky extension: the cover position that shades every target.
 
+    Its attributes also say where the awning is along the house (facade,
+    facade_orientation, along), as a window's Clear-sky sun does: the
+    dashboard orders the awnings by it."""
+
+    _unrecorded_attributes = PLACE_ATTRIBUTES
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_suggested_display_precision = 0
@@ -134,7 +235,8 @@ class ExtensionSensor(_AwningEntity, SensorEntity):
     def __init__(self, entry: ConfigEntry) -> None:
         """Initialize for an awning's entry."""
         super().__init__(entry, "clear_sky_extension")
-        self.motorised = motorised(entry_config(entry))
+        self.config = entry_config(entry)
+        self.motorised = motorised(self.config)
 
     def _snapshot(self) -> Any:
         return (self.available, self.native_value, self._attrs())
@@ -181,6 +283,7 @@ class ExtensionSensor(_AwningEntity, SensorEntity):
                 )
                 attributes["other_extension"] = round(other.extension, 1)
                 attributes["other_valance"] = round(other.valance, 1)
+        attributes.update(place(self.hass, self.config))
         return attributes
 
     @property
@@ -251,6 +354,21 @@ class NeededSensor(_AwningEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         """On while the awning has something to shade."""
+        result = self._result()
+        return None if result is None else result.helps
+
+
+class AwningSunshineSensor(_Sunshine, _AwningEntity, BinarySensorEntity):
+    """Sunshine: the awning is needed (Clear-sky awning needed) and the sun
+    actually shines, by its sunshine sensor. For a blind controller's sun
+    sensor: on only while going out helps."""
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        """Initialize for an awning's entry."""
+        super().__init__(entry, "sunshine")
+        self.sunshine = entry_config(entry).get(CONF_SUNSHINE) or None
+
+    def _clear_sky(self) -> bool | None:
         result = self._result()
         return None if result is None else result.helps
 
@@ -367,6 +485,14 @@ class _AreaEntity(_Follows):
         """
         return self._target() is not None
 
+    def _sun_reaches(self) -> bool | None:
+        """Whether the sun reaches the area now (no awning counted)."""
+        target = self._target()
+        if target is None:
+            return None
+        azimuth, elevation = self.manager.sun
+        return elevation > 0 and target.lit(azimuth, elevation)
+
 
 class AreaSunSensor(_AreaEntity, BinarySensorEntity):
     """Clear-sky sun on area: the sun reaches the area (no awning counted).
@@ -376,7 +502,9 @@ class AreaSunSensor(_AreaEntity, BinarySensorEntity):
     Views page shows until when, or when next). Not recorded.
     """
 
-    _unrecorded_attributes = frozenset({ATTR_PERIODS_TODAY, ATTR_PERIODS_TOMORROW})
+    _unrecorded_attributes = frozenset(
+        {ATTR_PERIODS_TODAY, ATTR_PERIODS_TOMORROW, *PLACE_ATTRIBUTES}
+    )
 
     def __init__(self, entry: ConfigEntry) -> None:
         """Initialize for an area's entry."""
@@ -388,11 +516,13 @@ class AreaSunSensor(_AreaEntity, BinarySensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Today's and tomorrow's clear-sky periods."""
+        """Today's and tomorrow's clear-sky periods, and where the area is
+        along the house."""
         snapshot = self.forecast.snapshot
         return {
             ATTR_PERIODS_TODAY: periods_attribute(snapshot.today),
             ATTR_PERIODS_TOMORROW: periods_attribute(snapshot.tomorrow),
+            **place(self.hass, entry_config(self.entry)),
         }
 
     async def async_added_to_hass(self) -> None:
@@ -410,11 +540,20 @@ class AreaSunSensor(_AreaEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         """Whether the sun reaches it."""
-        target = self._target()
-        if target is None:
-            return None
-        azimuth, elevation = self.manager.sun
-        return elevation > 0 and target.lit(azimuth, elevation)
+        return self._sun_reaches()
+
+
+class AreaSunshineSensor(_Sunshine, _AreaEntity, BinarySensorEntity):
+    """Sunshine: the sun reaches the area (Clear-sky sun on area) and
+    actually shines, by its sunshine sensor."""
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        """Initialize for an area's entry."""
+        super().__init__(entry, "sunshine")
+        self.sunshine = entry_config(entry).get(CONF_SUNSHINE) or None
+
+    def _clear_sky(self) -> bool | None:
+        return self._sun_reaches()
 
 
 class AreaShadeSensor(_AreaEntity, SensorEntity):

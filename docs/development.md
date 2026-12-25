@@ -21,8 +21,9 @@ Other dashboards use it too: shade_control's dashboard calls
 (`customElements.get("ll-strategy-dashboard-sun-exposure")`) to find the
 window behind a sun sensor: its name, area, floor, orientation, where it
 is on its facade (`facing`, `along`) and the entity of each role. For an awning, `awningEntities(entityId, entities,
-hass)` gives the awning an entity belongs to: its name, its preview, and
-the Clear-sky sun sensors of the windows and areas it shades. It also
+hass)` gives the awning an entity belongs to: its name, its preview,
+the Clear-sky sun sensors of the windows and areas it shades, its
+*Sunshine*, and where it is along the house (`facing`, `along`). It also
 appends this dashboard's pages to its own, from `generate(config, hass)`.
 These methods are an interface between the two repositories: keep their arguments and results, or change both
 together.

@@ -3,10 +3,12 @@
  *
  * Generates two pages for the windows: today's sun (the sun now, the house
  * from above and the day at each window at the top, then a window card
- * each: sun-exposure-*-card.js), and a gallery of the views out of them,
- * flat or wide.
+ * each: sun-exposure-*-card.js; with awnings, the areas get a window card
+ * too, among the windows along the house), and a gallery of the views out
+ * of them, flat or wide.
  * With awnings (the optional add-on), a page of awnings: a card each
- * (sun-exposure-awning-card.js).
+ * (sun-exposure-awning-card.js), in the order of the windows along the
+ * house.
  * Then one page per sunshine detector: its card, and a card for each of its
  * sources (PV strings, light sensors): sun-exposure-detector-card.js and
  * sun-exposure-source-card.js. It reads the entity and device registries,
@@ -29,7 +31,8 @@
 // The shared part and the cards, with this file's version (?v=…), so that
 // browsers fetch them again after an update
 const VERSION = new URL(import.meta.url).search;
-const { DOMAIN, addon, awningOf, detectors, settingsPath, texts, windowOf, windows } = await import(
+const { DOMAIN, addon, awningOf, detectors, settingsPath, texts, todayItems, windowOf, windows } =
+  await import(
   `./sun-exposure-common.js${VERSION}`
 );
 await Promise.all(
@@ -45,7 +48,7 @@ const ORDER = ["sun", "name"];
 // The labels of the page being made (set by generate)
 let T = texts(null);
 
-/** A window card (sun-exposure-window-card.js): the window by its Sunshine. */
+/** A window card (sun-exposure-window-card.js): the window (or area) by its Sunshine. */
 function windowCard(window) {
   return {
     type: "custom:sun-exposure-window-card",
@@ -362,7 +365,9 @@ class SunExposureDashboardStrategy extends HTMLElement {
    * Result: { entryId, name, title (the device's own name), preview (its
    * image entity, or null), clearSky: the Clear-sky sun sensors of the
    * windows and areas it shades, each with periods_today and
-   * periods_tomorrow }.
+   * periods_tomorrow; sunshine: its Sunshine, or null; facing and along:
+   * where it is along the house, as windowEntities gives them for a window,
+   * or null }.
    */
   static awningEntities(entityId, entities, hass) {
     return awningOf(entityId, entities, hass);
@@ -383,11 +388,15 @@ class SunExposureDashboardStrategy extends HTMLElement {
     const entities = await hass.callWS({ type: "config/entity_registry/list" });
     const order = ORDER.includes(config.order) ? config.order : "sun";
     const found = windows(entities, hass, order);
+    // The Today page: the areas (awnings add-on) among the windows
+    const today = todayItems(entities, hass, order);
     const columns = config.columns || DEFAULT_COLUMNS;
     const by = groupBy(config, found);
     return {
       views: [
-        ...PAGES.map((page) => view(page, found, columns, by, order)),
+        ...PAGES.map((page) =>
+          view(page, page.path === "today" ? today : found, columns, by, order)
+        ),
         ...(config.awnings === false
           ? []
           : awningsViews(addon(entities, hass).awnings, columns)),

@@ -196,6 +196,8 @@ export const TEXT = {
     card: {
       compass: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
       sunIn: "Sun in",
+      // An area's chip, for Sun in
+      sunOn: "In the sun",
       clouds: "Clouds",
       noSun: "No sun",
       unknown: "Unknown",
@@ -208,6 +210,7 @@ export const TEXT = {
       clearSkyToday: "Clear-sky sun today",
       openLimit: "May stay open",
       showView: "View out of the window",
+      showAreaView: "View from the area",
       view: "View",
       wide: "Wide view",
       close: "Close",
@@ -412,6 +415,7 @@ export const TEXT = {
     card: {
       compass: ["N", "NO", "O", "SO", "S", "SW", "W", "NW"],
       sunIn: "Sonne",
+      sunOn: "Sonne",
       clouds: "Wolken",
       noSun: "Keine Sonne",
       unknown: "Unbekannt",
@@ -424,6 +428,7 @@ export const TEXT = {
       clearSkyToday: "Sonne möglich heute",
       openLimit: "Darf offen bleiben",
       showView: "Aussicht aus dem Fenster",
+      showAreaView: "Aussicht vom Bereich",
       view: "Aussicht",
       wide: "Weite Aussicht",
       close: "Schliessen",
@@ -543,35 +548,43 @@ export function windows(entities, hass, order) {
     const which = role(entity);
     if (which) found.get(key)[which] = entity.entity_id;
   }
+  const list = [...found.entries()].map(([key, window]) => ({
+    ...window,
+    orientation: orientations.get(key) ?? null,
+    // Placed on a facade: how far along the house (metres to the right
+    // looking out) and the facade's orientation, else null
+    along: places.get(key)?.along ?? null,
+    facing: places.get(key)?.facing ?? null,
+  }));
+  return sortAround(list, hass, order);
+}
+
+/**
+ * Sort windows, areas and awnings ({ name, orientation, facing, along }) the
+ * way the sun goes round the house (see windows()), or by name.
+ */
+export function sortAround(list, hass, order) {
   const latitude = hass.config?.latitude ?? 0;
-  const position = (key) =>
-    places.has(key)
-      ? sunOrder(places.get(key).facing, latitude)
-      : orientations.has(key)
-        ? sunOrder(orientations.get(key), latitude)
+  const placed = (x) => typeof x.facing === "number" && typeof x.along === "number";
+  const position = (x) =>
+    placed(x)
+      ? sunOrder(x.facing, latitude)
+      : typeof x.orientation === "number"
+        ? sunOrder(x.orientation, latitude)
         : Infinity;
   // Facing the same way: those placed on a facade first, along the house the
   // way the sun goes (to the right looking out), then the others
-  const along = (keyA, keyB) => {
-    if (places.has(keyA) !== places.has(keyB)) return places.has(keyA) ? -1 : 1;
-    if (!places.has(keyA)) return 0;
-    return (places.get(keyA).along - places.get(keyB).along) * (latitude < 0 ? -1 : 1);
+  const along = (a, b) => {
+    if (placed(a) !== placed(b)) return placed(a) ? -1 : 1;
+    if (!placed(a)) return 0;
+    return (a.along - b.along) * (latitude < 0 ? -1 : 1);
   };
   const byName = (a, b) => a.name.localeCompare(b.name);
-  return [...found.entries()]
-    .sort(([keyA, a], [keyB, b]) =>
-      order === "name"
-        ? byName(a, b)
-        : position(keyA) - position(keyB) || along(keyA, keyB) || byName(a, b)
-    )
-    .map(([key, window]) => ({
-      ...window,
-      orientation: orientations.get(key) ?? null,
-      // Placed on a facade: how far along the house (metres to the right
-      // looking out) and the facade's orientation, else null
-      along: places.get(key)?.along ?? null,
-      facing: places.get(key)?.facing ?? null,
-    }));
+  return [...list].sort((a, b) =>
+    order === "name"
+      ? byName(a, b)
+      : position(a) - position(b) || along(a, b) || byName(a, b)
+  );
 }
 
 /**
@@ -655,6 +668,30 @@ export async function cardWindows(hass, entityIds) {
   if (!Array.isArray(entityIds) || !entityIds.length) return allWindows(hass);
   const entities = await registry(hass);
   return entityIds.map((id) => windowOf(id, entities, hass)).filter(Boolean);
+}
+
+/**
+ * The windows and the areas of the Today page (areas as areaWindow gives
+ * them, those with Clear-sky sun on area), in one order: the way the sun
+ * goes round the house, or by name.
+ */
+export function todayItems(entities, hass, order) {
+  const areas = addon(entities, hass)
+    .areas.filter((a) => a.entities.sun)
+    .map(areaWindow);
+  return sortAround([...windows(entities, hass, order), ...areas], hass, order);
+}
+
+/**
+ * The windows and areas of the day card: those of the listed entities (any
+ * entity of each window or area), in that order, or all of them.
+ */
+export async function cardItems(hass, entityIds) {
+  const entities = await registry(hass);
+  if (!Array.isArray(entityIds) || !entityIds.length) return todayItems(entities, hass, "sun");
+  return entityIds
+    .map((id) => windowOf(id, entities, hass) ?? areaWindowOf(id, entities, hass))
+    .filter(Boolean);
 }
 
 /**
@@ -760,6 +797,7 @@ const ADDON_ROLES = {
   "select.valance_strategy": "strategy",
   "image.awning_preview": "preview",
   "binary_sensor.clear_sky_sun_on_area": "sun",
+  "binary_sensor.sunshine": "sunshine",
   "calendar.clear_sky_sun_on_area": "calendar",
   "sensor.shade_on_area": "shade",
   "number.required_shade": "required",
@@ -771,9 +809,12 @@ const ADDON_ROLES = {
  * The awnings and the areas (unique IDs "awning_<entry>_<key>" and
  * "area_<entry>_<key>"), each with its config entry, its name as its
  * entities' attributes use it (the device's own name), the name to show
- * (the user's, if renamed), its device's area and floor, and its entities
- * by role. Only enabled, shown
- * entities. Awnings by name.
+ * (the user's, if renamed), its device's area and floor, its entities
+ * by role, and where it is along the house (facing, along: from Clear-sky
+ * extension's or Clear-sky sun on area's attributes, else null). Only
+ * enabled, shown entities. Both in the order of the windows: the way the
+ * sun goes round the house, those not placed after the placed ones of their
+ * orientation, by name.
  */
 export function addon(entities, hass) {
   const found = { awning: new Map(), area: new Map() };
@@ -801,11 +842,56 @@ export function addon(entities, hass) {
     const which = ADDON_ROLES[`${domain}.${entity.translation_key}`];
     if (which) found[kind].get(key).entities[which] = entity.entity_id;
   }
-  const byName = (a, b) => a.name.localeCompare(b.name);
-  return {
-    awnings: [...found.awning.values()].sort(byName),
-    areas: [...found.area.values()].sort(byName),
+  // Where it is: the attributes of Clear-sky extension or Clear-sky sun on area
+  const placed = (item) => {
+    const where = item.entities.extension ?? item.entities.sun;
+    const attributes = where ? hass.states?.[where]?.attributes : undefined;
+    const known =
+      typeof attributes?.facade_orientation === "number" &&
+      typeof attributes?.along === "number";
+    return {
+      ...item,
+      facing: known ? attributes.facade_orientation : null,
+      along: known ? attributes.along : null,
+      orientation: known ? attributes.facade_orientation : null,
+    };
   };
+  return {
+    awnings: sortAround([...found.awning.values()].map(placed), hass, "sun"),
+    areas: sortAround([...found.area.values()].map(placed), hass, "sun"),
+  };
+}
+
+/**
+ * An area (as addon() gives it) as a window, for the window and day cards:
+ * its Clear-sky sun on area as clearSky, its Sunshine, its view, and its
+ * facade's orientation as its orientation. Marked kind: "area".
+ */
+export function areaWindow(area) {
+  return {
+    kind: "area",
+    entryId: area.entryId,
+    name: area.name,
+    title: area.title,
+    area: area.area,
+    floor: area.floor,
+    orientation: area.orientation,
+    facing: area.facing,
+    along: area.along,
+    clearSky: area.entities.sun ?? null,
+    sunshine: area.entities.sunshine ?? null,
+    view: area.entities.view ?? null,
+  };
+}
+
+/** The area an entity belongs to (any of its own), as areaWindow gives it, or null. */
+export function areaWindowOf(entityId, entities, hass) {
+  const entity = entities.find((e) => e.entity_id === entityId);
+  if (!entity || entity.platform !== DOMAIN || !entity.unique_id?.startsWith("area_")) {
+    return null;
+  }
+  const area = addon(entities, hass).areas.find((a) => a.entryId === entity.config_entry_id);
+  return area ? areaWindow(area) : null;
 }
 
 /**
@@ -830,9 +916,11 @@ export async function findAwning(hass, entityId) {
 /**
  * The awning an entity belongs to (any of its own), with the clear-sky sun
  * sensors of its targets: of each window and area its Clear-sky extension
- * lists. { entryId, name, title, preview, clearSky: [entity IDs] }, or null
- * if the entity isn't an awning's. Synchronous, for other dashboards
- * (awningEntities in the strategy).
+ * lists. { entryId, name, title, preview, clearSky: [entity IDs], sunshine,
+ * facing, along }, or null if the entity isn't an awning's: sunshine is its
+ * Sunshine (or null), facing and along where it is along the house (as
+ * windows() gives them, null if not known). Synchronous, for other
+ * dashboards (awningEntities in the strategy).
  */
 export function awningOf(entityId, entities, hass) {
   const entity = entities.find((e) => e.entity_id === entityId);
@@ -861,6 +949,9 @@ export function awningOf(entityId, entities, hass) {
     title: awning.title,
     preview: awning.entities.preview ?? null,
     clearSky,
+    sunshine: awning.entities.sunshine ?? null,
+    facing: awning.facing,
+    along: awning.along,
   };
 }
 
@@ -964,9 +1055,13 @@ export function navigate(path) {
 export const settingsPath = (entryId) =>
   `/config/integrations/integration/${DOMAIN}#config_entry=${entryId}`;
 
-/** The window of an entity (as windowOf gives it), or null. */
+/**
+ * The window of an entity (as windowOf gives it), or the area it belongs to
+ * as a window (areaWindow), or null.
+ */
 export async function findWindow(hass, entityId) {
-  return windowOf(entityId, await registry(hass), hass);
+  const entities = await registry(hass);
+  return windowOf(entityId, entities, hass) ?? areaWindowOf(entityId, entities, hass);
 }
 
 /** The time zone for times: the server's if the user chose it, else the browser's. */

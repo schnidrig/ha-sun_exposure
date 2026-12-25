@@ -62,7 +62,13 @@ from homeassistant.helpers.entity_platform import (
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
-from .awning_entities import AreaSunSensor, BeyondDepthWithAwningSensor, NeededSensor
+from .awning_entities import (
+    AreaSunSensor,
+    AreaSunshineSensor,
+    AwningSunshineSensor,
+    BeyondDepthWithAwningSensor,
+    NeededSensor,
+)
 from .awning_manager import window_place
 from .const import (
     ATTR_ALONG,
@@ -150,10 +156,10 @@ async def async_setup_entry(
             )
         return
     if is_kind(config, KIND_AREA):
-        async_add_entities([AreaSunSensor(entry)])
+        async_add_entities([AreaSunSensor(entry), AreaSunshineSensor(entry)])
         return
     if is_kind(config, KIND_AWNING):
-        async_add_entities([NeededSensor(entry)])
+        async_add_entities([NeededSensor(entry), AwningSunshineSensor(entry)])
         return
     async_add_entities(
         [

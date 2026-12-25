@@ -314,6 +314,7 @@
           "height": "Height above the ground",
           "corners": "Corners (optional)",
           "openings": "View (optional)",
+          "sunshine": "Sunshine sensor (optional)",
           "description": "Description (optional)"
         },
         "data_description": {
@@ -322,7 +323,8 @@
           "level": "The ground there, above (or below, negative) the ground floor's floor.",
           "height": "0 for the ground itself, about 0.75 for a table top.",
           "corners": "Instead of the rectangle: a list of corners, each with `offset` (along the facade) and `out` (from its outer face), in metres.",
-          "openings": "What blocks the sun, in the format of a window's openings, measured from the facade's orientation. Leave empty for the whole sky in front of the facade."
+          "openings": "What blocks the sun, in the format of a window's openings, measured from the facade's orientation. Leave empty for the whole sky in front of the facade.",
+          "sunshine": "A binary sensor that is on while the sun shines, such as a sunshine detector. The area's \"Sunshine\" follows it: on while the sun reaches the area and actually shines. Without one, it assumes a clear sky, the same as \"Clear-sky sun on area\"."
         },
         "sections": {
           "rectangle": {
@@ -352,6 +354,7 @@
           "windows": "Windows it shades",
           "areas": "Areas it shades",
           "cover": "Cover",
+          "sunshine": "Sunshine sensor (optional)",
           "description": "Description (optional)"
         },
         "data_description": {
@@ -362,7 +365,8 @@
           "valance_height": "The fixed valance, from the front bar down to its lower edge.",
           "edge": "Measured at a few cover positions: `position` (%, 100 fully out, required), `out` (metres out from its facade, the cassette's) and `height` (metres above the ground below the awning). More positions describe how the awning sags as it extends.",
           "windows": "Only windows with a position (on a facade) are offered: give it in the window's options.",
-          "cover": "Optional: the awning's cover entity, for the live entities (shade now, the windows' open limit with awning)."
+          "cover": "Optional: the awning's cover entity, for the live entities (shade now, the windows' open limit with awning).",
+          "sunshine": "A binary sensor that is on while the sun shines, such as a sunshine detector. The awning's \"Sunshine\" follows it: on while the awning is needed and the sun actually shines, the sun sensor for a blind controller. Without one, it assumes a clear sky, the same as \"Clear-sky awning needed\"."
         },
         "sections": {
           "valance": {
@@ -599,6 +603,7 @@
           "height": "Height above the ground",
           "corners": "Corners (optional)",
           "openings": "View (optional)",
+          "sunshine": "Sunshine sensor (optional)",
           "description": "Description (optional)"
         },
         "data_description": {
@@ -606,7 +611,8 @@
           "level": "The ground there, above (or below, negative) the ground floor's floor.",
           "height": "0 for the ground itself, about 0.75 for a table top.",
           "corners": "Instead of the rectangle: a list of corners, each with `offset` (along the facade) and `out` (from its outer face), in metres.",
-          "openings": "What blocks the sun, in the format of a window's openings, measured from the facade's orientation. Leave empty for the whole sky in front of the facade."
+          "openings": "What blocks the sun, in the format of a window's openings, measured from the facade's orientation. Leave empty for the whole sky in front of the facade.",
+          "sunshine": "A binary sensor that is on while the sun shines, such as a sunshine detector. The area's \"Sunshine\" follows it: on while the sun reaches the area and actually shines. Without one, it assumes a clear sky, the same as \"Clear-sky sun on area\"."
         },
         "sections": {
           "rectangle": {
@@ -635,6 +641,7 @@
           "windows": "Windows it shades",
           "areas": "Areas it shades",
           "cover": "Cover",
+          "sunshine": "Sunshine sensor (optional)",
           "description": "Description (optional)"
         },
         "data_description": {
@@ -645,7 +652,8 @@
           "valance_height": "The fixed valance, from the front bar down to its lower edge.",
           "edge": "Measured at a few cover positions: `position` (%, 100 fully out, required), `out` (metres out from its facade, the cassette's) and `height` (metres above the ground below the awning). More positions describe how the awning sags as it extends.",
           "windows": "Only windows with a position (on a facade) are offered: give it in the window's options.",
-          "cover": "Optional: the awning's cover entity, for the live entities (shade now, the windows' open limit with awning)."
+          "cover": "Optional: the awning's cover entity, for the live entities (shade now, the windows' open limit with awning).",
+          "sunshine": "A binary sensor that is on while the sun shines, such as a sunshine detector. The awning's \"Sunshine\" follows it: on while the awning is needed and the sun actually shines, the sun sensor for a blind controller. Without one, it assumes a clear sky, the same as \"Clear-sky awning needed\"."
         },
         "sections": {
           "valance": {

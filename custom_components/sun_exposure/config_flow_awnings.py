@@ -15,6 +15,7 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
 from homeassistant.components.cover import DOMAIN as COVER_DOMAIN
 from homeassistant.config_entries import ConfigEntry, ConfigFlowResult
 from homeassistant.const import CONF_NAME
@@ -56,6 +57,7 @@ from .const import (
     CONF_OUT,
     CONF_POSITION,
     CONF_SETBACK,
+    CONF_SUNSHINE,
     CONF_VALANCE_COVER,
     CONF_VALANCE_DROP,
     CONF_VALANCE_HEIGHT,
@@ -113,6 +115,7 @@ AZIMUTH = NumberSelector(
 )
 TEXT = TextSelector(TextSelectorConfig(multiline=True))
 COVER = EntitySelector(EntitySelectorConfig(domain=COVER_DOMAIN))
+BINARY_SENSOR = EntitySelector(EntitySelectorConfig(domain=BINARY_SENSOR_DOMAIN))
 
 EDGE_EXAMPLE = [{"position": 100, CONF_OUT: 3.0, CONF_HEIGHT: 2.0}]
 
@@ -301,6 +304,9 @@ def area_schema(
                 CONF_OPENINGS, description=_suggested(current, CONF_OPENINGS)
             ): ObjectSelector(),
             vol.Optional(
+                CONF_SUNSHINE, description=_suggested(current, CONF_SUNSHINE)
+            ): BINARY_SENSOR,
+            vol.Optional(
                 CONF_DESCRIPTION, description=_suggested(current, CONF_DESCRIPTION)
             ): TEXT,
         }
@@ -335,6 +341,8 @@ def area_input(name: str, user_input: dict[str, Any]) -> dict[str, Any]:
         CONF_LEVEL: user_input.get(CONF_LEVEL) or 0.0,
         CONF_HEIGHT: user_input.get(CONF_HEIGHT) or 0.0,
         CONF_CORNERS: corners,
+        # Stored even when cleared, to override what the config flow stored
+        CONF_SUNSHINE: user_input.get(CONF_SUNSHINE) or "",
         CONF_DESCRIPTION: _strip(user_input.get(CONF_DESCRIPTION)),
     }
     if user_input.get(CONF_OPENINGS):
@@ -379,6 +387,9 @@ def awning_schema(
             vol.Optional(
                 CONF_COVER, description=_suggested(current, CONF_COVER)
             ): COVER,
+            vol.Optional(
+                CONF_SUNSHINE, description=_suggested(current, CONF_SUNSHINE)
+            ): BINARY_SENSOR,
             vol.Optional(SECTION_VALANCE): section(
                 vol.Schema(
                     {
@@ -418,6 +429,7 @@ def awning_input(name: str, user_input: dict[str, Any]) -> dict[str, Any]:
         CONF_WINDOWS: list(user_input.get(CONF_WINDOWS) or []),
         CONF_AREAS: list(user_input.get(CONF_AREAS) or []),
         CONF_COVER: user_input.get(CONF_COVER) or "",
+        CONF_SUNSHINE: user_input.get(CONF_SUNSHINE) or "",
         CONF_VALANCE_COVER: valance.get(CONF_VALANCE_COVER) or "",
         CONF_VALANCE_DROP: valance.get(CONF_VALANCE_DROP),
         CONF_DESCRIPTION: _strip(user_input.get(CONF_DESCRIPTION)),
