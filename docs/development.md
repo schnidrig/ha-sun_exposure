@@ -16,6 +16,12 @@ The overview dashboard is generated in the browser by
 JavaScript, no build step). The tests only check that it's served; check
 changes to it in a browser.
 
+The window, awning and views cards change only what differs when a state
+changes (`patch` in `sun-exposure-common.js`), and a new picture takes
+the old one's place once it has loaded: while an awning moves, its states
+and pictures change every second or so, and building the cards anew each
+time made them flicker.
+
 Other dashboards use it too: shade_control's dashboard calls
 `windowEntities(entityId, entities, hass)` on the strategy class
 (`customElements.get("ll-strategy-dashboard-sun-exposure")`) to find the

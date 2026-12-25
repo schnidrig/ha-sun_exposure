@@ -38,6 +38,7 @@ const {
   formatTime,
   imageUrl,
   onIntervals,
+  patch,
   startOfDay,
   sunNow,
   texts,
@@ -292,17 +293,18 @@ class SunExposureWindowCard extends HTMLElement {
     const pic = root.querySelector(".pic");
     const rest = root.querySelector(".rest");
     if (this._window === undefined) {
-      top.innerHTML = rest.innerHTML = pic.innerHTML = "";
+      for (const part of [top, rest, pic]) patch(part, "");
       return;
     }
     if (!this._window) {
-      top.innerHTML = `<div class="warning">${escape(t.card.notAWindow)}</div>`;
-      rest.innerHTML = pic.innerHTML = "";
+      patch(top, `<div class="warning">${escape(t.card.notAWindow)}</div>`);
+      patch(rest, "");
+      patch(pic, "");
       return;
     }
-    top.innerHTML = this._head(t, false);
+    patch(top, this._head(t, false));
     this._setPicture(pic, t);
-    rest.innerHTML = this._when(t) + this._bar(t) + this._figures(t);
+    patch(rest, this._when(t) + this._bar(t) + this._figures(t));
     if (this._dialog) this._renderDialog(t);
   }
 
@@ -324,7 +326,7 @@ class SunExposureWindowCard extends HTMLElement {
     }
     if (pic.dataset.html !== html) {
       pic.dataset.html = html;
-      pic.innerHTML = html;
+      patch(pic, html);
     }
   }
 
@@ -475,7 +477,7 @@ class SunExposureWindowCard extends HTMLElement {
       ${line ? `<div class="line">${escape(line)}</div>` : ""}</div>`;
     if (dialog.dataset.html !== html) {
       dialog.dataset.html = html;
-      dialog.innerHTML = html;
+      patch(dialog, html);
     }
     if (!dialog.open) dialog.showModal();
   }

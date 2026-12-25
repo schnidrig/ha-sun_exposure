@@ -1102,6 +1102,66 @@ export function startOfDay(hass, now = new Date()) {
 }
 
 /** Text for HTML, with &, <, >, " and ' escaped. */
+/**
+ * Put new HTML into `node` by changing only what differs from what it
+ * shows, so elements that stay (icons, buttons, pictures) aren't made
+ * again: while an awning moves, its states and pictures change every
+ * second or so, and building the card anew each time makes it flicker.
+ * A picture with a new address is loaded aside and takes the old one's
+ * place once it's ready, so the card never shows an empty frame.
+ */
+export function patch(node, html) {
+  const fresh = document.createElement("template");
+  fresh.innerHTML = html;
+  patchChildren(node, fresh.content);
+}
+
+function patchChildren(old, fresh) {
+  const wanted = [...fresh.childNodes];
+  wanted.forEach((want, i) => {
+    const have = old.childNodes[i];
+    if (!have) old.appendChild(want);
+    else if (have.nodeType !== want.nodeType || have.nodeName !== want.nodeName) old.replaceChild(want, have);
+    else if (have.nodeType !== Node.ELEMENT_NODE) {
+      if (have.nodeValue !== want.nodeValue) have.nodeValue = want.nodeValue;
+    } else if (have instanceof HTMLImageElement) {
+      patchImage(have, want);
+    } else {
+      patchAttributes(have, want);
+      // A slider's value is a property once it has been moved
+      if (have instanceof HTMLInputElement && have.value !== want.value) have.value = want.value;
+      // Home Assistant's own elements (ha-icon) fill themselves: only their
+      // attributes, unless the new HTML puts something in them (ha-card)
+      if (!have.localName.includes("-") || want.hasChildNodes()) patchChildren(have, want);
+    }
+  });
+  while (old.childNodes.length > wanted.length) old.lastChild.remove();
+}
+
+function patchAttributes(have, want, skip = "") {
+  for (const { name } of [...have.attributes]) {
+    if (name !== skip && !want.hasAttribute(name)) have.removeAttribute(name);
+  }
+  for (const { name, value } of [...want.attributes]) {
+    if (name !== skip && have.getAttribute(name) !== value) have.setAttribute(name, value);
+  }
+}
+
+/** The old picture stays until the new one has loaded; the latest wins. */
+function patchImage(have, want) {
+  patchAttributes(have, want, "src");
+  const src = want.getAttribute("src");
+  if (have.getAttribute("src") === src || have._loading === src) return;
+  have._loading = src;
+  const next = new Image();
+  next.onload = next.onerror = () => {
+    if (have._loading !== src) return; // a newer one is on its way
+    have._loading = null;
+    have.setAttribute("src", src);
+  };
+  next.src = src;
+}
+
 export function escape(text) {
   return String(text ?? "").replace(
     /[&<>"']/g,

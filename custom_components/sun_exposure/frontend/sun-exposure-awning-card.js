@@ -20,7 +20,7 @@
  */
 
 const VERSION = new URL(import.meta.url).search;
-const { DOMAIN, escape, findAwning, fire, formatTime, dayOf, imageUrl, texts } =
+const { DOMAIN, escape, findAwning, fire, formatTime, dayOf, imageUrl, patch, texts } =
   await import(`./sun-exposure-common.js${VERSION}`);
 
 const CARD = "sun-exposure-awning-card";
@@ -227,17 +227,18 @@ class SunExposureAwningCard extends HTMLElement {
     const pic = root.querySelector(".pic");
     const rest = root.querySelector(".rest");
     if (this._awning === undefined) {
-      top.innerHTML = pic.innerHTML = rest.innerHTML = "";
+      for (const part of [top, pic, rest]) patch(part, "");
       return;
     }
     if (!this._awning) {
-      top.innerHTML = `<div class="warning">${escape(t.awningCard.notAnAwning)}</div>`;
-      pic.innerHTML = rest.innerHTML = "";
+      patch(top, `<div class="warning">${escape(t.awningCard.notAnAwning)}</div>`);
+      patch(pic, "");
+      patch(rest, "");
       return;
     }
-    top.innerHTML = this._head(t);
+    patch(top, this._head(t));
     this._setPicture(pic, t);
-    rest.innerHTML = this._when(t) + this._figures(t) + this._strategy(t) + this._list(t);
+    patch(rest, this._when(t) + this._figures(t) + this._strategy(t) + this._list(t));
     if (this._dialog) this._renderDialog(t);
   }
 
@@ -271,7 +272,7 @@ class SunExposureAwningCard extends HTMLElement {
       : "";
     if (pic.dataset.html !== html) {
       pic.dataset.html = html;
-      pic.innerHTML = html;
+      patch(pic, html);
     }
   }
 
@@ -405,7 +406,7 @@ class SunExposureAwningCard extends HTMLElement {
       <img src="${escape(imageUrl(image))}" alt="${escape(image.attributes.friendly_name ?? "")}"></div>`;
     if (dialog.dataset.html !== html) {
       dialog.dataset.html = html;
-      dialog.innerHTML = html;
+      patch(dialog, html);
     }
     if (!dialog.open) dialog.showModal();
   }

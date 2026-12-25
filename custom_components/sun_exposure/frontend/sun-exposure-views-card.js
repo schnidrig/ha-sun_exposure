@@ -31,6 +31,7 @@ const {
   facing,
   fire,
   imageUrl,
+  patch,
   sunNow,
   texts,
   viewAreas,
@@ -245,12 +246,12 @@ class SunExposureViewsCard extends HTMLElement {
     const t = texts(this._hass);
     const card = this.shadowRoot.querySelector("ha-card");
     if (this._windows === undefined) {
-      card.innerHTML = "";
+      patch(card, "");
       return;
     }
     const groups = this._groups(t);
     if (!groups.some((g) => g.windows.length)) {
-      card.innerHTML = `<div class="warning">${escape(t.viewsCard.noImages)}</div>`;
+      patch(card, `<div class="warning">${escape(t.viewsCard.noImages)}</div>`);
       return;
     }
     const which = this._which;
@@ -266,7 +267,7 @@ class SunExposureViewsCard extends HTMLElement {
     // Pictures load again only when one of them changes
     if (card.dataset.html !== html) {
       card.dataset.html = html;
-      card.innerHTML = html;
+      patch(card, html);
     }
     if (this._dialog) this._renderDialog(t);
   }
@@ -334,7 +335,7 @@ class SunExposureViewsCard extends HTMLElement {
       ${this._when(t, w)}</div>`;
     if (dialog.dataset.html !== html) {
       dialog.dataset.html = html;
-      dialog.innerHTML = html;
+      patch(dialog, html);
     }
     if (!dialog.open) dialog.showModal();
   }
