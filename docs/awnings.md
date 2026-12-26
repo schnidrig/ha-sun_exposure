@@ -32,7 +32,9 @@ Each step works without the later ones.
 
 1. **A facade.** Settings > Devices & services > Sun Exposure > Add entry >
    *Awnings* > *Facade*. A facade is one outer wall: its orientation, and a
-   point on it you measure from, such as its middle.
+   point on it you measure from, such as its middle. An awning hanging from
+   posts in front of the wall gets a facade of its own, placed on the wall's
+   ([two facades](awnings-measuring.md#two-facades)).
 2. **Place the windows under the awning.** In each window's options, open
    *Position*: which facade, where the glass is along it, how deep it sits
    in the wall, and its width. The section appears once a facade exists.

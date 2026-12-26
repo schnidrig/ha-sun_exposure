@@ -9,6 +9,10 @@ as the YAML in docs/awnings.md), with the integration's own geometry:
   cassette, the valance, and its lower edge at 50 and 100 %
 - awning-plan.svg: from above, the facade's frame: the reference point,
   offset and out, the windows' glass, the awning and the table's corners
+- awning-facades.svg: two facades, the house wall with a window, and a
+  patio roof in front of it with the awning, placed on the wall's facade
+- awning-corner.svg: two facades at 90°, a terrace in the inner corner of
+  an L-shaped house, an awning on each wall and the table under both
 - awning-gap.svg: the glass of a window behind two awnings with a gap, the
   top of the lit glass in each column, and what Sun allowed on the glass
   leaves out
@@ -31,11 +35,19 @@ from custom_components.sun_exposure.awning_manager import (
     area_of,
     awning_of,
     facade_of,
+    facades_of,
 )
 from custom_components.sun_exposure.awning_preview import render_awning
 from custom_components.sun_exposure.exposure import SunExposure
 from custom_components.sun_exposure.placement import Facade
 from tests.const import (
+    CORNER_EAST,
+    CORNER_EAST_AWNING,
+    CORNER_KITCHEN,
+    CORNER_LIVING_ROOM,
+    CORNER_SOUTH,
+    CORNER_SOUTH_AWNING,
+    CORNER_TABLE,
     TERRACE_AWNING,
     TERRACE_FACADE,
     TERRACE_KITCHEN,
@@ -50,6 +62,7 @@ STYLE = """
 .awline{stroke:#9a6416;stroke-width:3;fill:none;stroke-linecap:round}
 .awhalf{stroke:#9a6416;stroke-width:2;fill:none;stroke-dasharray:6 4}
 .awt{fill:#9a6416}
+.roof{fill:#818b98;fill-opacity:.15;stroke:#818b98;stroke-width:1;stroke-dasharray:4 3}
 .area{fill:#a8c49a;fill-opacity:.5;stroke:#4c7a43;stroke-width:1.5}.areat{fill:#4c7a43}
 .edge{fill:#e8590c}
 .ext{stroke:#59636e;stroke-width:1;stroke-dasharray:2 3}
@@ -483,6 +496,429 @@ def plan_figure(svg, text) -> str:
     return svg(width, height, "The facade's frame, from above", STYLE, parts)
 
 
+# --- two facades: one placed on the other ------------------------------------
+
+# A house wall facing south, 10 m long, its reference point in the middle. In
+# front, a patio roof on posts 2.5 m out, with the awning hanging from it: a
+# facade of its own, placed on the wall's, its reference point the middle post.
+FACADES_PLACED = {"facade": "South", "offset": -1.0, "out": 2.5}
+FACADES = facades_of(
+    [
+        {"kind": "facade", "name": "South", "orientation": 180},
+        {
+            "kind": "facade",
+            "name": "Patio roof",
+            "orientation": 180,
+            "placed": FACADES_PLACED,
+        },
+    ]
+)
+FACADES_ROOF_LENGTH = 6.0
+FACADES_AWNING = {"offset": 0.5, "width": 4.0, "out": 3.0}  # on Patio roof
+FACADES_WINDOW = {"offset": -0.5, "glass_width": 1.6, "setback": 0.15}  # on South
+
+
+def _num(value: float) -> str:
+    """A number as in the text: a real minus sign."""
+    return f"{value:g}".replace("-", "\u2212")
+
+
+def facades_figure(svg, text) -> str:
+    """From above: the house wall and a patio roof in front of it, placed on
+    the wall's facade by offset and out; the awning on the patio roof, the
+    window on the wall behind it."""
+    south, roof = FACADES["South"], FACADES["Patio roof"]
+    scale = 50.0
+    left, top = 40.0, 96.0
+    e_min, n_max = -6.2, 1.6
+
+    def on(facade, offset: float, out: float) -> tuple[float, float]:
+        east, north, _ = facade.point(offset, out, 0.0)
+        return left + (east - e_min) * scale, top + (n_max - north) * scale
+
+    width, height = 760, 520
+    parts: list[str] = []
+    # The house: the wall along its outer face, the rooms behind it
+    a, b = on(south, 5, -1.6), on(south, -5, 0)
+    parts.append(_rect("wall", a[0], a[1], b[0] - a[0], b[1] - a[1]))
+    a, b = on(south, 4.7, -1.6), on(south, -4.7, -0.3)
+    parts.append(_rect("room", a[0], a[1], b[0] - a[0], b[1] - a[1]))
+    parts.append(
+        text(
+            b[0] - 10,
+            a[1] + 22,
+            "the house",
+            "muted",
+            font_size="12",
+            text_anchor="end",
+        )
+    )
+    # The patio roof and its posts
+    half = FACADES_ROOF_LENGTH / 2
+    r1, r2 = on(roof, half, 0), on(roof, -half, 0)
+    w0 = on(south, 0, 0)[1]
+    parts.append(
+        f'<rect class="roof" x="{r1[0]:.1f}" y="{w0:.1f}"'
+        f' width="{r2[0] - r1[0]:.1f}" height="{r1[1] - w0:.1f}"/>'
+    )
+    for x in (r1[0], (r1[0] + r2[0]) / 2, r2[0]):
+        parts.append(_rect("wall", x - 5, r1[1] - 5, 10, 10))
+    parts.append(
+        text(r1[0] + 8, w0 + 20, "patio roof on posts", "muted", font_size="12")
+    )
+    # The awning, hanging from the patio roof, fully out
+    aw = FACADES_AWNING
+    c1 = on(roof, aw["offset"] - aw["width"] / 2, 0)
+    c2 = on(roof, aw["offset"] + aw["width"] / 2, aw["out"])
+    x0, x1 = sorted((c1[0], c2[0]))
+    y0, y1 = sorted((c1[1], c2[1]))
+    parts.append(_rect("aw", x0, y0, x1 - x0, y1 - y0))
+    parts.append(
+        text(
+            x0 + 8,
+            y1 - 30,
+            "Awning on Patio roof:",
+            "awt",
+            font_size="12",
+            font_weight="600",
+        )
+    )
+    parts.append(
+        text(
+            x0 + 8,
+            y1 - 14,
+            f"offset {_num(aw['offset'])}, {aw['width']:g} wide, {aw['out']:g} out",
+            "awt",
+            font_size="12",
+        )
+    )
+    # The window on South, set back in the wall
+    w = FACADES_WINDOW
+    g1 = on(south, w["offset"] - w["glass_width"] / 2, -w["setback"])
+    g2 = on(south, w["offset"] + w["glass_width"] / 2, -w["setback"])
+    parts.append(_line("glass", g1, g2))
+    gm = on(south, w["offset"], -w["setback"])
+    parts.append(
+        text(
+            g2[0],
+            gm[1] - 22,
+            f"Window on South: offset {_num(w['offset'])}",
+            "glasst",
+            font_size="12",
+            font_weight="600",
+        )
+    )
+    # Each facade's reference point, and its own offset and out
+    for facade, label, dx, dy in (
+        (
+            south,
+            "South, facing 180°: measured from the wall's middle",
+            -24,
+            -50,
+        ),
+        (roof, "Patio roof, facing 180°: measured from the middle post", 14, -28),
+    ):
+        rx, ry = on(facade, 0, 0)
+        parts += _arrow((rx, ry), on(facade, 1.0, 0))
+        parts += _arrow((rx, ry), on(facade, 0, 0.8))
+        ox, oy = on(facade, 1.0, 0)
+        ux, uy = on(facade, 0, 0.8)
+        parts += [
+            f'<circle class="edge" cx="{rx:.1f}" cy="{ry:.1f}" r="6"/>',
+            text(ox - 4, oy - 8, "offset", "fg", font_size="12", text_anchor="end"),
+            text(ux + 8, uy + 4, "out", "fg", font_size="12"),
+            *(
+                text(
+                    rx + dx,
+                    ry + dy + 16 * n,
+                    line,
+                    "edge",
+                    font_size="12",
+                    font_weight="600" if n == 0 else "400",
+                    text_anchor="end" if dx < 0 else "start",
+                )
+                for n, line in enumerate(label.split(": "))
+            ),
+        ]
+    # The placement: offset and out of the patio roof's reference point,
+    # measured from the wall's
+    sx, sy = on(south, 0, 0)
+    px, py = on(roof, 0, 0)
+    xd = on(roof, -half - 0.8, 0)[0]
+    yd = on(south, 0, FACADES_PLACED["out"] + FACADES_AWNING["out"] + 0.5)[1]
+    parts += [
+        _line("ext", (sx, sy), (sx, yd + 6)),
+        _line("ext", (px, py), (px, yd + 6)),
+        _hdim(yd, sx, px),
+        text(
+            (sx + px) / 2,
+            yd + 18,
+            f"offset {_num(FACADES_PLACED['offset'])}",
+            "dimt",
+            text_anchor="middle",
+            font_size="12",
+        ),
+        _line("ext", on(south, -5, 0), (xd + 6, sy)),
+        _line("ext", r2, (xd + 6, py)),
+        _vdim(xd, sy, py),
+        text(
+            xd + 8,
+            (sy + py) / 2 + 4,
+            f"out {_num(FACADES_PLACED['out'])}",
+            "dimt",
+            font_size="12",
+        ),
+    ]
+    # North arrow
+    nx, ny = width - 40, 100
+    parts += _arrow((nx, ny + 34), (nx, ny))
+    parts.append(text(nx, ny - 6, "N", "fg", text_anchor="middle", font_weight="600"))
+    parts += [
+        text(
+            16,
+            26,
+            "Two facades: the patio roof placed on the wall",
+            "fg",
+            font_weight="600",
+            font_size="15",
+        ),
+        text(
+            16,
+            46,
+            "Each facade keeps its own offset and out. The patio roof's"
+            " reference point is measured from the wall's:",
+            "muted",
+            font_size="12",
+        ),
+        text(
+            16,
+            62,
+            "along the wall (offset, positive to the right looking out)"
+            " and out from it, as with a tape.",
+            "muted",
+            font_size="12",
+        ),
+    ]
+    return svg(width, height, "Two facades: one placed on the other", STYLE, parts)
+
+
+# --- two facades at 90°: a terrace in a corner -------------------------------
+
+
+def corner_figure(svg, text) -> str:
+    """From above: the inner corner of an L-shaped house, the two facades
+    measured from it, an awning on each wall and the table under both."""
+    facades = facades_of([CORNER_SOUTH, CORNER_EAST])
+    south, east = facades["South"], facades["East"]
+    scale = 50.0
+    left, top = 30.0, 96.0
+    e_min, n_max = -3.2, 2.4
+
+    def at(e: float, n: float) -> tuple[float, float]:
+        return left + (e - e_min) * scale, top + (n_max - n) * scale
+
+    def on(facade, offset: float, out: float) -> tuple[float, float]:
+        e, n, _ = facade.point(offset, out, 0.0)
+        return at(e, n)
+
+    def poly(cls: str, points) -> str:
+        return (
+            f'<polygon class="{cls}" points="'
+            + " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
+            + '"/>'
+        )
+
+    width, height = 760, 600
+    parts: list[str] = []
+    # The house, an L: the wall band along the terrace, the rooms behind
+    house = [(-3.2, 2.4), (9.6, 2.4), (9.6, 0), (0, 0), (0, -6.4), (-3.2, -6.4)]
+    rooms = [
+        (-3.2, 2.4),
+        (9.6, 2.4),
+        (9.6, 0.3),
+        (-0.3, 0.3),
+        (-0.3, -6.4),
+        (-3.2, -6.4),
+    ]
+    parts.append(poly("wall", [at(*p) for p in house]))
+    parts.append(poly("room", [at(*p) for p in rooms]))
+    # The awnings, fully out
+    for config, facade in ((CORNER_SOUTH_AWNING, south), (CORNER_EAST_AWNING, east)):
+        aw = awning_of(config, facade)
+        c1 = on(facade, aw.offset - aw.width / 2, 0)
+        c2 = on(facade, aw.offset + aw.width / 2, aw.edge_at(100)[0])
+        x0, x1 = sorted((c1[0], c2[0]))
+        y0, y1 = sorted((c1[1], c2[1]))
+        parts.append(_rect("aw", x0, y0, x1 - x0, y1 - y0))
+        lines = [
+            f"{aw.name} on {facade.name}:",
+            f"offset {_num(aw.offset)}, {aw.width:g} wide,",
+            f"{aw.edge_at(100)[0]:g} out",
+        ]
+        for n, line in enumerate(lines):
+            parts.append(
+                text(
+                    x1 - 8 if facade is south else x0 + 8,
+                    y1 - 46 + 16 * n,
+                    line,
+                    "awt",
+                    font_size="12",
+                    font_weight="600" if n == 0 else "400",
+                    text_anchor="end" if facade is south else "start",
+                )
+            )
+    # The table, under both
+    table = area_of(CORNER_TABLE, south)
+    parts.append(poly("area", [on(south, x, y) for x, y in table.corners]))
+    tx = sum(on(south, x, y)[0] for x, y in table.corners) / 4
+    ty = sum(on(south, x, y)[1] for x, y in table.corners) / 4
+    parts.append(
+        text(tx, ty + 5, "Table", "areat", text_anchor="middle", font_weight="600")
+    )
+    # The windows
+    for config, facade in ((CORNER_LIVING_ROOM, south), (CORNER_KITCHEN, east)):
+        p, half = config["position"], config["glass_width"] / 2
+        parts.append(
+            _line(
+                "glass",
+                on(facade, p["offset"] - half, -p["setback"]),
+                on(facade, p["offset"] + half, -p["setback"]),
+            )
+        )
+    lx, ly = on(south, CORNER_LIVING_ROOM["position"]["offset"], -0.5)
+    parts.append(
+        text(
+            lx,
+            ly + 4,
+            "Living Room",
+            "glasst",
+            font_size="12",
+            text_anchor="middle",
+            font_weight="600",
+        )
+    )
+    kx, ky = on(east, CORNER_KITCHEN["position"]["offset"], 0.3)
+    parts.append(
+        text(
+            at(-1.15, 0)[0],
+            ky + 4,
+            "Kitchen",
+            "glasst",
+            font_size="12",
+            text_anchor="end",
+            font_weight="600",
+        )
+    )
+    # Where they are: offsets from the corner
+    cx, cy = at(0, 0)
+    yd = at(0, 0.95)[1]
+    parts += [
+        _line("ext", (cx, cy), (cx, yd - 6)),
+        _line("ext", (lx, cy), (lx, yd - 6)),
+        _hdim(yd, cx, lx),
+        text(
+            (cx + lx) / 2,
+            yd - 6,
+            _num(CORNER_LIVING_ROOM["position"]["offset"]),
+            "glasst",
+            text_anchor="middle",
+            font_size="12",
+        ),
+    ]
+    xd = at(-0.95, 0)[0]
+    parts += [
+        _line("ext", (cx, cy), (xd - 6, cy)),
+        _line("ext", (cx, ky), (xd - 6, ky)),
+        _vdim(xd, cy, ky),
+        text(
+            xd - 6,
+            (cy + ky) / 2 + 4,
+            _num(CORNER_KITCHEN["position"]["offset"]),
+            "glasst",
+            text_anchor="end",
+            font_size="12",
+        ),
+    ]
+    # The reference point of both
+    parts += [
+        f'<circle class="edge" cx="{cx:.1f}" cy="{cy:.1f}" r="7"/>',
+        text(cx - 10, cy - 8, "C", "edge", font_weight="600", text_anchor="end"),
+    ]
+    sx, sy = at(5.6, 1.95)
+    parts += [
+        text(
+            sx,
+            sy - 16,
+            "South, facing 180°: offsets from C,",
+            "edge",
+            font_size="12",
+            font_weight="600",
+            text_anchor="middle",
+        ),
+        text(
+            sx,
+            sy,
+            "to the right looking out (west): negative along here",
+            "edge",
+            font_size="12",
+            text_anchor="middle",
+        ),
+    ]
+    ex, ey = at(-3.0, -3.6)
+    for n, line in enumerate(
+        [
+            "East, facing 90°:",
+            "placed on South",
+            "at offset 0, out 0;",
+            "offsets from C,",
+            "to the right (south)",
+        ]
+    ):
+        parts.append(
+            text(
+                ex,
+                ey + 16 * n,
+                line,
+                "edge",
+                font_size="12",
+                font_weight="600" if n == 0 else "400",
+            )
+        )
+    parts.append(
+        text(at(5.5, -5.6)[0], at(0, -5.6)[1], "terrace", "muted", font_size="12")
+    )
+    # North arrow
+    nx, ny = width - 40, 100
+    parts += _arrow((nx, ny + 34), (nx, ny))
+    parts.append(text(nx, ny - 6, "N", "fg", text_anchor="middle", font_weight="600"))
+    parts += [
+        text(
+            16,
+            26,
+            "Two facades at 90°: a terrace in a corner",
+            "fg",
+            font_weight="600",
+            font_size="15",
+        ),
+        text(
+            16,
+            46,
+            "Both facades are measured from the inner corner C, so East is"
+            " placed on South at offset 0, out 0.",
+            "muted",
+            font_size="12",
+        ),
+        text(
+            16,
+            62,
+            "Each window is under its own wall's awning; the table is under both.",
+            "muted",
+            font_size="12",
+        ),
+    ]
+    return svg(width, height, "Two facades at 90°: a terrace in a corner", STYLE, parts)
+
+
 # --- a gap between two awnings -------------------------------------------------
 
 
@@ -632,5 +1068,7 @@ def figures(svg, text, sun_position) -> list[tuple[str, str]]:
         ("awning-preview.svg", preview_figure(sun_position)),
         ("awning-edge.svg", edge_figure(svg, text)),
         ("awning-plan.svg", plan_figure(svg, text)),
+        ("awning-facades.svg", facades_figure(svg, text)),
+        ("awning-corner.svg", corner_figure(svg, text)),
         ("awning-gap.svg", gap_figure(svg, text)),
     ]

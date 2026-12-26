@@ -151,3 +151,90 @@ TERRACE_AWNING = {
     "windows": ["Living Room", "Kitchen"],
     "areas": ["Table"],
 }
+
+# Two facades at 90° (docs/awnings-measuring.md, "A terrace in a corner"): an
+# L-shaped house with the terrace in its inner corner, a wall facing south
+# on the terrace's north side and one facing east on its west side. Both
+# measured from the inner corner, so East is placed on South at 0, 0. An
+# awning on each wall, a window under each, and the table in the corner
+# under both.
+CORNER_SOUTH = {
+    "kind": "facade",
+    "name": "South",
+    "orientation": 180,
+    "description": "Offsets from the inner corner, where it meets East.",
+}
+
+CORNER_EAST = {
+    "kind": "facade",
+    "name": "East",
+    "orientation": 90,
+    "description": "Offsets from the inner corner, where it meets South.",
+    "placed": {"facade": "South", "offset": 0, "out": 0},
+}
+
+# 4.5 m east of the corner: looking out of South, right is west, so the
+# wall runs to negative offsets
+CORNER_LIVING_ROOM = {
+    "name": "Living Room",
+    "orientation": 180,
+    "glass_height": 1.7,
+    "sill_height": 0.5,
+    "openings": [{"azimuth": 90}, {"azimuth": 270}],
+    "position": {"facade": "South", "offset": -4.5, "setback": 0.15, "level": 0},
+    "glass_width": 1.6,
+}
+
+# 2 m south of the corner: looking out of East, right is south
+CORNER_KITCHEN = {
+    "name": "Kitchen",
+    "orientation": 90,
+    "glass_height": 1.7,
+    "sill_height": 0.5,
+    "openings": [{"azimuth": 0}, {"azimuth": 180}],
+    "position": {"facade": "East", "offset": 2, "setback": 0.15, "level": 0},
+    "glass_width": 1.0,
+}
+
+CORNER_SOUTH_AWNING = {
+    "kind": "awning",
+    "name": "South Awning",
+    "facade": "South",
+    "offset": -5,  # 2.5 to 7.5 m east of the corner
+    "level": -0.15,
+    "width": 5.0,
+    "mount_height": 2.7,
+    "valance_height": 0.25,
+    "edge": [{"position": 100, "out": 3.0, "height": 2.05}],
+    "windows": ["Living Room"],
+    "areas": ["Table"],
+}
+
+CORNER_EAST_AWNING = {
+    "kind": "awning",
+    "name": "East Awning",
+    "facade": "East",
+    "offset": 2.25,  # 0.5 to 4 m south of the corner
+    "level": -0.15,
+    "width": 3.5,
+    "mount_height": 2.7,
+    "valance_height": 0.25,
+    "edge": [{"position": 100, "out": 2.5, "height": 2.1}],
+    "windows": ["Kitchen"],
+    "areas": ["Table"],
+}
+
+# 1 to 3 m east of the corner, 1 to 2.5 m out from South
+CORNER_TABLE = {
+    "kind": "area",
+    "name": "Table",
+    "facade": "South",
+    "level": -0.15,
+    "height": 0.75,
+    "corners": [
+        {"offset": -1, "out": 1},
+        {"offset": -3, "out": 1},
+        {"offset": -3, "out": 2.5},
+        {"offset": -1, "out": 2.5},
+    ],
+}

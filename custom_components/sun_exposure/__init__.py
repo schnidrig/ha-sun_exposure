@@ -42,6 +42,7 @@ from .awning_manager import (
     async_sync_windows,
     existing_manager,
     get_manager,
+    migrate_origins,
     windows_under_awnings,
 )
 from .const import (
@@ -113,7 +114,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up what all windows share: the overview dashboard."""
+    """Set up what all windows share: the overview dashboard. Facades with
+    an origin (from before placements) are placed on each other first."""
+    migrate_origins(hass)
     await async_register_strategy(hass)
     return True
 

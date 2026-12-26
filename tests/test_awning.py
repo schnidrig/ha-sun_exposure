@@ -20,8 +20,9 @@ from custom_components.sun_exposure.awning import (
     grid,
     polygon_area,
 )
+from custom_components.sun_exposure.awning_manager import facades_of
 from custom_components.sun_exposure.exposure import SunExposure
-from custom_components.sun_exposure.placement import Facade
+from custom_components.sun_exposure.placement import Facade, related
 
 SOUTH = Facade("South", 180)
 VIEW = [{"azimuth": 90}, {"azimuth": 270}]
@@ -375,12 +376,12 @@ def test_impossible_areas_are_refused(corners, message):
 # --- placement --------------------------------------------------------------
 
 
-def test_the_same_window_on_another_facade_with_origins():
+def test_the_same_window_on_a_facade_placed_on_another():
     """A window given on a second facade (same wall, its reference point 2 m
     to the right) gives the same result as given on the awning's facade."""
-    first = Facade("South", 180, origin=(0.0, 0.0))
+    first = Facade("South", 180)
     # 2 m to the right looking out of a south wall is 2 m west
-    second = Facade("South, west part", 180, origin=(-2.0, 0.0))
+    second = Facade("South, west part", 180, origin=(-2.0, 0.0), placed_on="South")
     on_first = window(facade=first, offset=2.5)
     on_second = window(facade=second, offset=0.5)
     a = awning(facade=first, offset=2.0)
@@ -389,12 +390,134 @@ def test_the_same_window_on_another_facade_with_origins():
     assert one.awnings["Awning"].extension == two.awnings["Awning"].extension > 0
 
 
-def test_facades_without_origins_cant_be_related():
+def test_facades_not_placed_on_each_other_cant_be_related():
     other = Facade("West", 270)
-    with pytest.raises(ValueError, match="origin"):
+    with pytest.raises(ValueError, match="place one facade on the other"):
         shade(
             [awning()], [window(facade=other, orientation=200)], {"Awning": ["Window"]}
         )
+
+
+def _facade(name, orientation, **kwargs):
+    return {"kind": "facade", "name": name, "orientation": orientation, **kwargs}
+
+
+def test_a_facade_placed_on_another():
+    """Placed on another facade, a facade's reference point is offset and
+    out from that one's, in that one's directions: on a wall facing SSE,
+    1 m to the right and 2.5 m out is 0.03 east and 2.69 south."""
+    facades = facades_of(
+        [
+            _facade("Wall", 157.5),
+            _facade(
+                "Patio roof",
+                157.5,
+                placed={"facade": "Wall", "offset": 1.0, "out": 2.5},
+            ),
+        ]
+    )
+    roof = facades["Patio roof"]
+    assert roof.origin == pytest.approx((0.0328, -2.6924), abs=1e-4)
+    assert roof.plan == facades["Wall"].plan == "Wall"  # the wall's ground plan
+    # A point given on the roof is the same point given on the wall
+    on_roof = roof.point(0.5, 1.0, 2.0)
+    on_wall = facades["Wall"].point(1.5, 3.5, 2.0)
+    assert on_roof == pytest.approx(on_wall)
+
+
+def test_facades_placed_on_one_without_an_origin_are_related():
+    """A chain of placements makes one ground plan, also without origins;
+    a facade outside it can't be related to them."""
+    facades = facades_of(
+        [
+            _facade("South", 180),
+            _facade("Roof", 180, placed={"facade": "South", "out": 2.0}),
+            _facade("Beam", 180, placed={"facade": "Roof", "offset": -1.0}),
+            _facade("West", 270),
+        ]
+    )
+    assert facades["Roof"].origin == pytest.approx((0.0, -2.0))
+    assert facades["Beam"].origin == pytest.approx((1.0, -2.0))  # right = west
+    assert related(facades["South"], facades["Beam"])
+    assert related(facades["Roof"], facades["Beam"])
+    assert not related(facades["West"], facades["Roof"])
+
+
+def test_a_placement_that_cant_be_followed_counts_as_none():
+    """Placed on a facade that doesn't exist, or in a loop: not placed."""
+    facades = facades_of(
+        [
+            _facade("Lost", 180, placed={"facade": "Nowhere", "out": 2.0}),
+            _facade("A", 180, placed={"facade": "B"}),
+            _facade("B", 180, placed={"facade": "A"}),
+        ]
+    )
+    assert facades["Lost"].origin == (0.0, 0.0) and facades["Lost"].plan == "Lost"
+    assert {facades["A"].plan, facades["B"].plan} <= {"A", "B"}
+
+
+def test_an_awning_on_a_placed_facade_shades_the_window_behind():
+    """An awning hanging from a patio roof (its own facade, placed 1 m out
+    from the wall) shades the window on the wall, as one on the wall's own
+    ground plan, 1 m out, does."""
+    placed = facades_of(
+        [
+            _facade("South", 180),
+            _facade("Roof", 180, placed={"facade": "South", "out": 1.0}),
+        ]
+    )
+    assert placed["Roof"].origin == pytest.approx((0.0, -1.0))
+    assert placed["Roof"].plan == "South"
+    links = {"Awning": ["Window"]}
+    one = shade(
+        [awning(facade=placed["Roof"])], [window(facade=placed["South"])], links
+    ).clear_sky(180, 50)
+    assert one.awnings["Awning"].extension > 0
+
+
+def test_a_terrace_in_a_corner():
+    """The documented example of two facades at 90°: East placed on South at
+    the inner corner. Each window is under its own wall's awning, the
+    Kitchen can't be under South's (it faces away), and the table shares
+    both."""
+    from custom_components.sun_exposure.awning import check_layout
+    from custom_components.sun_exposure.awning_manager import area_of, awning_of
+    from docs.awning_figures import _window
+    from tests.const import (
+        CORNER_EAST,
+        CORNER_EAST_AWNING,
+        CORNER_KITCHEN,
+        CORNER_LIVING_ROOM,
+        CORNER_SOUTH,
+        CORNER_SOUTH_AWNING,
+        CORNER_TABLE,
+    )
+
+    facades = facades_of([CORNER_SOUTH, CORNER_EAST])
+    assert facades["East"].origin == pytest.approx((0.0, 0.0))
+    assert related(facades["South"], facades["East"])
+    south = awning_of(CORNER_SOUTH_AWNING, facades["South"])
+    east = awning_of(CORNER_EAST_AWNING, facades["East"])
+    living = _window(CORNER_LIVING_ROOM, facades["South"])
+    kitchen = _window(CORNER_KITCHEN, facades["East"])
+    table = area_of(CORNER_TABLE, facades["South"])
+    with pytest.raises(ValueError, match="faces away"):
+        check_layout(south, kitchen)
+    # The table's corner nearest the house, 1 m east of the corner and 1 m
+    # out from South, is on East 1 m to the right (south) and 1 m out
+    near = facades["East"].local(facades["South"].point(-1, 1, 0))
+    assert near[:2] == pytest.approx((1.0, 1.0))
+    calc = shade(
+        [south, east],
+        [living, kitchen, table],
+        {"South Awning": ["Living Room", "Table"], "East Awning": ["Kitchen", "Table"]},
+    )
+    # Mid-morning: both awnings take a part of the table
+    result = calc.clear_sky(140, 45)
+    assert set(result.targets["Table"].by) == {"South Awning", "East Awning"}
+    # Afternoon: the sun is behind the east-facing wall, the Kitchen needs none
+    assert result.awnings["East Awning"].targets.get("Kitchen", 0) > 0
+    assert calc.clear_sky(200, 55).targets["Kitchen"].needing == 0
 
 
 def test_a_window_facing_away_is_refused():
@@ -765,15 +888,15 @@ def test_preview_draws_the_house_wall_behind_a_balcony_awning():
     from a post; on its own facade the wall is at the cassette."""
     from custom_components.sun_exposure.awning_preview import render_awning, wall_out
 
-    wall = Facade("South", 180, (0.0, 0.0))
-    balcony = Facade("Balcony", 180, (0.0, -1.4))  # south: out is -north
+    wall = Facade("South", 180)
+    balcony = Facade("Balcony", 180, (0.0, -1.4), "South")  # south: out is -north
     hung = awning(facade=balcony)
     glass = window(facade=wall)
     assert wall_out(hung, [glass]) == pytest.approx(-1.4)
     assert wall_out(hung, []) == 0.0
     assert wall_out(awning(), [window()]) == 0.0
     # a target on another wall doesn't move it
-    east = Facade("East", 90, (5.0, 0.0))
+    east = Facade("East", 90, (5.0, 0.0), "South")
     assert wall_out(hung, [window(facade=east, orientation=90)]) == 0.0
     calc = shade([hung], [glass], {"Awning": ["Window"]})
     body = render_awning(

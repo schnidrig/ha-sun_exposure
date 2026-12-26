@@ -57,7 +57,6 @@ from .const import (
     CONF_COVER,
     CONF_DESCRIPTION,
     CONF_DISTANCE,
-    CONF_EAST,
     CONF_EDGE,
     CONF_ELEVATION,
     CONF_FACADE,
@@ -72,7 +71,6 @@ from .const import (
     CONF_MIN_DIRECT_SHARE,
     CONF_MIN_ELEVATION,
     CONF_MOUNT_HEIGHT,
-    CONF_NORTH,
     CONF_NOTE,
     CONF_OFF_DELAY,
     CONF_OFF_INDEX,
@@ -81,10 +79,10 @@ from .const import (
     CONF_ON_INDEX,
     CONF_OPENINGS,
     CONF_ORIENTATION,
-    CONF_ORIGIN,
     CONF_OUT,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
+    CONF_PLACED,
     CONF_POSITION,
     CONF_RELATIVE_AZIMUTH,
     CONF_SATURATION,
@@ -392,25 +390,39 @@ def is_window(config: Mapping[str, Any]) -> bool:
     return CONF_KIND not in config
 
 
+def _not_on_itself(facade: dict[str, Any]) -> dict[str, Any]:
+    """A facade can't be placed on itself."""
+    placed = facade.get(CONF_PLACED)
+    if placed and placed[CONF_FACADE] == facade[CONF_NAME]:
+        raise vol.Invalid("a facade can't be placed on itself")
+    return facade
+
+
 # A facade: one outer wall, its orientation and (optional) where its
-# reference point lies on the ground plan, metres east and north of a point
-# of the user's choice
-FACADE_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_KIND): KIND_FACADE,
-        vol.Required(CONF_NAME): NAME,
-        vol.Required(CONF_ORIENTATION): vol.All(vol.Coerce(float), vol.Range(0, 360)),
-        vol.Optional(CONF_ORIGIN): vol.Any(
-            None,
-            vol.Schema(
-                {
-                    vol.Required(CONF_EAST): DISTANCE,
-                    vol.Required(CONF_NORTH): DISTANCE,
-                }
+# reference point lies, placed on another facade: `offset` along it and
+# `out` from it, measured from that one's reference point
+FACADE_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Required(CONF_KIND): KIND_FACADE,
+            vol.Required(CONF_NAME): NAME,
+            vol.Required(CONF_ORIENTATION): vol.All(
+                vol.Coerce(float), vol.Range(0, 360)
             ),
-        ),
-        vol.Optional(CONF_DESCRIPTION): TEXT,
-    }
+            vol.Optional(CONF_PLACED): vol.Any(
+                None,
+                vol.Schema(
+                    {
+                        vol.Required(CONF_FACADE): NAME,
+                        vol.Optional(CONF_OFFSET, default=0.0): DISTANCE,
+                        vol.Optional(CONF_OUT, default=0.0): DISTANCE,
+                    }
+                ),
+            ),
+            vol.Optional(CONF_DESCRIPTION): TEXT,
+        }
+    ),
+    _not_on_itself,
 )
 
 CORNER_SCHEMA = vol.Schema(

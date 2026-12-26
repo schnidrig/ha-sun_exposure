@@ -197,7 +197,9 @@ Assistant.
 ground floor's floor (±0.00). A facade with orientation θ has its *right*
 direction $(\cos\theta, -\sin\theta)$ and its *out* direction
 $(\sin\theta, \cos\theta)$; a point at `offset`, `out` and height z is its
-reference point (its origin, if it has one) plus offset · right + out · out.
+reference point plus offset · right + out · out. The reference point is
+(0, 0), or, for a facade placed on another one, that facade's point at the
+given offset and out (on that one's ground plan).
 The sun's direction is $(\sin a \cos\varepsilon, \cos a \cos\varepsilon,
 \sin\varepsilon)$ for azimuth a and elevation ε.
 

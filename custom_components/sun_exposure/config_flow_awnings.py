@@ -41,7 +41,6 @@ from .const import (
     CONF_CORNERS,
     CONF_COVER,
     CONF_DESCRIPTION,
-    CONF_EAST,
     CONF_EDGE,
     CONF_FACADE,
     CONF_GLASS_WIDTH,
@@ -49,12 +48,11 @@ from .const import (
     CONF_KIND,
     CONF_LEVEL,
     CONF_MOUNT_HEIGHT,
-    CONF_NORTH,
     CONF_OFFSET,
     CONF_OPENINGS,
     CONF_ORIENTATION,
-    CONF_ORIGIN,
     CONF_OUT,
+    CONF_PLACED,
     CONF_POSITION,
     CONF_SETBACK,
     CONF_SUNSHINE,
@@ -79,7 +77,7 @@ AWNINGS_URL = "https://github.com/schnidrig/ha-sun_exposure/blob/main/docs/awnin
 
 SECTION_POSITION = "position_section"
 SECTION_RECTANGLE = "rectangle"
-SECTION_ORIGIN = "origin_section"
+SECTION_PLACED = "placed_section"
 SECTION_VALANCE = "valance"
 CONF_RECT_WIDTH = "rect_width"
 CONF_RECT_DEPTH = "rect_depth"
@@ -217,32 +215,40 @@ def position_input(user_input: dict[str, Any], current: dict[str, Any]) -> dict:
 # --- the forms ---------------------------------------------------------------
 
 
-def facade_schema(current: dict[str, Any], adding: bool) -> vol.Schema:
-    """The facade form."""
-    origin = current.get(CONF_ORIGIN) or {}
+def facade_schema(
+    hass: HomeAssistant, current: dict[str, Any], adding: bool
+) -> vol.Schema:
+    """The facade form. Placing it on another facade is offered once there
+    is another one."""
+    placed = current.get(CONF_PLACED) or {}
+    others = [name for name in facade_names(hass) if name != current.get(CONF_NAME)]
     fields: dict = {}
     if adding:
         fields[vol.Required(CONF_NAME, description=_suggested(current, CONF_NAME))] = (
             TextSelector()
         )
+    fields[
+        vol.Required(CONF_ORIENTATION, default=current.get(CONF_ORIENTATION, 180))
+    ] = AZIMUTH
+    if others:
+        fields[vol.Optional(SECTION_PLACED)] = section(
+            vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_FACADE, description=_suggested(placed, CONF_FACADE)
+                    ): _choose(others),
+                    vol.Optional(
+                        CONF_OFFSET, description=_suggested(placed, CONF_OFFSET)
+                    ): DISTANCE,
+                    vol.Optional(
+                        CONF_OUT, description=_suggested(placed, CONF_OUT)
+                    ): DISTANCE,
+                }
+            ),
+            {"collapsed": not placed},
+        )
     fields.update(
         {
-            vol.Required(
-                CONF_ORIENTATION, default=current.get(CONF_ORIENTATION, 180)
-            ): AZIMUTH,
-            vol.Optional(SECTION_ORIGIN): section(
-                vol.Schema(
-                    {
-                        vol.Optional(
-                            CONF_EAST, description=_suggested(origin, CONF_EAST)
-                        ): DISTANCE,
-                        vol.Optional(
-                            CONF_NORTH, description=_suggested(origin, CONF_NORTH)
-                        ): DISTANCE,
-                    }
-                ),
-                {"collapsed": not origin},
-            ),
             vol.Optional(
                 CONF_DESCRIPTION, description=_suggested(current, CONF_DESCRIPTION)
             ): TEXT,
@@ -253,19 +259,45 @@ def facade_schema(current: dict[str, Any], adding: bool) -> vol.Schema:
 
 def facade_input(name: str, user_input: dict[str, Any]) -> dict[str, Any]:
     """A facade from its form (raises vol.Invalid)."""
-    origin = user_input.get(SECTION_ORIGIN) or {}
+    placed = user_input.get(SECTION_PLACED) or {}
     facade: dict[str, Any] = {
         CONF_KIND: KIND_FACADE,
         CONF_NAME: name,
         CONF_ORIENTATION: user_input[CONF_ORIENTATION],
-        CONF_ORIGIN: (
-            {CONF_EAST: origin[CONF_EAST], CONF_NORTH: origin[CONF_NORTH]}
-            if origin.get(CONF_EAST) is not None and origin.get(CONF_NORTH) is not None
+        CONF_PLACED: (
+            {
+                CONF_FACADE: placed[CONF_FACADE],
+                CONF_OFFSET: placed.get(CONF_OFFSET) or 0.0,
+                CONF_OUT: placed.get(CONF_OUT) or 0.0,
+            }
+            if placed.get(CONF_FACADE)
             else None
         ),
         CONF_DESCRIPTION: _strip(user_input.get(CONF_DESCRIPTION)),
     }
     return FACADE_SCHEMA(facade)
+
+
+def check_facade_place(hass: HomeAssistant, facade: dict[str, Any]) -> None:
+    """Refuse a facade placed in a loop: on one that is (through others)
+    placed on it (raises vol.Invalid)."""
+    placed_on = {
+        config[CONF_NAME]: (config.get(CONF_PLACED) or {}).get(CONF_FACADE)
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if is_kind(config := entry_config(entry), KIND_FACADE)
+    }
+    name = facade[CONF_NAME]
+    placed_on[name] = (facade.get(CONF_PLACED) or {}).get(CONF_FACADE)
+    chain = [name]
+    while (base := placed_on.get(chain[-1])) is not None:
+        if base == name:
+            raise vol.Invalid(
+                "the facades are placed on each other in a loop: "
+                + " → ".join([*chain, name])
+            )
+        if base in chain:
+            return  # a loop elsewhere, refused when it was made
+        chain.append(base)
 
 
 def area_schema(
@@ -438,10 +470,7 @@ def awning_input(name: str, user_input: dict[str, Any]) -> dict[str, Any]:
 
 
 KINDS = {
-    KIND_FACADE: (
-        lambda hass, current, adding: facade_schema(current, adding),
-        facade_input,
-    ),
+    KIND_FACADE: (facade_schema, facade_input),
     KIND_AREA: (area_schema, area_input),
     KIND_AWNING: (awning_schema, awning_input),
 }
@@ -492,6 +521,8 @@ class AwningsConfigFlowMixin:
                 if not name:
                     raise vol.Invalid("give it a name")
                 item = parse(name, user_input)
+                if kind == KIND_FACADE:
+                    check_facade_place(self.hass, item)
             except vol.Invalid as err:
                 errors["base"] = "invalid_awning_part"
                 details = str(err)
@@ -529,6 +560,8 @@ class AwningsOptionsFlowMixin:
         if user_input is not None:
             try:
                 item = parse(current[CONF_NAME], user_input)
+                if kind == KIND_FACADE:
+                    check_facade_place(self.hass, item)
             except vol.Invalid as err:
                 errors["base"] = "invalid_awning_part"
                 details = str(err)
@@ -539,7 +572,7 @@ class AwningsOptionsFlowMixin:
                     if key not in (CONF_KIND, CONF_NAME)
                 }
                 # Cleared fields override what the config flow stored
-                for key in (CONF_ORIGIN, CONF_OPENINGS):
+                for key in (CONF_PLACED, CONF_OPENINGS):
                     options.setdefault(key, None)
                 options.update(
                     {

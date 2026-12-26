@@ -54,7 +54,10 @@ geometry:
   `docs/awnings.md`, which a test keeps the same), by
   `docs/awning_figures.py`: `awning-preview.svg`, the awning's preview
   image itself; `awning-edge.svg` and `awning-plan.svg`, what to measure;
-  `awning-gap.svg`, a strip of sun through the gap between two awnings.
+  `awning-gap.svg`, a strip of sun through the gap between two awnings;
+  `awning-facades.svg`, a facade placed on another; `awning-corner.svg`,
+  the terrace in a corner (tests/const.py's corner example, the same as the
+  YAML in `docs/awnings-measuring.md`, which a test keeps the same).
 
 After changing the example or the geometry, regenerate them:
 

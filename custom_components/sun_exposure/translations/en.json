@@ -294,12 +294,18 @@
           "description": "Say which point of the wall you measure from (its centre, a corner): every offset along this facade starts there."
         },
         "sections": {
-          "origin_section": {
-            "name": "Origin on the ground plan (optional)",
-            "description": "Only needed if things on two facades relate to each other, such as a corner window under a wide awning. Where this facade's reference point lies, in metres east and north of a point you choose once for the whole house.",
+          "placed_section": {
+            "name": "Placed on another facade (optional)",
+            "description": "Only needed if things on two facades relate to each other: an awning hanging from a patio roof's posts and the windows on the wall behind it, or a table in a corner between two walls, under an awning on each. Where this facade's reference point lies, measured from the other facade's reference point, as you would with a tape.",
             "data": {
-              "east": "East",
-              "north": "North"
+              "facade": "Facade",
+              "offset": "Offset",
+              "out": "Out"
+            },
+            "data_description": {
+              "facade": "The facade to measure from.",
+              "offset": "Along that facade, positive to the right as you look out of it.",
+              "out": "Straight out from its outer face; negative behind it."
             }
           }
         }
@@ -584,12 +590,18 @@
           "description": "Say which point of the wall you measure from (its centre, a corner): every offset along this facade starts there."
         },
         "sections": {
-          "origin_section": {
-            "name": "Origin on the ground plan (optional)",
-            "description": "Only needed if things on two facades relate to each other, such as a corner window under a wide awning. Where this facade's reference point lies, in metres east and north of a point you choose once for the whole house.",
+          "placed_section": {
+            "name": "Placed on another facade (optional)",
+            "description": "Only needed if things on two facades relate to each other: an awning hanging from a patio roof's posts and the windows on the wall behind it, or a table in a corner between two walls, under an awning on each. Where this facade's reference point lies, measured from the other facade's reference point, as you would with a tape.",
             "data": {
-              "east": "East",
-              "north": "North"
+              "facade": "Facade",
+              "offset": "Offset",
+              "out": "Out"
+            },
+            "data_description": {
+              "facade": "The facade to measure from.",
+              "offset": "Along that facade, positive to the right as you look out of it.",
+              "out": "Straight out from its outer face; negative behind it."
             }
           }
         }

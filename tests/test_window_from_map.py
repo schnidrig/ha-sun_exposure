@@ -642,7 +642,8 @@ def test_volume_overhead_blocks_an_eye_under_it() -> None:
 
 def test_position_and_facade_for_awnings() -> None:
     """A wall window's position in its facade's frame (docs/awnings-measuring.md),
-    and one facade per wall, its origin the wall's centre."""
+    and one facade per wall: the first on its own, the others placed on it
+    (their wall's centre from the first wall's centre)."""
     b, win, spec, config = _balcony_window(offset=1.0, setback=0.2, room_floor=0.1)
     facades: dict = {}
     wfm.add_position(config, win, b, spec, facades, {})
@@ -655,15 +656,27 @@ def test_position_and_facade_for_awnings() -> None:
     }
     facade = facades["Facade 180"]
     assert facade["orientation"] == 180
-    # the south wall's centre: 5 m south of the origin (u is north)
-    assert facade["origin"] == {"east": 0.0, "north": -5.0}
+    assert "placed" not in facade  # the first one
     # a second window on the same wall shares it; a name from house.yaml
     other: dict = {}
     names = {180: "Garden front"}
     wfm.add_position(other, win, b, spec, facades, names)
     assert other["position"]["facade"] == "Garden front"
+    # a window on the east wall: its facade placed on the first one. The
+    # east wall's centre is 4 m east and 5 m north of the south wall's:
+    # looking out of the south wall, 4 m to the left and 5 m behind it
+    east_spec = {"name": "E", "facing": 90, "width": 1.0, "bottom": 0.3, "top": 2.0}
+    east_win = wfm.place_window(b, east_spec)
+    wfm.add_position({}, east_win, b, east_spec, facades, {})
+    assert facades["Facade 90"]["placed"] == {
+        "facade": "Facade 180",
+        "offset": -4.0,
+        "out": -5.0,
+    }
+    east_facade = facades["Facade 90"]
     # the result is valid for the integration
     from custom_components.sun_exposure.schema import FACADE_SCHEMA, WINDOW_SCHEMA
 
     FACADE_SCHEMA(facade)
+    FACADE_SCHEMA(east_facade)
     WINDOW_SCHEMA({**config, "glass_height": 1.9, "sill_height": 0.2})

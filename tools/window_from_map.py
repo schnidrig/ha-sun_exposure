@@ -1445,8 +1445,9 @@ def add_position(
     its facade (one per wall; its reference point is the wall's centre, as
     house.yaml's offsets), the offset of the glass's centre, its setback, the
     level of its room's floor, and its glass width. Adds the wall's facade
-    to `facades` (name: facade), its origin the wall's centre in metres east
-    and north of the building's origin. `names`: house.yaml's optional
+    to `facades` (name: facade): the first one on its own, every later one
+    placed on it (offset and out of its wall's centre from the first wall's
+    centre), so all share awnings. `names`: house.yaml's optional
     `facades:`, a name per wall by its facing (the wall's exact facing,
     rounded to a degree); otherwise "Facade <facing>".
     """
@@ -1456,15 +1457,28 @@ def add_position(
     key = round(facing) % 360
     name = names.get(key) or names.get(str(key)) or f"Facade {key}"
     if name not in facades:
-        east, north = b.world(*b.on_wall(side, 0.0, 0.0)) - b.origin
-        facades[name] = {
+        facade = {
             "kind": "facade",
             "name": name,
             "orientation": round(float(facing), 1),
-            "origin": {"east": round(float(east), 3), "north": round(float(north), 3)},
             "description": "Reference point: the middle of the wall's outer face"
             " (house.yaml's offsets).",
         }
+        if facades:
+            first = next(iter(facades.values()))
+            base_facing, base_side = b.wall(float(first["orientation"]))
+            here = b.world(*b.on_wall(side, 0.0, 0.0))
+            there = b.world(*b.on_wall(base_side, 0.0, 0.0))
+            de, dn = (float(v) for v in here - there)
+            a = math.radians(float(base_facing))
+            # right and out of the first wall, as (east, north)
+            r, o = (math.cos(a), -math.sin(a)), (math.sin(a), math.cos(a))
+            facade["placed"] = {
+                "facade": first["name"],
+                "offset": round(de * r[0] + dn * r[1], 3) + 0.0,
+                "out": round(de * o[0] + dn * o[1], 3) + 0.0,
+            }
+        facades[name] = facade
     config["glass_width"] = round(float(spec["width"]), 3)
     config["position"] = {
         "facade": name,

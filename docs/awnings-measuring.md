@@ -39,10 +39,11 @@ positions and their heights above ±0.00. `tools/window_from_map.py` writes
 them for you if you describe your house for it
 ([measuring](measuring.md#generate-it-from-your-plans-and-map-data)): each
 window's `position` and `glass_width`, and `facades.yaml` with one facade per
-wall. Its reference point is the wall's centre, and it has an origin, so
-windows on different walls can share an awning. Add those facades first
-(*Awnings* → *Facade*, with the values from `facades.yaml`), then the windows
-with *Enter as YAML*.
+wall. Its reference point is the wall's centre; the first wall's facade
+stands on its own, every other one is placed on it
+([two facades](#two-facades)), so windows on different walls can share an
+awning. Add those facades first, in that order (*Awnings* → *Facade*, with
+the values from `facades.yaml`), then the windows with *Enter as YAML*.
 
 With a tape: measure along the outside of the wall from your reference
 point to the middle of the glass.
@@ -59,7 +60,7 @@ point to the middle of the glass.
 
 The cassette is on its facade's outer face. An awning that hangs in front of
 the house, from a balcony's posts or under a patio roof, gets a facade of its
-own along its cassette, parallel to the wall, and both facades an origin
+own along its cassette, parallel to the wall, placed on the wall's facade
 ([Two facades](#two-facades)). The edge's `out` is then measured from the
 cassette.
 
@@ -119,8 +120,163 @@ facade.
 
 ## Two facades
 
-Things on two facades, such as a corner window under a wide awning, need
-both facades placed on a ground plan: give each facade an **origin**, where
-its reference point lies in metres east and north of one point you choose
-for the whole house. Without origins, an awning only works with windows and
-areas on its own facade.
+Usually an awning and everything under it are on one facade, and nothing
+here is needed. Two facades come in when something on one facade is under
+an awning on another:
+
+- an awning hanging in front of the house, from a patio roof's or a
+  balcony's posts: its cassette isn't on the wall, so it gets a facade of
+  its own, along the cassette, and the windows behind it stay on the wall's
+  facade;
+- a terrace in a corner between two walls, with an awning on each and the
+  table under both ([below](#a-terrace-in-a-corner)).
+
+**Place one facade on the other.** In the second facade, open *Placed on
+another facade*: choose the first one, and give where the second one's
+reference point is, measured from the first one's reference point, as you
+would with a tape: **offset** along the first facade (positive to the right
+as you look out of it) and **out** from it (negative behind it). This works
+whichever way the walls face. Offsets and `out` on each facade stay
+measured from its own reference point.
+
+A facade can be placed on one that is itself placed on another; all of
+them can then share awnings. Facades that aren't placed on each other
+can't: an awning on one leaves out the windows and areas on the other, with
+a repair.
+
+![From above: the house wall facing south, its reference point in the middle, with its own offset arrow (to the right looking out, here west) and out arrow; a window in the wall at offset −0.5. In front, a patio roof on three posts. Along the posts the facade Patio roof, facing 180°, measured from the middle post, with its own offset and out arrows. The middle post is offset −1 and out 2.5 from the wall's reference point, shown as dimensions. The awning hangs from the patio roof: offset 0.5, 4 m wide, 3 m out.](awning-facades.svg)
+
+The patio roof in YAML:
+
+```yaml
+kind: facade
+name: Patio roof
+orientation: 180
+description: Along the posts, offsets from the middle post.
+placed:
+  facade: South
+  offset: -1
+  out: 2.5
+```
+
+The window is on `South` (offset −0.5), the awning on `Patio roof`
+(offset 0.5, its edge's `out` measured from the cassette).
+
+### A terrace in a corner
+
+An L-shaped house, the terrace in its inner corner: a wall facing south on
+the terrace's north side, and one facing east on its west side. Each wall
+has a window and an awning, and the table in the corner is under both
+awnings.
+
+Measure both facades from the corner where the walls meet. Then East is
+placed on South at offset 0, out 0: nothing to measure.
+
+![From above: the inner corner C of an L-shaped house, the house to the north and to the west of the terrace. The wall facing south runs east from C, with the Living Room window 4.5 m along it (offset −4.5); the wall facing east runs south from C, with the Kitchen window 2 m along it (offset 2). The South Awning on South, offset −5, 5 m wide, 3 m out; the East Awning on East, offset 2.25, 3.5 m wide, 2.5 m out, along the east wall up to where the South Awning starts. The table, 1 to 3 m east of C and 1 to 2.5 m out from the south wall, partly under each awning.](awning-corner.svg)
+
+The facades:
+
+```yaml
+kind: facade
+name: South
+orientation: 180
+description: Offsets from the inner corner, where it meets East.
+```
+
+```yaml
+kind: facade
+name: East
+orientation: 90
+description: Offsets from the inner corner, where it meets South.
+placed:
+  facade: South
+  offset: 0
+  out: 0
+```
+
+Offsets count to the right as you look out. Looking out of South, right is
+west, and the wall runs east from the corner: everything on South has a
+negative offset. Looking out of East, right is south, and the wall runs
+south from the corner: offsets on East are positive.
+
+The windows (in each window's options, *Position*):
+
+```yaml
+# Living Room, 4.5 m east of the corner
+position:
+  facade: South
+  offset: -4.5
+  setback: 0.15
+  level: 0
+glass_width: 1.6
+```
+
+```yaml
+# Kitchen, 2 m south of the corner
+position:
+  facade: East
+  offset: 2
+  setback: 0.15
+  level: 0
+glass_width: 1.0
+```
+
+The awnings, each on its own wall. The East Awning runs along the east wall
+from 0.5 to 4 m south of the corner and 2.5 m out, so it ends where the
+South Awning, 2.5 to 7.5 m east of the corner, begins:
+
+```yaml
+kind: awning
+name: South Awning
+facade: South
+offset: -5
+width: 5
+level: -0.15
+mount_height: 2.7
+valance_height: 0.25
+edge:
+  - {position: 100, out: 3.0, height: 2.05}
+windows: [Living Room]
+areas: [Table]
+```
+
+```yaml
+kind: awning
+name: East Awning
+facade: East
+offset: 2.25
+width: 3.5
+level: -0.15
+mount_height: 2.7
+valance_height: 0.25
+edge:
+  - {position: 100, out: 2.5, height: 2.1}
+windows: [Kitchen]
+areas: [Table]
+```
+
+The table is described on one facade, here South, and both awnings list
+it:
+
+```yaml
+kind: area
+name: Table
+facade: South
+level: -0.15
+height: 0.75
+corners:
+  - {offset: -1, out: 1}
+  - {offset: -3, out: 1}
+  - {offset: -3, out: 2.5}
+  - {offset: -1, out: 2.5}
+```
+
+Each point of the table goes to the awning that shades it with less
+extension ([several awnings](awnings.md#several-awnings)). The Kitchen
+can't be listed under the South Awning: it is turned 90° from it, so it
+can't be in front of it, and is left out with a repair. A window turned 90°
+or more from its awning (on the side wall round a corner) always is.
+
+Choosing the corner as both reference points makes the placement 0, 0, at
+the cost of negative offsets along South. With South measured from its
+middle instead, East is placed at the corner's offset on South, out 0.

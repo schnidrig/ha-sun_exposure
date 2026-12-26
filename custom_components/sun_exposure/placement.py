@@ -15,11 +15,12 @@ Positions are given per facade, as on building plans:
 - heights: above one zero for the whole house, the ground floor's floor
   (±0.00); things lower are negative
 
-Everything is converted into one frame for the whole house, the world
-frame, in metres: x east, y north, z up. A facade's `origin` says where its
-reference point lies in it. Facades without an origin are put at (0, 0):
-that's fine for things on the same facade, but things on two facades can
-only be related if both have an origin (has_origin).
+Each facade stands on its own ground plan, its reference point at (0, 0),
+in metres: x east, y north, z up. A facade can be placed on another one:
+its reference point given by offset and out from that one's. It then lies
+on that one's ground plan (Facade.plan: the name of the facade at the start
+of the chain of placements), its `origin` the point it was placed at.
+Things on two facades can only be related if both lie on one ground plan.
 
 Directions to the sun in the world frame: exposure.direction with the
 orientation 0 (north), i.e. direction(azimuth, elevation).
@@ -48,20 +49,24 @@ def outward(orientation: float) -> tuple[float, float]:
 
 @dataclass(frozen=True)
 class Facade:
-    """One outer wall, with its reference point."""
+    """One outer wall, with its reference point: at `origin` on the ground
+    plan of the facade `placed_on` (worked out from the placements; not
+    placed: its own, at (0, 0))."""
 
     name: str
     orientation: float
-    origin: tuple[float, float] | None = None
+    origin: tuple[float, float] = (0.0, 0.0)
+    placed_on: str | None = None
 
     @property
-    def has_origin(self) -> bool:
-        """Whether its reference point is placed in the world frame."""
-        return self.origin is not None
+    def plan(self) -> str:
+        """The ground plan it lies on: the name of the facade at the start
+        of its chain of placements (its own if it isn't placed)."""
+        return self.placed_on if self.placed_on is not None else self.name
 
     def point(self, offset: float, out: float, z: float) -> Vector:
         """A point given on this facade, in the world frame."""
-        east, north = self.origin or (0.0, 0.0)
+        east, north = self.origin
         r, o = right(self.orientation), outward(self.orientation)
         return (
             east + offset * r[0] + out * o[0],
@@ -71,7 +76,7 @@ class Facade:
 
     def local(self, point: Vector) -> tuple[float, float, float]:
         """A world point as (offset, out, z) on this facade."""
-        east, north = self.origin or (0.0, 0.0)
+        east, north = self.origin
         dx, dy = point[0] - east, point[1] - north
         r, o = right(self.orientation), outward(self.orientation)
         return (dx * r[0] + dy * r[1], dx * o[0] + dy * o[1], point[2])
@@ -79,5 +84,5 @@ class Facade:
 
 def related(first: Facade, second: Facade) -> bool:
     """Whether things on these two facades can be placed relative to each
-    other: the same facade, or both with an origin."""
-    return first.name == second.name or (first.has_origin and second.has_origin)
+    other: the same facade, or both on one ground plan."""
+    return first.name == second.name or first.plan == second.plan

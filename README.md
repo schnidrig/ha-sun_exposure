@@ -233,7 +233,8 @@ Requires Home Assistant 2026.10 or later.
   [the awning](docs/awnings-measuring.md#the-awning),
   [the valance's lower edge](docs/awnings-measuring.md#the-lower-edge-of-the-valance),
   [an area](docs/awnings-measuring.md#an-area),
-  [two facades](docs/awnings-measuring.md#two-facades)
+  [two facades](docs/awnings-measuring.md#two-facades),
+  [a terrace in a corner](docs/awnings-measuring.md#a-terrace-in-a-corner)
 
 ### Real sunshine
 

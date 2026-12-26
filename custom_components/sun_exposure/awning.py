@@ -984,7 +984,8 @@ def check_layout(awning: Awning, target: Target) -> None:
     if facade is not None and not related(awning.facade, facade):
         raise ValueError(
             f"{target.name} is on the facade {facade.name}, {awning.name} on"
-            f" {awning.facade.name}: give both facades an origin to relate them"
+            f" {awning.facade.name}: place one facade on the other to relate"
+            " them"
         )
     if isinstance(target, WindowTarget):
         turned = (target.exposure.orientation - awning.orientation + 180) % 360 - 180

@@ -17,6 +17,7 @@
 .awline{stroke:#9a6416;stroke-width:3;fill:none;stroke-linecap:round}
 .awhalf{stroke:#9a6416;stroke-width:2;fill:none;stroke-dasharray:6 4}
 .awt{fill:#9a6416}
+.roof{fill:#818b98;fill-opacity:.15;stroke:#818b98;stroke-width:1;stroke-dasharray:4 3}
 .area{fill:#a8c49a;fill-opacity:.5;stroke:#4c7a43;stroke-width:1.5}.areat{fill:#4c7a43}
 .edge{fill:#e8590c}
 .ext{stroke:#59636e;stroke-width:1;stroke-dasharray:2 3}

@@ -86,3 +86,70 @@ def test_awnings_yaml_is_the_figures_example() -> None:
         "position": TERRACE_LIVING_ROOM["position"],
         "glass_width": TERRACE_LIVING_ROOM["glass_width"],
     }
+
+
+MEASURING = Path(__file__).parent.parent / "docs" / "awnings-measuring.md"
+
+
+def _section_blocks(heading: str) -> list[dict]:
+    """The YAML blocks under a heading of docs/awnings-measuring.md, up to the
+    next heading of the same or a higher level (not counting lines in code
+    blocks)."""
+    level = len(heading.split(" ")[0])
+    lines, inside, fenced = [], False, False
+    for line in MEASURING.read_text().splitlines():
+        if line.startswith("```"):
+            fenced = not fenced
+        elif not fenced and re.match(r"#+ ", line):
+            if inside and len(line.split(" ")[0]) <= level:
+                break
+            inside = inside or line == heading
+        if inside:
+            lines.append(line)
+    blocks = re.findall(r"```yaml\n(.*?)```", "\n".join(lines), re.DOTALL)
+    return [yaml.safe_load(block) for block in blocks]
+
+
+def test_two_facades_yaml_is_valid() -> None:
+    """The patio roof placed on the wall, in docs/awnings-measuring.md."""
+    from custom_components.sun_exposure.schema import FACADE_SCHEMA
+
+    (roof, *_) = _section_blocks("## Two facades")
+    assert FACADE_SCHEMA(roof)["placed"]["facade"] == "South"
+
+
+def test_corner_yaml_is_the_tested_example() -> None:
+    """The terrace in a corner (docs/awnings-measuring.md) is tests/const.py's
+    corner example, which test_awning.py tests, and valid."""
+    from custom_components.sun_exposure.schema import (
+        AREA_SCHEMA,
+        AWNING_SCHEMA,
+        FACADE_SCHEMA,
+    )
+
+    from .const import (
+        CORNER_EAST,
+        CORNER_EAST_AWNING,
+        CORNER_KITCHEN,
+        CORNER_LIVING_ROOM,
+        CORNER_SOUTH,
+        CORNER_SOUTH_AWNING,
+        CORNER_TABLE,
+    )
+
+    blocks = _section_blocks("### A terrace in a corner")
+    south, east, living, kitchen, south_awning, east_awning, table = blocks
+    assert (south, east) == (CORNER_SOUTH, CORNER_EAST)
+    for block, window in ((living, CORNER_LIVING_ROOM), (kitchen, CORNER_KITCHEN)):
+        assert block == {
+            "position": window["position"],
+            "glass_width": window["glass_width"],
+        }
+        WINDOW_SCHEMA(window)
+    assert (south_awning, east_awning) == (CORNER_SOUTH_AWNING, CORNER_EAST_AWNING)
+    assert table == CORNER_TABLE
+    for facade in (south, east):
+        FACADE_SCHEMA(facade)
+    for awning in (south_awning, east_awning):
+        AWNING_SCHEMA(awning)
+    AREA_SCHEMA(table)

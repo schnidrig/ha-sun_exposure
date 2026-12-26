@@ -294,13 +294,19 @@ async def test_an_area_lists_its_periods(hass: HomeAssistant) -> None:
 async def test_a_window_on_a_facade_says_where_it_is(hass: HomeAssistant) -> None:
     """Clear-sky sun of a window with a position names its facade, the
     facade's orientation and how far along it the window is (to the right
-    looking out; from the house's reference point with an origin), for the
-    dashboard's order. A window without a position has none of these."""
-    facade = {**FACADE, "origin": {"east": 10.0, "north": -4.0}}
+    looking out; from the reference point of the facade its facade is
+    placed on), for the dashboard's order. A window without a position has
+    none of these."""
+    part = {
+        "kind": "facade",
+        "name": "South, east part",
+        "orientation": 180,
+        "placed": {"facade": "South", "offset": -10.0, "out": 0.0},
+    }
     left = {
         **DOOR,
         "name": "Left Window",
-        "position": {**DOOR["position"], "offset": -2.0},
+        "position": {**DOOR["position"], "facade": "South, east part", "offset": -2.0},
     }
     plain = {
         "name": "Plain",
@@ -309,13 +315,12 @@ async def test_a_window_on_a_facade_says_where_it_is(hass: HomeAssistant) -> Non
         "sill_height": 0.8,
         "openings": [{"azimuth": 0}, {"azimuth": 180}],
     }
-    await _setup(hass, facade, DOOR, left, plain)
+    await _setup(hass, FACADE, part, DOOR, left, plain)
     door = hass.states.get("binary_sensor.terrace_door_clear_sky_sun").attributes
     other = hass.states.get("binary_sensor.left_window_clear_sky_sun").attributes
     assert door["facade"] == "South"
     assert door["facade_orientation"] == 180
-    # Looking out of a south wall, right is west: along = -east
-    assert door["along"] == -10.0
+    assert door["along"] == 0.0
     assert other["along"] == -12.0  # 2 m to the left: further east, less along
     attributes = hass.states.get("binary_sensor.plain_clear_sky_sun").attributes
     assert not {"facade", "facade_orientation", "along"} & set(attributes)
@@ -389,17 +394,16 @@ async def test_awnings_and_areas_say_where_they_are(hass: HomeAssistant) -> None
     area's Clear-sky sun on area name the facade, its orientation and how far
     along it (an awning's offset, an area's middle), for the dashboard's
     order."""
-    facade = {**FACADE, "origin": {"east": 10.0, "north": -4.0}}
     table = {
         **TABLE,
         "corners": [{**c, "offset": c["offset"] + 3.0} for c in TABLE["corners"]],
     }
-    await _setup(hass, facade, DOOR, table, {**AWNING, "offset": 1.0})
+    await _setup(hass, FACADE, DOOR, table, {**AWNING, "offset": 1.0})
     awning = hass.states.get(EXTENSION).attributes
     area = hass.states.get(AREA_SUN).attributes
     assert (awning["facade"], awning["facade_orientation"]) == ("South", 180)
-    assert awning["along"] == -9.0  # the door (offset 0) is at -10
-    assert (area["facade"], area["along"]) == ("South", -7.0)
+    assert awning["along"] == 1.0
+    assert (area["facade"], area["along"]) == ("South", 3.0)
 
 
 async def test_problems_become_a_repair(hass: HomeAssistant) -> None:
@@ -412,6 +416,96 @@ async def test_problems_become_a_repair(hass: HomeAssistant) -> None:
     problems = issue.translation_placeholders["problems"]
     assert "no position" in problems and "Pool doesn't exist" in problems
     assert hass.states.get(EXTENSION).state == "0.0"
+
+
+async def test_an_awning_on_a_facade_placed_on_another(hass: HomeAssistant) -> None:
+    """An awning hanging from a patio roof, a facade placed on the wall: it
+    shades the door on the wall, without origins and without a repair. Not
+    placed, the two can't be related: a repair."""
+    roof = {
+        "kind": "facade",
+        "name": "Patio roof",
+        "orientation": 180,
+        "placed": {"facade": "South", "offset": 0.0, "out": 1.0},
+    }
+    edge = [{"position": 100, "out": 2.5, "height": 2.2}]
+    awning = {**AWNING, "facade": "Patio roof", "edge": edge, "areas": []}
+    await _setup(hass, FACADE, roof, DOOR, awning)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "awning_Terrace") is None
+    assert set(hass.states.get(EXTENSION).attributes["targets"]) == {"Terrace Door"}
+
+
+async def test_an_unplaced_facade_cant_relate(hass: HomeAssistant) -> None:
+    roof = {"kind": "facade", "name": "Patio roof", "orientation": 180}
+    awning = {**AWNING, "facade": "Patio roof", "areas": []}
+    await _setup(hass, FACADE, roof, DOOR, awning)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "awning_Terrace")
+    assert issue is not None
+    assert "place one facade on the other" in issue.translation_placeholders["problems"]
+
+
+async def test_place_a_facade_on_another_in_the_form(hass: HomeAssistant) -> None:
+    """The facade form offers placing it on another facade once there is
+    one, and refuses placing two facades on each other."""
+    (south,) = await _setup(hass, FACADE)
+    result = await _menu(hass, "add_facade")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            "name": "Patio roof",
+            "orientation": 180,
+            "placed_section": {"facade": "South", "offset": -1, "out": 2.5},
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["placed"] == {"facade": "South", "offset": -1, "out": 2.5}
+    await hass.async_block_till_done()
+
+    # South placed on the patio roof: a loop
+    result = await hass.config_entries.options.async_init(south.entry_id)
+    assert result["step_id"] == "facade_options"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "orientation": 180,
+            "placed_section": {"facade": "Patio roof", "offset": 0, "out": 0},
+        },
+    )
+    assert result["errors"] == {"base": "invalid_awning_part"}
+    assert "loop" in result["description_placeholders"]["details"]
+
+
+async def test_origins_become_placements(hass: HomeAssistant) -> None:
+    """Facades from before placements, with an origin (east, north of one
+    point of the house): at setup the first (by name) stays on its own, the
+    others are placed on it at the same spot, and no origin is left. Things
+    on them stay where they were."""
+    east = {
+        "kind": "facade",
+        "name": "East",
+        "orientation": 90,
+        "origin": {"east": 10.0, "north": 4.0},
+    }
+    south = {**FACADE, "origin": {"east": 5.0, "north": 0.0}}
+    alone = {"kind": "facade", "name": "West", "orientation": 270}
+    entries = [_entry(item) for item in (south, east, alone)]
+    # an origin changed in the options flow counts too
+    entries[0].add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        entries[0], options={"origin": {"east": 6.0, "north": 0.0}}
+    )
+    for entry in entries[1:]:
+        entry.add_to_hass(hass)
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    first, second, third = entries
+    # "East" comes first by name: it stays, the others are placed on it
+    assert "origin" not in {**first.data, **first.options}
+    assert "origin" not in second.data and "placed" not in second.data
+    # South's reference point is 4 m west and 4 m south of East's: looking
+    # out of East (right is south), 4 m to the right and 4 m behind it
+    assert first.data["placed"] == {"facade": "East", "offset": 4.0, "out": -4.0}
+    assert third.data == alone
 
 
 async def test_adding_an_awning_reloads_its_windows(hass: HomeAssistant) -> None:
@@ -468,10 +562,10 @@ async def test_add_facade_area_and_awning(hass: HomeAssistant) -> None:
     result = await _menu(hass, "add_facade")
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {"name": "South", "orientation": 180, "origin_section": {}},
+        {"name": "South", "orientation": 180},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"]["kind"] == "facade" and result["data"]["origin"] is None
+    assert result["data"]["kind"] == "facade" and result["data"]["placed"] is None
     await hass.async_block_till_done()
 
     result = await _menu(hass, "add_area")

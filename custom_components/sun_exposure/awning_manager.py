@@ -28,7 +28,7 @@ removed, async_sync_windows reloads the windows whose answer changed.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
 import logging
 from typing import Any
@@ -81,6 +81,7 @@ from .const import (
     CONF_ORIENTATION,
     CONF_ORIGIN,
     CONF_OUT,
+    CONF_PLACED,
     CONF_POSITION,
     CONF_SETBACK,
     CONF_VALANCE_COVER,
@@ -100,7 +101,7 @@ from .const import (
     SETTING_VALANCE_STRATEGY,
 )
 from .coordinator import SunExposureForecast, sun_position
-from .placement import Facade, right
+from .placement import Facade, outward, right
 from .schema import edge_points, is_kind, is_window
 
 _LOGGER = logging.getLogger(__name__)
@@ -177,36 +178,114 @@ def window_place(
 ) -> dict[str, Any] | None:
     """Where a window with a position is on its facade, for sorting the
     windows along the house: the facade's name and orientation, and how far
-    along it to the right looking out (metres; from the house's reference
-    point if the facade has an origin, else from the facade's own). None
+    along it to the right looking out (metres; from the reference point of
+    the facade at the start of its chain of placements). None
     without a position or if the facade doesn't exist."""
     position = config.get(CONF_POSITION)
     if not position:
         return None
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        facade_config = entry_config(entry)
-        if is_kind(facade_config, KIND_FACADE) and facade_config.get(
-            CONF_NAME
-        ) == position.get(CONF_FACADE):
-            facade = facade_of(facade_config)
-            east, north, _ = facade.point(float(position[CONF_OFFSET]), 0.0, 0.0)
-            r = right(facade.orientation)
-            return {
-                ATTR_FACADE: facade.name,
-                ATTR_FACADE_ORIENTATION: facade.orientation,
-                ATTR_ALONG: round(east * r[0] + north * r[1], 2) + 0.0,  # not -0.0
-            }
-    return None
+    facade = facades_of(
+        config
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if is_kind(config := entry_config(entry), KIND_FACADE)
+    ).get(position.get(CONF_FACADE))
+    if facade is None:
+        return None
+    east, north, _ = facade.point(float(position[CONF_OFFSET]), 0.0, 0.0)
+    r = right(facade.orientation)
+    return {
+        ATTR_FACADE: facade.name,
+        ATTR_FACADE_ORIENTATION: facade.orientation,
+        ATTR_ALONG: round(east * r[0] + north * r[1], 2) + 0.0,  # not -0.0
+    }
 
 
 def facade_of(config: Mapping[str, Any]) -> Facade:
-    """A facade from its entry's config."""
-    origin = config.get(CONF_ORIGIN)
-    return Facade(
-        config[CONF_NAME],
-        float(config[CONF_ORIENTATION]),
-        (float(origin[CONF_EAST]), float(origin[CONF_NORTH])) if origin else None,
+    """A facade from its entry's config, on its own (not placed)."""
+    return Facade(config[CONF_NAME], float(config[CONF_ORIENTATION]))
+
+
+def facades_of(configs: Iterable[Mapping[str, Any]]) -> dict[str, Facade]:
+    """All facades by name, from their entries' configs. A facade placed on
+    another one gets its reference point from that one's (and lies on its
+    ground plan); one placed on a facade that doesn't exist, or in a loop,
+    counts as not placed."""
+    by_name = {config[CONF_NAME]: config for config in configs}
+    done: dict[str, Facade] = {}
+
+    def resolve(name: str, seen: frozenset[str]) -> Facade:
+        if name in done:
+            return done[name]
+        config = by_name[name]
+        placed = config.get(CONF_PLACED)
+        base_name = placed.get(CONF_FACADE) if placed else None
+        if base_name in by_name and base_name not in seen | {name}:
+            base = resolve(base_name, seen | {name})
+            east, north, _ = base.point(
+                float(placed.get(CONF_OFFSET) or 0.0),
+                float(placed.get(CONF_OUT) or 0.0),
+                0.0,
+            )
+            facade = Facade(
+                name, float(config[CONF_ORIENTATION]), (east, north), base.plan
+            )
+        else:
+            facade = facade_of(config)
+        done[name] = facade
+        return facade
+
+    for name in by_name:
+        resolve(name, frozenset())
+    return done
+
+
+@callback
+def migrate_origins(hass: HomeAssistant) -> None:
+    """Facades from before placements had an optional origin: their
+    reference point in metres east and north of one point of the house.
+    Once, before the entries are set up: the first of them (by name) stays
+    as it is, every other one is placed on it at the same spot (offset and
+    out from its reference point), and no origin is left."""
+    entries = sorted(
+        (
+            entry
+            for entry in hass.config_entries.async_entries(DOMAIN)
+            if is_kind(entry_config(entry), KIND_FACADE)
+            and entry_config(entry).get(CONF_ORIGIN)
+        ),
+        key=lambda entry: entry_config(entry)[CONF_NAME],
     )
+    if not entries:
+        return
+    base = entry_config(entries[0])
+    base_east, base_north = _origin(base)
+    r, o = right(float(base[CONF_ORIENTATION])), outward(float(base[CONF_ORIENTATION]))
+    for entry in entries:
+        config = entry_config(entry)
+        data = {k: v for k, v in entry.data.items() if k != CONF_ORIGIN}
+        options = {k: v for k, v in entry.options.items() if k != CONF_ORIGIN}
+        if entry is not entries[0]:
+            east, north = _origin(config)
+            dx, dy = east - base_east, north - base_north
+            data[CONF_PLACED] = {
+                CONF_FACADE: base[CONF_NAME],
+                CONF_OFFSET: round(dx * r[0] + dy * r[1], 3) + 0.0,
+                CONF_OUT: round(dx * o[0] + dy * o[1], 3) + 0.0,
+            }
+            options.pop(CONF_PLACED, None)
+            _LOGGER.info(
+                "Facade %s: placed on %s at offset %s, out %s (was an origin)",
+                config[CONF_NAME],
+                base[CONF_NAME],
+                data[CONF_PLACED][CONF_OFFSET],
+                data[CONF_PLACED][CONF_OUT],
+            )
+        hass.config_entries.async_update_entry(entry, data=data, options=options)
+
+
+def _origin(config: Mapping[str, Any]) -> tuple[float, float]:
+    origin = config[CONF_ORIGIN]
+    return float(origin[CONF_EAST]), float(origin[CONF_NORTH])
 
 
 def awning_of(config: Mapping[str, Any], facade: Facade) -> Awning:
@@ -472,11 +551,9 @@ class AwningManager:
         started = self.hass.is_running
         entries = self.hass.config_entries.async_entries(DOMAIN)
         configs = [(entry, entry_config(entry)) for entry in entries]
-        facades = {
-            config[CONF_NAME]: facade_of(config)
-            for _, config in configs
-            if is_kind(config, KIND_FACADE)
-        }
+        facades = facades_of(
+            config for _, config in configs if is_kind(config, KIND_FACADE)
+        )
         problems: dict[str, list[str]] = {}
         targets: dict[str, Target] = {}
         pending: set[str] = set()  # windows that exist but aren't loaded (yet)

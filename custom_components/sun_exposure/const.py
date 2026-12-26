@@ -78,7 +78,8 @@ KIND_AWNING = "awning"
 # (positive to the right looking out), `out` from its outer face, heights
 # above the ground floor's floor (±0.00), `level` being the floor or ground
 CONF_FACADE = "facade"
-CONF_ORIGIN = "origin"  # a facade's reference point on the ground plan
+CONF_ORIGIN = "origin"  # before placements: east, north (migrated, see migrate_origins)
+CONF_PLACED = "placed"  # a facade placed on another: facade, offset, out
 CONF_EAST = "east"
 CONF_NORTH = "north"
 CONF_OFFSET = "offset"
