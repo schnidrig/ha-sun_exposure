@@ -13,6 +13,9 @@ as the YAML in docs/awnings.md), with the integration's own geometry:
   patio roof in front of it with the awning, placed on the wall's facade
 - awning-corner.svg: two facades at 90°, a terrace in the inner corner of
   an L-shaped house, an awning on each wall and the table under both
+- awning-area.svg: the table, from above with the form's rectangle (its
+  middle, near side, width and depth) and the corners they give, and from
+  the side with its level and height
 - awning-gap.svg: the glass of a window behind two awnings with a gap, the
   top of the lit glass in each column, and what Sun allowed on the glass
   leaves out
@@ -919,6 +922,236 @@ def corner_figure(svg, text) -> str:
     return svg(width, height, "Two facades at 90°: a terrace in a corner", STYLE, parts)
 
 
+# --- an area: the table, from above and from the side ------------------------
+
+
+def area_figure(svg, text) -> str:
+    """The example's table: from above, the rectangle of the form (offset of
+    its middle, out of its near side, width, depth) and its corners; from the
+    side, its level and height."""
+    corners = TERRACE_TABLE["corners"]
+    offsets = [c["offset"] for c in corners]
+    outs = [c["out"] for c in corners]
+    middle = (min(offsets) + max(offsets)) / 2
+    near, far = min(outs), max(outs)
+    span = max(offsets) - min(offsets)
+    level, height = TERRACE_TABLE["level"], TERRACE_TABLE["height"]
+    width, fig_height = 900, 470
+    parts: list[str] = []
+
+    # From above: the wall at the bottom, looking out up the page
+    scale = 90.0
+    left, top = 40.0, 96.0
+    x_min, out_max = -2.6, 2.75
+
+    def at(offset: float, out: float) -> tuple[float, float]:
+        return left + (offset - x_min) * scale, top + (out_max - out) * scale
+
+    wall_top, wall_bottom = at(0, 0)[1], at(0, -0.3)[1]
+    plan_right = at(2.6, 0)[0]
+    parts += [
+        _rect("room", left, wall_bottom, plan_right - left, 40),
+        _rect("wall", left, wall_top, plan_right - left, wall_bottom - wall_top),
+        '<polygon class="area" points="'
+        + " ".join(
+            f"{x:.1f},{y:.1f}" for x, y in (at(c["offset"], c["out"]) for c in corners)
+        )
+        + '"/>',
+    ]
+    tx, ty = at(middle, (near + far) / 2)
+    parts.append(
+        text(
+            tx,
+            ty + 5,
+            TERRACE_TABLE["name"],
+            "areat",
+            text_anchor="middle",
+            font_weight="600",
+        )
+    )
+    for c in corners:
+        x, y = at(c["offset"], c["out"])
+        right = c["offset"] > middle
+        parts.append(
+            text(
+                x + (8 if right else -8),
+                y + (18 if c["out"] == near else -8),
+                f"({_num(c['offset'])}, {c['out']:g})",
+                "areat",
+                font_size="12",
+                text_anchor="start" if right else "end",
+            )
+        )
+    # The reference point, offset and out
+    rx, ry = at(0, 0)
+    parts += [f'<circle class="edge" cx="{rx:.1f}" cy="{ry:.1f}" r="6"/>']
+    parts += _arrow((rx, ry), at(0.8, 0))
+    parts += _arrow((rx, ry), at(0, 0.7))
+    parts += [
+        text(at(0.8, 0)[0] + 6, ry - 6, "offset", "fg", font_size="12"),
+        text(rx - 8, at(0, 0.55)[1], "out", "fg", font_size="12", text_anchor="end"),
+    ]
+    # The rectangle's four values
+    yw = at(0, far + 0.3)[1]
+    xl, xr = at(min(offsets), 0)[0], at(max(offsets), 0)[0]
+    parts += [
+        _line("ext", at(min(offsets), far), (xl, yw - 6)),
+        _line("ext", at(max(offsets), far), (xr, yw - 6)),
+        _hdim(yw, xl, xr),
+        text(
+            (xl + xr) / 2,
+            yw - 6,
+            f"width {span:g}",
+            "dimt",
+            text_anchor="middle",
+            font_size="12",
+        ),
+    ]
+    xd = at(max(offsets) + 0.45, 0)[0]
+    parts += [
+        _line("ext", at(max(offsets), near), (xd + 6, at(0, near)[1])),
+        _line("ext", at(max(offsets), far), (xd + 6, at(0, far)[1])),
+        _vdim(xd, at(0, near)[1], at(0, far)[1]),
+        text(
+            xd + 8,
+            at(0, (near + far) / 2)[1] + 4,
+            f"depth {far - near:g}",
+            "dimt",
+            font_size="12",
+        ),
+    ]
+    xo = at(min(offsets) - 0.45, 0)[0]
+    parts += [
+        _line("ext", at(min(offsets), near), (xo - 6, at(0, near)[1])),
+        _vdim(xo, wall_top, at(0, near)[1]),
+        text(
+            xo - 8,
+            at(0, near / 2)[1] + 4,
+            f"out {near:g}",
+            "dimt",
+            font_size="12",
+            text_anchor="end",
+        ),
+        text(
+            xo - 8,
+            at(0, near / 2)[1] + 20,
+            "the near side",
+            "muted",
+            font_size="12",
+            text_anchor="end",
+        ),
+    ]
+    mx = at(middle, 0)[0]
+    parts += [
+        f'<line class="ext" x1="{mx:.1f}" y1="{ry:.1f}" x2="{mx:.1f}"'
+        f' y2="{at(0, near)[1]:.1f}"/>',
+        text(
+            mx + 6,
+            at(0, near)[1] + 38,
+            f"offset {_num(middle)}: the middle",
+            "dimt",
+            font_size="12",
+        ),
+    ]
+    parts += [
+        text(
+            left,
+            wall_bottom + 22,
+            "the wall's outer face, the reference point in its middle",
+            "muted",
+            font_size="12",
+        ),
+        text(left, 70, "From above", "fg", font_weight="600"),
+    ]
+
+    # From the side: a cut through the table, the wall on the left
+    s2 = 95.0
+    left2, base = 560.0, 380.0
+    z_min = -0.35
+
+    def side(out: float, z: float) -> tuple[float, float]:
+        return left2 + out * s2, base - (z - z_min) * s2
+
+    floor_y, ground_y = side(0, 0)[1], side(0, level)[1]
+    top_y = side(0, level + height)[1]
+    parts += [
+        _rect(
+            "wall",
+            left2 - 0.3 * s2,
+            side(0, 2.2)[1],
+            0.3 * s2,
+            base + 10 - side(0, 2.2)[1],
+        ),
+        _rect(
+            "room",
+            left2 - 0.3 * s2 - 60,
+            side(0, 2.2)[1],
+            60,
+            floor_y - side(0, 2.2)[1],
+        ),
+        _line("ground", (left2 - 0.3 * s2 - 60, floor_y), (left2 - 0.3 * s2, floor_y)),
+        _line("ground", side(0, level), (width - 20, ground_y)),
+        # the table top and its legs
+        _line("awline", side(near, level + height), side(far, level + height)),
+        _line("ext", side(near + 0.1, level), side(near + 0.1, level + height)),
+        _line("ext", side(far - 0.1, level), side(far - 0.1, level + height)),
+        f'<rect class="area" x="{side(near, 0)[0]:.1f}" y="{top_y - 5:.1f}"'
+        f' width="{(far - near) * s2:.1f}" height="10"/>',
+    ]
+    xh = side(far + 0.4, 0)[0]
+    parts += [
+        _line("ext", side(far, level + height), (xh + 6, top_y)),
+        _vdim(xh, ground_y, top_y),
+        text(
+            xh + 8,
+            (ground_y + top_y) / 2 + 4,
+            f"height {height:g}",
+            "dimt",
+            font_size="12",
+        ),
+        text(
+            xh + 8,
+            (ground_y + top_y) / 2 + 20,
+            "the table top",
+            "muted",
+            font_size="12",
+        ),
+    ]
+    xl2 = side(0.35, 0)[0]
+    parts += [
+        _line("ext", (left2 - 0.3 * s2, floor_y), (xl2 + 6, floor_y)),
+        _vdim(xl2, floor_y, ground_y),
+        text(
+            xl2 + 8,
+            ground_y + 22,
+            f"level {_num(level)}: the terrace",
+            "dimt",
+            font_size="12",
+        ),
+        text(left2 - 0.3 * s2 - 56, floor_y - 6, "±0.00", "muted", font_size="12"),
+        text(left2 - 0.3 * s2 - 60, 70, "From the side", "fg", font_weight="600"),
+    ]
+    parts += [
+        text(
+            16,
+            26,
+            f"An area: the {TERRACE_TABLE['name'].lower()} on the terrace",
+            "fg",
+            font_weight="600",
+            font_size="15",
+        ),
+        text(
+            16,
+            46,
+            "The form's rectangle: the offset of its middle, how far out its"
+            " near side is, its width and its depth.",
+            "muted",
+            font_size="12",
+        ),
+    ]
+    return svg(width, fig_height, "An area, from above and from the side", STYLE, parts)
+
+
 # --- a gap between two awnings -------------------------------------------------
 
 
@@ -1070,5 +1303,6 @@ def figures(svg, text, sun_position) -> list[tuple[str, str]]:
         ("awning-plan.svg", plan_figure(svg, text)),
         ("awning-facades.svg", facades_figure(svg, text)),
         ("awning-corner.svg", corner_figure(svg, text)),
+        ("awning-area.svg", area_figure(svg, text)),
         ("awning-gap.svg", gap_figure(svg, text)),
     ]

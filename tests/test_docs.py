@@ -184,3 +184,25 @@ def test_measuring_figures_yaml_is_the_figures_example() -> None:
     assert table == TERRACE_TABLE
     (whole,) = _section_blocks("### The lower edge of the valance")
     assert whole == TERRACE_AWNING
+
+
+def test_area_figure_yaml_is_the_figures_example() -> None:
+    """The table under the area figure of docs/awnings-measuring.md is
+    tests/const.py's, which the figure draws, and the form's rectangle the
+    text gives makes the same corners."""
+    from custom_components.sun_exposure.config_flow_awnings import area_input
+
+    from .const import TERRACE_TABLE
+
+    (table,) = _section_blocks("## An area")
+    assert table == TERRACE_TABLE
+    made = area_input(
+        "Table",
+        {
+            "facade": "South",
+            "level": -0.15,
+            "height": 0.75,
+            "rectangle": {"offset": 0, "out": 1.2, "rect_width": 2, "rect_depth": 1},
+        },
+    )
+    assert made["corners"] == TERRACE_TABLE["corners"]

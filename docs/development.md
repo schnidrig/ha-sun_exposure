@@ -55,6 +55,7 @@ geometry:
   `docs/awning_figures.py`: `awning-preview.svg`, the awning's preview
   image itself; `awning-edge.svg` and `awning-plan.svg`, what to measure;
   `awning-gap.svg`, a strip of sun through the gap between two awnings;
+  `awning-area.svg`, the table from above and from the side;
   `awning-facades.svg`, a facade placed on another; `awning-corner.svg`,
   the terrace in a corner (tests/const.py's corner example, the same as the
   YAML in `docs/awnings-measuring.md`, which a test keeps the same).

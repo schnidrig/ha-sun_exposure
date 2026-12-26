@@ -186,7 +186,28 @@ An area lies in front of a facade. Its corners are given along the facade
 takes its middle, how far out its near side is, its width and its depth.
 
 Its **height** is what should be in shade: 0 for the ground, about 0.75 for
-a table top.
+a table top. Its **level** is the ground it stands on, as for an awning.
+
+![The example's table. From above: the wall at the bottom, the reference point in the middle of its outer face, with arrows for offset and out. The table, a green rectangle, its middle at offset 0, its near side 1.2 out, 2 wide and 1 deep, and its corners labelled (−1, 1.2), (1, 1.2), (1, 2.2) and (−1, 2.2). From the side: the room with its floor at ±0.00, the wall, the terrace 0.15 lower (level −0.15), and the table top 0.75 above the terrace (height 0.75).](awning-area.svg)
+
+In the form, this table's *Rectangle* is: *Offset of its middle* 0, *Out
+from the wall* 1.2 (its near side), *Width* 2, *Depth* 1. It stores the
+four corners, as in YAML:
+
+```yaml
+kind: area
+name: Table
+facade: South
+level: -0.15   # the ground it stands on: the terrace, 0.15 below the floor (±0.00)
+height: 0.75   # what should be in shade: the table top, above the terrace
+corners:       # along the facade (offset) and out from it, from the reference point
+  - { offset: -1.0, out: 1.2 }   # the near side: 1.2 out, from 1 m left
+  - { offset: 1.0, out: 1.2 }    # to 1 m right of the middle (width 2)
+  - { offset: 1.0, out: 2.2 }    # the far side: 1.2 + the depth 1
+  - { offset: -1.0, out: 2.2 }
+```
+
+Any other shape takes its corners in order around it, at least three.
 
 What blocks the sun from the area, such as a hedge, can be given as its
 view, in the format of a window's openings, measured from the facade's
