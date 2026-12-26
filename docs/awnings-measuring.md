@@ -24,6 +24,67 @@ ground floor, ±0.00 on building plans. Each thing has a `level` above it:
 
 ![From above, the example: the south wall at the bottom, its outer face with the reference point in its middle, and two arrows from it: offset to the right along the wall, out away from it. In the wall, set back a little, the glass of the living room window (offset −1.2, glass 1.6) and of the kitchen door (offset 1.4, glass 1), and a dimension from the reference point to the middle of the living room glass, offset −1.2. In front, the awning Terrace, offset 0, 5 m wide, 3.2 m out at 100 %, and under it the table with its corners at (−1, 1.2), (1, 1.2), (1, 2.2) and (−1, 2.2), its near side 1.2 m out.](awning-plan.svg)
 
+What the figure shows, in YAML. The heights are in the side view
+[below](#the-lower-edge-of-the-valance).
+
+The facade, the wall at the bottom:
+
+```yaml
+kind: facade
+name: South
+orientation: 180  # straight out of the wall: up the page
+description: Offsets from the middle of the wall.  # the reference point, the orange dot
+```
+
+The windows' *Position*, the blue glass in the wall:
+
+```yaml
+# Living Room, on the left
+position:
+  facade: South
+  offset: -1.2     # the middle of the glass, 1.2 m to the left of the dot
+  setback: 0.15    # the glass, behind the wall's outer face
+  level: 0         # its room's floor
+glass_width: 1.6   # the glass, without the frame
+```
+
+```yaml
+# Kitchen, on the right
+position:
+  facade: South
+  offset: 1.4
+  setback: 0.15
+  level: 0
+glass_width: 1.0
+```
+
+The awning, from above (its other measurements are in the side view):
+
+```yaml
+kind: awning
+name: Terrace
+facade: South
+offset: 0     # its middle, at the dot
+width: 5.0    # the orange rectangle, along the wall
+edge:
+  - { position: 100, out: 3.2, height: 2.05 }  # out: the rectangle's depth, fully out
+```
+
+The table, the green area:
+
+```yaml
+kind: area
+name: Table
+facade: South
+level: -0.15   # the terrace, a step below the floor
+height: 0.75   # the table top
+corners:       # (offset, out) at each corner
+  - { offset: -1.0, out: 1.2 }   # 1.2: the near side, out from the wall
+  - { offset: 1.0, out: 1.2 }
+  - { offset: 1.0, out: 2.2 }
+  - { offset: -1.0, out: 2.2 }
+```
+
 ## Where a window is
 
 In the window's options, *Position*:
@@ -78,10 +139,24 @@ edge of the valance is:
 3. Repeat at a few more positions, such as 25, 50 and 75 %, if your
    awning's cover can stop there.
 
+The whole awning of the figure, in YAML (`offset` and `width` are from the
+view from above):
+
 ```yaml
-edge:
-  - { position: 50, out: 1.6, height: 2.3 }
-  - { position: 100, out: 3.2, height: 2.05 }
+kind: awning
+name: Terrace
+facade: South
+offset: 0
+level: -0.15         # the terrace, 0.15 below the room's floor (±0.00)
+width: 5.0
+mount_height: 2.7    # the cassette, above the terrace
+valance_height: 0.25 # the fixed valance, from the front bar down to its lower edge
+edge:                # the valance's lower edge: out from the wall, height above the terrace
+  - { position: 50, out: 1.6, height: 2.3 }    # dashed, half out
+  - { position: 100, out: 3.2, height: 2.05 }  # fully out
+cover: cover.terrace_awning
+windows: [Living Room, Kitchen]
+areas: [Table]
 ```
 
 The fully extended position (100) is required; more positions make it

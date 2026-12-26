@@ -153,3 +153,34 @@ def test_corner_yaml_is_the_tested_example() -> None:
     for awning in (south_awning, east_awning):
         AWNING_SCHEMA(awning)
     AREA_SCHEMA(table)
+
+
+def test_measuring_figures_yaml_is_the_figures_example() -> None:
+    """The YAML under the first two figures of docs/awnings-measuring.md is
+    tests/const.py's example, which the figures draw: the view from above
+    (the facade, the windows' positions, the awning's part, the table) and
+    the whole awning from the side."""
+    from .const import (
+        TERRACE_AWNING,
+        TERRACE_FACADE,
+        TERRACE_KITCHEN,
+        TERRACE_LIVING_ROOM,
+        TERRACE_TABLE,
+    )
+
+    facade, living, kitchen, awning, table = _section_blocks(
+        "## Facades and the height zero"
+    )
+    assert facade == TERRACE_FACADE
+    for block, window in ((living, TERRACE_LIVING_ROOM), (kitchen, TERRACE_KITCHEN)):
+        assert block == {
+            "position": window["position"],
+            "glass_width": window["glass_width"],
+        }
+    assert awning["edge"] == [TERRACE_AWNING["edge"][-1]]
+    assert {k: v for k, v in awning.items() if k != "edge"} == {
+        k: TERRACE_AWNING[k] for k in awning if k != "edge"
+    }
+    assert table == TERRACE_TABLE
+    (whole,) = _section_blocks("### The lower edge of the valance")
+    assert whole == TERRACE_AWNING
