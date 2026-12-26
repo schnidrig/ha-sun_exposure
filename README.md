@@ -215,7 +215,7 @@ Requires Home Assistant 2026.10 or later.
   [the window card](docs/dashboard.md#the-window-card),
   [the views card](docs/dashboard.md#the-views-card)
 
-### Awnings (optional)
+### Awnings (add-on)
 
 - **[Awnings](docs/awnings.md)**: what you get,
   [getting started](docs/awnings.md#getting-started),
@@ -256,13 +256,19 @@ Requires Home Assistant 2026.10 or later.
   how it works inside, not needed to use it
 - **[Development](docs/development.md)**: tests, figures, the map script
 
-## Awnings (optional)
+## Awnings, an add-on
 
-Have an awning? Once your windows work, Sun Exposure can also tell how far to
-extend it to keep the sun off the windows behind it, or off the table on the
-terrace, and the windows' open limit then counts the awning where it is right
-now. Nothing about it is needed until you add one: see
-[Awnings](docs/awnings.md).
+Many houses have no awnings, and many people with one would rather not
+automate it. So Sun Exposure works fully without them: nothing about
+awnings, facades or areas is asked or shown until you add one, and the
+rest of these pages never needs it. That's why everything awnings need is
+described as an add-on, on pages of its own, even though it is built in
+and there is nothing extra to install.
+
+Once you set an awning up, it is part of the whole: Sun Exposure tells how
+far to extend it to keep the sun off the windows behind it, or off the
+table on the terrace, and those windows' open limit counts the awning
+where it is right now. See [Awnings](docs/awnings.md).
 
 ## License
 
