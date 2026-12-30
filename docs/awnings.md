@@ -58,7 +58,7 @@ how.
 | *Clear-sky extension* | The cover position (%) that gives every window and area its shade under a clear sky. 0 while the sun reaches none of them (or the valance alone does it, see [below](#valance-strategy)). When no position is enough, 100, unless less extension clearly shades more. Its attributes say what each one needs, which one decides, which can't be shaded enough, how much of each one's sunlit part the awning could shade at its best (`gains`, %), the awning's cover, and where it is along the house (`facade`, `facade_orientation`, `along`, as a window's *Clear-sky sun*). |
 | *Clear-sky awning needed* | On while the clear-sky extension (or valance) is above 0 and the awning helps: at its best, it would shade at least *Least shade worth extending* of the sunlit part of one of its windows or areas. Low winter sun from the side may reach under it, and it could shade only a few points; then it stays off, though the extension says 100. For a controller that only knows in and out. |
 | *Sunshine* | On while the awning is needed (*Clear-sky awning needed*) and the sun actually shines, by its *Sunshine sensor*, as a window's [*Sunshine*](sunshine-detector.md#combining-with-real-sunshine). Off while it isn't needed, whatever the sky; unknown while it is, but the sunshine sensor doesn't know. Without a sunshine sensor, the same as *Clear-sky awning needed*. The sun sensor for a blind controller. |
-| *Clear-sky extension for …* | One per window and area, disabled by default: for an automation that cares about one of them only. |
+| *Clear-sky extension for …* | One per window and area: how far out the awning should be for that one alone (%). Disabled by default; most setups don't need them, see [One window or area alone](#one-window-or-area-alone). |
 | *Clear-sky valance* | With a motorised valance: how far down it should be (%): 0 up, 100 fully down, the position to give its cover. |
 | *Least shade worth extending* | A setting (%, default 10, under Configuration): how much of a window's or area's sunlit part the awning must be able to shade, at its best, to count as needed. 0: needed whenever it extends. Raise it if the awning goes out for little; it changes only *Clear-sky awning needed* and its calendar, not the extension. |
 | *Valance strategy* | With a motorised valance: which goes first, see below. |
@@ -68,9 +68,44 @@ how.
 Like the windows' clear-sky entities, they're geometry: they don't know
 about clouds. Combine them with *Sunshine*.
 
+*Clear-sky extension* is where the awning should be, not where it is. The
+two can differ even in full sun: a controller moves the awning in steps and
+not every minute, and wind, rain, other rules or your hand may decide
+otherwise. For Shade Control, see [Why the awning isn't where the sensor
+says](https://github.com/schnidrig/ha-shade_control/blob/main/docs/awnings.md#why-the-awning-isnt-where-the-sensor-says).
+
 The windows count as in the open limit does: only the part of the glass
 that would let the sun in deeper than the window's *Depth* needs shade. A
 window whose balcony or depth already keeps the sun out asks for nothing.
+
+### One window or area alone
+
+*Clear-sky extension* serves all of the awning's windows and areas at once,
+so the one that needs the most usually decides. *Clear-sky extension for …*
+is what a single one of them asks for, for example:
+
+| Entity | |
+|---|---|
+| *Clear-sky extension for Table* | 80 % |
+| *Clear-sky extension for Living room* | 35 % |
+| *Clear-sky extension* | 80 % |
+
+It is 0 while that window or area needs nothing from this awning. Where
+several awnings share the work, it is this awning's part.
+
+Enable one (on the awning's device) when an automation should follow it
+alone, such as extending only as far as the living room needs while nobody
+is outside, or to see in its history what each one asks for over the day.
+
+Often there is a simpler way:
+
+- **To see the values now,** look at the attributes of *Clear-sky
+  extension*: `targets` has what each one needs, `deciding` which one
+  decides.
+- **To leave out an area for a while,** switch off its
+  [*Active*](#an-areas-entities). *Clear-sky extension*, *Clear-sky awning
+  needed* and *Sunshine* then all ignore it. With *Clear-sky extension for
+  …*, the last two still count every window and area.
 
 ## A window under an awning
 
@@ -80,7 +115,7 @@ the awning's settings):
 | Entity | |
 |---|---|
 | *Open limit with awning* | The open limit, with the awning where it is now. When the awning is in, the same as *Clear-sky open limit*. Its attributes name the window's awnings and their covers. |
-| *Sun beyond depth with awning* | On while that open limit is below 100. Disabled by default. |
+| *Sun beyond depth with awning* | On while the awning, where it is now, isn't enough: the sun would still come in deeper than the window's *Depth* (*Open limit with awning* is below 100). For a blind that can only be fully up or fully down, see [below](#a-blind-without-in-between-positions). Disabled by default. |
 | *Sun allowed on the glass* | How much of the glass width may get sun beyond the depth without asking for shade (%). Default 0. See below. |
 
 An awning whose position isn't known counts as in: the blind then shades on
@@ -102,6 +137,41 @@ With 0 %, the column in the strip decides: lit to the top of the glass, the
 blind comes down fully. With 10 %, that column is left out and the next one
 decides. Sun Exposure looks at 12 columns across the glass, so 10 % leaves
 out one of them.
+
+### A blind without in-between positions
+
+*Open limit with awning* says how far the blind has to come down. If yours
+can only be fully up or fully down, or you only want to know whether the
+awning is enough, use *Sun beyond depth with awning*:
+
+| Now | Sensor | Blind |
+|---|---|---|
+| Awning in, the sun reaches deep into the room | on | down |
+| Awning out, it shades the window | off | up |
+| Awning out, low sun gets in under it | on | down |
+| Wind brings the awning in | turns on | down |
+
+It doesn't know about clouds, so combine it with the window's *Sunshine*:
+
+```yaml
+triggers:
+  - trigger: template
+    value_template: >
+      {{ is_state('binary_sensor.living_room_sun_beyond_depth_with_awning', 'on')
+         and is_state('binary_sensor.living_room_sunshine', 'on') }}
+    for: "00:03:00"
+actions:
+  - action: cover.close_cover
+    target:
+      entity_id: cover.living_room_blind
+```
+
+The `for` lets the awning go out first; without it, the blind would come
+down while the awning is still on its way. Opening the blind again takes a
+second automation.
+
+Shade Control doesn't need this sensor: it follows *Open limit with awning*
+and waits for the awning by itself.
 
 ## An area's entities
 
