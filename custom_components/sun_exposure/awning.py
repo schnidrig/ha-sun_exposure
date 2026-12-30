@@ -770,6 +770,10 @@ class AwningShade:
             else:
                 # Not enough: each awning does the most it can for the target
                 outcome.insufficient = True
+                # Also for an awning that reaches none of its points: the
+                # target needs shade all the same
+                for awning_name in over:
+                    result.awnings[awning_name].insufficient.append(name)
                 pooled_now = {
                     awning_name: reach
                     for awning_name in over
@@ -789,7 +793,6 @@ class AwningShade:
                 pooled.setdefault(awning_name, []).extend(own)
                 if outcome.insufficient:
                     short.add(awning_name)
-                    result.awnings[awning_name].insufficient.append(name)
                 (extension, drop), _ = settled[awning_name]
                 outcome.by[awning_name] = extension
                 awning_result = result.awnings[awning_name]

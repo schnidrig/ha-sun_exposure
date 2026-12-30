@@ -277,6 +277,21 @@ def test_not_enough_takes_the_setting_that_shades_the_most():
     assert shaded(setting) >= shaded((0, 100))
 
 
+def test_out_of_reach_is_not_enough():
+    """Low sun gets in under the awning at every position: the table isn't
+    reached at all, and is reported as not enough, not as needing nothing.
+    Out of the sun, or switched off, it isn't."""
+    calc = shade([awning()], [table()], {"Awning": ["Table"]})
+    result = calc.clear_sky(180, 5)
+    assert result.targets["Table"].needing
+    assert result.awnings["Awning"].gains["Table"] == 0
+    assert result.awnings["Awning"].insufficient == ["Table"]
+    assert result.awnings["Awning"].extension == 0
+    assert not calc.clear_sky(0, 5).awnings["Awning"].insufficient
+    off = shade([awning()], [table(active=False)], {"Awning": ["Table"]})
+    assert not off.clear_sky(180, 5).awnings["Awning"].insufficient
+
+
 def test_needed_with_the_valance_alone():
     """Extension 0 with the valance down is still the awning at work."""
     assert AwningResult(extension=0, valance=100, gains={"Table": 1.0}).helps
