@@ -104,6 +104,7 @@ class PeriodForecast:
         self._listeners: list[Callable[[], None]] = []
         self._cancel_timer: CALLBACK_TYPE | None = None
         self._cancel_manager: CALLBACK_TYPE | None = None
+        self._refresh = 0  # the latest refresh; async_stop outdates it too
 
     async def async_start(self) -> None:
         """Take the first snapshot, and start over when the model changes."""
@@ -113,6 +114,7 @@ class PeriodForecast:
     @callback
     def async_stop(self) -> None:
         """Stop the timer and stop following the manager."""
+        self._refresh += 1
         self._stop_timer()
         if self._cancel_manager is not None:
             self._cancel_manager()
@@ -140,10 +142,14 @@ class PeriodForecast:
     async def async_refresh(self, _now: datetime | None = None) -> None:
         """Take a new snapshot, and wake up at the next change."""
         self._stop_timer()
+        self._refresh += 1
+        refresh = self._refresh
         now = dt_util.now()
         today = now.date()
         tomorrow = today + timedelta(days=1)
         periods = await self.periods(today, today + timedelta(days=LOOKAHEAD_DAYS))
+        if refresh != self._refresh:
+            return  # stopped, or a newer refresh took over, meanwhile
         self.snapshot = Snapshot(
             current=next((p for p in periods if p[0] <= now < p[1]), None),
             next=next((p for p in periods if p[0] > now), None),
