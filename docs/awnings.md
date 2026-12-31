@@ -271,6 +271,12 @@ for each awning:
   an area, how much of it is in shade now, its required shade if below
   100 %, and *Active* to switch it on or off.
 
+<p align="center"><img src="awning-card.png" width="400" alt="The card of the Terrace Awning on 31 December at 13:45, marked Needed. Its preview: from above, the awning fully out over the table, which is dotted because the sun still reaches it; from the side, the awning, its shadow on the upper part of the glass and the table top below. Needed until 16:19. Clear-sky extension 100 %, for Living Room; out now 100 %. Then the windows Living Room and Terrace Door, each &quot;not enough, blind may stay open 0 %&quot;, and the Terrace Table, &quot;needs nothing, 0 % in shade&quot;, switched off."></p>
+
+<p align="center"><em>Low winter sun: even fully out, the awning isn't enough for the windows,
+so their blinds have to help. The table is switched off, so it doesn't
+count.</em></p>
+
 Tap a name or a figure for its details. On your own dashboards: **Add card
 > Sun Exposure awning**, or in YAML:
 
