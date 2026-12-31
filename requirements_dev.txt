@@ -1,2 +1,5 @@
-pytest-homeassistant-custom-component==0.13.375
+# Pins the matching homeassistant version; bump it to test against a newer one
+pytest-homeassistant==2026.12.4
 ruff
+# For the tests of tools/window_from_map.py and the detection; the version HA pins
+numpy==2.3.2
