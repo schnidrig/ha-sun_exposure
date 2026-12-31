@@ -125,16 +125,14 @@ years.
 ## Installation
 
 **From the Marketplace:** go to **Settings > Marketplace**, search for *Sun
-Exposure*, install it, and restart Home Assistant. In Home Assistant 2026.10,
-which has no Marketplace yet, do the same in
-[HACS](https://www.hacs.xyz/). This button opens it in either:
+Exposure*, install it, and restart Home Assistant. This button opens it there:
 
-[![Open Sun Exposure in the Marketplace or HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=schnidrig&repository=ha-sun_exposure&category=integration)
+[![Open Sun Exposure in the Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=schnidrig&repository=ha-sun_exposure&category=integration)
 
 **Manually:** copy `custom_components/sun_exposure` into the `custom_components`
 folder of your Home Assistant configuration, and restart.
 
-Requires Home Assistant 2026.10 or later.
+Requires Home Assistant 2026.12 or later.
 
 ## Getting started
 
