@@ -1,0 +1,35 @@
+# Attaches sun_exposure.zip to a published release. HACS downloads that file, and
+# GitHub counts its downloads, which is the number HACS shows.
+#
+# hacs.json needs "zip_release": true and "filename": "sun_exposure.zip" in the
+# released commit only. Take them out again in the next commit: with them on a
+# branch, HACS can't install that branch (it looks for a release of that name).
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    name: Attach sun_exposure.zip
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - name: Check the version and hacs.json
+        run: |
+          jq -e --arg tag "$TAG" '"v" + .version == $tag' custom_components/sun_exposure/manifest.json
+          jq -e '.zip_release == true and .filename == "sun_exposure.zip"' hacs.json
+      - name: Build the zip
+        run: git archive --format=zip --output=sun_exposure.zip HEAD:custom_components/sun_exposure
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" sun_exposure.zip
