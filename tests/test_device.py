@@ -1,6 +1,6 @@
 """Tests for the device that groups a window's entities."""
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.sun_exposure.const import DOMAIN
 from custom_components.sun_exposure.schema import WINDOW_SCHEMA
